@@ -18,13 +18,8 @@ namespace Todo.Backend.Application.Features.Todo.Query.List
                 .Where(x => x.UserId == request.UserId && x.IsActive)
                 .OrderBy(x => x.CreatedDate)
                 .Include(x => x.TodoTags)
-                    .ThenInclude(tt => tt.Tag)
+                    .ThenInclude(tt => tt.Tag) 
                 .ToListAsync(cancellationToken);
-
-            if (todos == null || !todos.Any())
-            {
-                return Result<List<TodoDto>>.Failure("Todo not found.");
-            }
 
             var todoDtos = todos.Select(todo => new TodoDto
             {
@@ -34,17 +29,20 @@ namespace Todo.Backend.Application.Features.Todo.Query.List
                 BackgroundColor = todo.BackgroundColor,
                 IsCompleted = todo.IsCompleted,
                 Tags = todo.TodoTags
-                 .Where(tt => tt.IsActive)
-                .Select(tt => new TagDto
-                {
-                    Id = tt.Tag!.Id,
-                    Name = tt.Tag.Name,
-                    CountedUses = tt.Tag.CountedUses
-                }).ToList().OrderByDescending(x => x.CountedUses).ToList()
+                    .Where(tt => tt.IsActive && tt.Tag != null && tt.Tag.IsActive)
+                    .Select(tt => new TagDto
+                    {
+                        Id = tt.Tag!.Id,
+                        Name = tt.Tag.Name,
+                        CountedUses = tt.Tag.CountedUses,
+                    })
+                    .OrderByDescending(x => x.CountedUses)
+                    .ToList()
             }).ToList();
 
             return Result<List<TodoDto>>.Succeed(todoDtos);
         }
+
     }
 
 }

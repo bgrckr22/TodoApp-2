@@ -1,0 +1,27 @@
+﻿public class ProjectDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string? Description { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public bool IsPublic { get; set; }
+
+    public Guid OwnerId { get; set; }
+    public string OwnerName { get; set; } = default!;
+
+    public DateTime CreatedDate { get; set; }
+    public int BoardCount { get; set; }
+    public int MemberCount { get; set; }
+}
+public sealed class ProjectDetailDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string? Description { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public bool IsPublic { get; set; }
+
+    public AppUserDto Owner { get; set; } = default!;
+    //public List<ProjectMembershipDto> Members { get; set; } = new();
+    public List<BoardDto> Boards { get; set; } = new();
+}

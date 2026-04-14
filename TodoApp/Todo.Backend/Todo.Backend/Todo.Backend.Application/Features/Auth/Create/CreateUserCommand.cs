@@ -1,9 +1,6 @@
-﻿using AutoMapper;
-using MediatR;
+﻿using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Todo.Backend.Application.Features.Auth.Login;
-using Todo.Backend.Application.Services;
 using Todo.Backend.Domain.Entities;
 using TS.Result;
 
@@ -15,20 +12,21 @@ public sealed record CreateUserCommand(
     string FirstName,
     string LastName,
     string Password,
+    bool EmailConfirmed=true ,
     bool IsActive = true
-) : IRequest<Result<string>>;
+) : IRequest<Result<bool>>;
 
 internal sealed class CreateUserCommandHandler(
     UserManager<AppUser> userManager
-) : IRequestHandler<CreateUserCommand, Result<string>>
+) : IRequestHandler<CreateUserCommand, Result<bool>>
 {
-    public async Task<Result<string>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
         bool isUserExist = await userManager.Users
             .AnyAsync(u => u.UserName == request.UserName || u.Email == request.Email, cancellationToken);
         if (isUserExist)
         {
-            return Result<string>.Failure("This email already using.");
+            return Result<bool>.Failure("This email already using.");
         }
 
         AppUser user = new()
@@ -37,16 +35,16 @@ internal sealed class CreateUserCommandHandler(
             Email = request.Email,
             FirstName = request.FirstName,
             LastName = request.LastName,
+            EmailConfirmed=true,
             IsActive = true
         };
 
         var result = await userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
-            return Result<string>.Failure(string.Join(", ", result.Errors.Select(e => e.Description)));
+            return Result<bool>.Failure(string.Join(", ", result.Errors.Select(e => e.Description)));
         }
 
-
-        return Result<string>.Succeed("Register is Successful");
+        return Result<bool>.Succeed(true);
     }
 }

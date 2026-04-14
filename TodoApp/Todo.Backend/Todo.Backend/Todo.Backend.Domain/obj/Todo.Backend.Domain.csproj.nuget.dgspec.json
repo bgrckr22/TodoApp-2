@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj": {}
+    "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj": {
+    "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj",
+        "projectUniqueName": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj",
         "projectName": "Todo.Backend.Domain",
-        "projectPath": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj",
+        "projectPath": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj",
         "packagesPath": "C:\\Users\\Emre\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\obj\\",
+        "outputPath": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -45,7 +45,7 @@
           "auditLevel": "low",
           "auditMode": "direct"
         },
-        "SdkAnalysisLevel": "9.0.200"
+        "SdkAnalysisLevel": "10.0.200"
       },
       "frameworks": {
         "net8.0": {
@@ -75,12 +75,26 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.AspNetCore.App.Ref",
+              "version": "[8.0.25, 8.0.25]"
+            },
+            {
+              "name": "Microsoft.NETCore.App.Ref",
+              "version": "[8.0.25, 8.0.25]"
+            },
+            {
+              "name": "Microsoft.WindowsDesktop.App.Ref",
+              "version": "[8.0.25, 8.0.25]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.200/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.201/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

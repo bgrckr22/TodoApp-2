@@ -1,12 +1,1 @@
-{
-  "Version": 1,
-  "Hash": "5HlH/xaP6ocPGDOAprIi1hwIMTgs3xbGL0muHW02dzg=",
-  "Source": "Todo.Backend.WebAPI",
-  "BasePath": "_content/Todo.Backend.WebAPI",
-  "Mode": "Default",
-  "ManifestType": "Build",
-  "ReferencedProjectsConfiguration": [],
-  "DiscoveryPatterns": [],
-  "Assets": [],
-  "Endpoints": []
-}
+{"Version":1,"Hash":"38xx4EpT6L6vG0rk7z9t9wO14qNPCCfteou29HrwUNg=","Source":"Todo.Backend.WebAPI","BasePath":"/","Mode":"Root","ManifestType":"Build","ReferencedProjectsConfiguration":[],"DiscoveryPatterns":[],"Assets":[],"Endpoints":[]}

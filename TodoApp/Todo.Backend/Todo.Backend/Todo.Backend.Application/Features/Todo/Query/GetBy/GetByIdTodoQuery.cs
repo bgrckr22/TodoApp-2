@@ -15,10 +15,18 @@ namespace Todo.Backend.Application.Features.Todo.Query.GetBy
         public async Task<Result<TodoDto>> Handle(GetByIdTodoQuery request, CancellationToken cancellationToken)
         {
             var todo = await todoRepository
-               .Where(x => x.Id == request.Id && x.IsActive)
-               .Include(x => x.TodoTags)
-                   .ThenInclude(tt => tt.Tag)
-               .FirstOrDefaultAsync(cancellationToken);
+      .Where(x => x.Id == request.Id && x.IsActive)
+      .Include(x => x.TodoTags.Where(tt => tt.IsActive)) // Sadece aktif TodoTag'leri dahil et
+          .ThenInclude(tt => tt.Tag) // Tag'leri yüklüyoruz, filtreleme sonra yapılacak
+      .FirstOrDefaultAsync(cancellationToken);
+
+            // Sonrasında Tag'leri filtrele
+            if (todo != null)
+            {
+                todo.TodoTags = todo.TodoTags
+                    .Where(tt => tt.Tag != null && tt.Tag.IsActive) // Sadece IsActive olan Tag'leri bırak
+                    .ToList();
+            }
 
             if (todo == null)
             {
@@ -33,7 +41,7 @@ namespace Todo.Backend.Application.Features.Todo.Query.GetBy
                 BackgroundColor = todo.BackgroundColor,
                 IsCompleted = todo.IsCompleted,
                 Tags = todo.TodoTags
-                    .Where(tt => tt.IsActive) 
+                    .Where(tt => tt.IsActive)
                     .Select(tt => new TagDto
                     {
                         Id = tt.Tag!.Id,

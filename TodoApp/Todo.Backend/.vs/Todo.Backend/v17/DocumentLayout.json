@@ -1,22 +1,70 @@
 {
   "Version": 1,
-  "WorkspaceRootPath": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\",
+  "WorkspaceRootPath": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\auth\\create\\createusercommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\auth\\create\\createusercommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250306100055_mg8.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250306100055_mg8.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\tag\\command\\create\\createtagcommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\tag\\command\\create\\createtagcommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250304184851_mg2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250304184851_mg2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{D5760CDD-0539-4429-8E36-66BFCF3A1C3C}|Todo.Backend\\Todo.Backend.WebAPI\\Todo.Backend.WebAPI.csproj|c:\\users\\emre\\desktop\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.webapi\\middlewares\\extensionsmiddleware.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{D5760CDD-0539-4429-8E36-66BFCF3A1C3C}|Todo.Backend\\Todo.Backend.WebAPI\\Todo.Backend.WebAPI.csproj|solutionrelative:todo.backend\\todo.backend.webapi\\middlewares\\extensionsmiddleware.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250304185543_mg-3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250304185543_mg-3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{00B802F0-074C-4905-89E9-9F8B1C1A9A34}|Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj|c:\\users\\emre\\desktop\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.domain\\entities\\tag.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250304202148_mg4.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250304202148_mg4.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250305115743_mg5.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250305115743_mg5.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250305120107_mg6.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250305120107_mg6.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.infrastructure\\migrations\\20250305164342_mg7.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{2782957B-442E-4D82-A692-E1C82C609B64}|Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj|solutionrelative:todo.backend\\todo.backend.infrastructure\\migrations\\20250305164342_mg7.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\todo\\query\\list\\listofunchosentagsquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\todo\\query\\list\\listofunchosentagsquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\todo\\query\\list\\listtodoquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\todo\\query\\list\\listtodoquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\tag\\query\\list\\listtagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\tag\\query\\list\\listtagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\todo\\query\\getby\\getbyidtodoquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\todo\\query\\getby\\getbyidtodoquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{00B802F0-074C-4905-89E9-9F8B1C1A9A34}|Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.domain\\dtos\\tagdto.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{00B802F0-074C-4905-89E9-9F8B1C1A9A34}|Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj|solutionrelative:todo.backend\\todo.backend.domain\\dtos\\tagdto.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\tag\\query\\getby\\getbyidtagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\tag\\query\\getby\\getbyidtagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{00B802F0-074C-4905-89E9-9F8B1C1A9A34}|Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.domain\\entities\\tag.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{00B802F0-074C-4905-89E9-9F8B1C1A9A34}|Todo.Backend\\Todo.Backend.Domain\\Todo.Backend.Domain.csproj|solutionrelative:todo.backend\\todo.backend.domain\\entities\\tag.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\todotag\\query\\getby\\getbyidtodotagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\todotag\\query\\getby\\getbyidtodotagquery.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|c:\\users\\emre\\desktop\\flyingdonkey\\fliingdonkey\\todoapp\\todo.backend\\todo.backend\\todo.backend.application\\features\\auth\\create\\createusercommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{4C5CD42C-E961-4A15-BB21-A02C766E265E}|Todo.Backend\\Todo.Backend.Application\\Todo.Backend.Application.csproj|solutionrelative:todo.backend\\todo.backend.application\\features\\auth\\create\\createusercommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
   "DocumentGroupContainers": [
@@ -26,15 +74,15 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 5,
+          "SelectedChildIndex": 8,
           "Children": [
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 13,
               "Title": "Tag.cs",
-              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
               "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
-              "ToolTip": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
               "RelativeToolTip": "Todo.Backend\\Todo.Backend.Domain\\Entities\\Tag.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAAoAAAAyAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
@@ -55,48 +103,184 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "ExtensionsMiddleware.cs",
-              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.WebAPI\\Middlewares\\ExtensionsMiddleware.cs",
-              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.WebAPI\\Middlewares\\ExtensionsMiddleware.cs",
-              "ToolTip": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.WebAPI\\Middlewares\\ExtensionsMiddleware.cs",
-              "RelativeToolTip": "Todo.Backend\\Todo.Backend.WebAPI\\Middlewares\\ExtensionsMiddleware.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAABMAAAAtAAAAAAAAAA==",
+              "DocumentIndex": 3,
+              "Title": "20250304202148_mg4.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304202148_mg4.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304202148_mg4.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304202148_mg4.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304202148_mg4.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2025-03-06T12:51:04.578Z",
-              "EditorCaption": ""
+              "WhenOpened": "2025-12-27T11:00:29.317Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "20250305115743_mg5.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305115743_mg5.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305115743_mg5.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305115743_mg5.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305115743_mg5.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-12-27T11:00:28.759Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "20250305120107_mg6.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305120107_mg6.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305120107_mg6.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305120107_mg6.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305120107_mg6.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-12-27T11:00:28.146Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "20250305164342_mg7.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305164342_mg7.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305164342_mg7.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305164342_mg7.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250305164342_mg7.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-12-27T11:00:26.675Z"
             },
             {
               "$type": "Document",
               "DocumentIndex": 0,
-              "Title": "CreateUserCommand.cs",
-              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
-              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
-              "ToolTip": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
-              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
-              "ViewState": "AgIAABgAAAAAAAAAAAAAACgAAAAKAAAAAAAAAA==",
+              "Title": "20250306100055_mg8.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250306100055_mg8.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250306100055_mg8.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250306100055_mg8.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250306100055_mg8.cs",
+              "ViewState": "AgIAAA0AAAAAAAAAAAAQwAAAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2025-03-06T10:06:28.394Z",
+              "WhenOpened": "2025-12-27T11:00:25.244Z",
               "EditorCaption": ""
-            }
-          ]
-        },
-        {
-          "DockedWidth": 200,
-          "SelectedChildIndex": 0,
-          "Children": [
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "20250304185543_mg-3.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304185543_mg-3.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304185543_mg-3.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304185543_mg-3.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304185543_mg-3.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-12-27T11:00:29.88Z"
+            },
             {
               "$type": "Document",
               "DocumentIndex": 1,
-              "Title": "CreateTagCommand.cs",
-              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Command\\Create\\CreateTagCommand.cs",
-              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Command\\Create\\CreateTagCommand.cs",
-              "ToolTip": "C:\\Users\\Emre\\Desktop\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Command\\Create\\CreateTagCommand.cs",
-              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Command\\Create\\CreateTagCommand.cs",
-              "ViewState": "AgIAABMAAAAAAAAAAAAQwCcAAAA9AAAAAAAAAA==",
+              "Title": "20250304184851_mg2.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304184851_mg2.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304184851_mg2.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304184851_mg2.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Infrastructure\\Migrations\\20250304184851_mg2.cs",
+              "ViewState": "AgIAAAgAAAAAAAAAAAAswBoAAAAbAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2025-03-06T12:57:04.679Z",
-              "EditorCaption": ""
+              "WhenOpened": "2025-12-27T11:00:31.826Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "TagDto.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Dtos\\TagDto.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Domain\\Dtos\\TagDto.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Dtos\\TagDto.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Domain\\Dtos\\TagDto.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAAAFAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T14:15:31.911Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "GetByIdTodoQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\GetBy\\GetByIdTodoQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\GetBy\\GetByIdTodoQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\GetBy\\GetByIdTodoQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\GetBy\\GetByIdTodoQuery.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAmwCsAAAAcAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T13:58:25.154Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 14,
+              "Title": "GetByIdTodoTagQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\TodoTag\\Query\\GetBy\\GetByIdTodoTagQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\TodoTag\\Query\\GetBy\\GetByIdTodoTagQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\TodoTag\\Query\\GetBy\\GetByIdTodoTagQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\TodoTag\\Query\\GetBy\\GetByIdTodoTagQuery.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA8AAAAuAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T13:21:51.809Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "ListTagQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\List\\ListTagQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\List\\ListTagQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\List\\ListTagQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\List\\ListTagQuery.cs",
+              "ViewState": "AgIAAAMAAAAAAAAAAAAAABEAAAA2AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T13:21:44.432Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "ListOfUnchosenTagsQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListOfUnchosenTagsQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListOfUnchosenTagsQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListOfUnchosenTagsQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListOfUnchosenTagsQuery.cs",
+              "ViewState": "AgIAAAYAAAAAAAAAAAAAAAoAAABuAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T13:16:05.994Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "GetByIdTagQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\GetBy\\GetByIdTagQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\GetBy\\GetByIdTagQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\GetBy\\GetByIdTagQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Tag\\Query\\GetBy\\GetByIdTagQuery.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T14:20:02.487Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "ListTodoQuery.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListTodoQuery.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListTodoQuery.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListTodoQuery.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Todo\\Query\\List\\ListTodoQuery.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACAAAAAsAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T13:15:15.068Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
+              "Title": "CreateUserCommand.cs",
+              "DocumentMoniker": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
+              "RelativeDocumentMoniker": "Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
+              "ToolTip": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
+              "RelativeToolTip": "Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\Create\\CreateUserCommand.cs",
+              "ViewState": "AgIAABEAAAAAAAAAAAAAwB8AAAAcAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-03-06T10:06:28.394Z"
             }
           ]
         },

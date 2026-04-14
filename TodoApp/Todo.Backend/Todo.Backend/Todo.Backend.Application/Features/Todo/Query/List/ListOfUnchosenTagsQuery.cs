@@ -26,7 +26,7 @@ namespace Todo.Backend.Application.Features.Todo.Query.List
                 return Result<List<TagDto>>.Failure("Todo not found for this user.");
             }
 
-            var allTags = await tagRepository.GetAll().ToListAsync(cancellationToken);
+            var allTags = await tagRepository.GetAll().Where(x=>x.IsActive && x.UserId==request.UserId).ToListAsync(cancellationToken);
 
             var relatedTodoTags = await todoTagRepository
                 .Where(t => t.TodoId == request.TodoId)
