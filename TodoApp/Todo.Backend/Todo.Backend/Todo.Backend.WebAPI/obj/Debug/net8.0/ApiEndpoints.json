@@ -49,6 +49,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
+    "Method": "GetBoardSpace",
+    "RelativePath": "api/Board/GetBoardSpace",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
     "Method": "GetList",
     "RelativePath": "api/Board/GetList",
     "HttpMethod": "GET",
@@ -58,6 +74,47 @@
       {
         "Name": "projectId",
         "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
+    "Method": "GetVisibleBoardSpace",
+    "RelativePath": "api/Board/GetVisibleBoardSpace",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      },
+      {
+        "Name": "offsetX",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "offsetY",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "viewportWidth",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "viewportHeight",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "zoomLevel",
+        "Type": "System.Double",
         "IsRequired": false
       }
     ],

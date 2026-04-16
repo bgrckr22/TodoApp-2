@@ -26,3 +26,11 @@ public sealed class CreateBoardDto
     public string Name { get; set; } = default!;
     public string? Color { get; set; }
 }
+
+public sealed class BoardSpaceDto
+{
+    public Guid BoardId { get; set; }
+    public string BoardName { get; set; } = default!;
+    public List<NodeDto> Nodes { get; set; } = new();
+    public List<EdgeDto> Edges { get; set; } = new();
+}

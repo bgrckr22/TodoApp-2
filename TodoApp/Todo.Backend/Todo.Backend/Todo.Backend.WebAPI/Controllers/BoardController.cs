@@ -1,5 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Todo.Backend.Application.Features.Board.Query.GetBy;
+using Todo.Backend.Application.Features.Board.Query.GetByLocation;
 using Todo.Backend.Application.Features.Board.Query.List;
 using Todo.Backend.WebAPI.Abstractions;
 
@@ -25,6 +27,39 @@ namespace Todo.Backend.WebAPI.Controllers
         public async Task<IActionResult> Create(CreateBoardCommand request, CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetBoardSpace(Guid boardId, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(
+                new GetBoardSpaceQuery(boardId),
+                cancellationToken);
+
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetVisibleBoardSpace(
+            Guid boardId,
+            double offsetX,
+            double offsetY,
+            double viewportWidth,
+            double viewportHeight,
+            double zoomLevel,
+            CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(
+                new GetVisibleBoardSpaceQuery(
+                    boardId,
+                    offsetX,
+                    offsetY,
+                    viewportWidth,
+                    viewportHeight,
+                    zoomLevel),
+                cancellationToken);
+
             return StatusCode(response.StatusCode, response);
         }
     }

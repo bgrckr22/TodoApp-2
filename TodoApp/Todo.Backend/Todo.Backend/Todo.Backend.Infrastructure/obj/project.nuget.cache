@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "rakyNBvvMyw=",
+  "dgSpecHash": "gNl7lFsgwC4=",
   "success": true,
   "projectFilePath": "C:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure\\Todo.Backend.Infrastructure.csproj",
   "expectedPackageFiles": [
@@ -118,9 +118,9 @@
     "C:\\Users\\Emre\\.nuget\\packages\\system.windows.extensions\\6.0.0\\system.windows.extensions.6.0.0.nupkg.sha512",
     "C:\\Users\\Emre\\.nuget\\packages\\ts.entityframeworkcore.genericrepository\\8.0.2\\ts.entityframeworkcore.genericrepository.8.0.2.nupkg.sha512",
     "C:\\Users\\Emre\\.nuget\\packages\\ts.result\\8.0.6\\ts.result.8.0.6.nupkg.sha512",
-    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.25\\microsoft.windowsdesktop.app.ref.8.0.25.nupkg.sha512",
-    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.25\\microsoft.netcore.app.ref.8.0.25.nupkg.sha512",
-    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.25\\microsoft.aspnetcore.app.ref.8.0.25.nupkg.sha512"
+    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.26\\microsoft.windowsdesktop.app.ref.8.0.26.nupkg.sha512",
+    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.26\\microsoft.netcore.app.ref.8.0.26.nupkg.sha512",
+    "C:\\Users\\Emre\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.26\\microsoft.aspnetcore.app.ref.8.0.26.nupkg.sha512"
   ],
   "logs": []
 }
