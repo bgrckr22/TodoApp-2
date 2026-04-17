@@ -40,6 +40,17 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                             }
                         ],
                     },
+                   {
+                        path: 'board',
+                        //data: { roles: ["Kullanıcı"] },
+                        canActivate: [AuthGuard],
+                        children: [
+                            {
+                                path: '',
+                                loadChildren: () => import('./todo/board/board.module').then(m => m.BoardModule),
+                            },
+                        ],
+                    },
                     {
                         path: 'tag',
                         //data: { roles: ["Kullanıcı"] },

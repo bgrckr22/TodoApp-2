@@ -13,7 +13,7 @@ $gutter: 1rem; //for primeflex grid system
 @import "assets/demo/styles/flags/flags.css";
 @import "assets/demo/styles/badges.scss";
 @import "assets/demo/styles/code.scss";
-
+ 
 
 @media (max-width: 768px) {
     .teacher-info {
@@ -27,6 +27,14 @@ $gutter: 1rem; //for primeflex grid system
     .teacher-info-photo {
         width: 100%;
     }
+}
+
+.layout-wrapper {
+  zoom: 0.8;
+}
+.layout-sidebar { 
+  height: 105vh; 
+  position: fixed;
 }
 
 

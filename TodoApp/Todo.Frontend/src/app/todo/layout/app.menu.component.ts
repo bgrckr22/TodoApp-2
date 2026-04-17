@@ -19,6 +19,7 @@ export class AppMenuComponent implements OnInit {
             label: 'Welcome ' + this.decodeService.getName(),
             items: [
                 { label: 'Home', icon: 'pi pi-fw pi-home', routerLink: ['/home'] },
+                { label: 'Board', icon: 'pi pi-fw pi-table', routerLink: ['/board'] },
                 { label: 'Todos', icon: 'pi pi-fw pi-check-square', routerLink: ['/todo'] },
                 { label: 'Tags', icon: 'pi pi-fw pi-tags', routerLink: ['/tag'] },
             ]
