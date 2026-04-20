@@ -16,6 +16,7 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<Tag> Tags{ get; set; }
     public DbSet<TodoTag> TodoTags{ get; set; }
     public DbSet<Board> Boards { get; set; }
+    public DbSet<BoardViewport> BoardViewports { get; set; }
     public DbSet<Edge> Edges{ get; set; }
     public DbSet<Node> Nodes { get; set; }
     public DbSet<Project> Projects{ get; set; }

@@ -121,6 +121,38 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
+    "Method": "GetViewport",
+    "RelativePath": "api/BoardViewport/GetViewport",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "BoardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
+    "Method": "UpdateViewport",
+    "RelativePath": "api/BoardViewport/UpdateViewport",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.BoardViewport.Command.Update.UpdateBoardViewportCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.EdgeController",
     "Method": "Create",
     "RelativePath": "api/Edge/Create",
@@ -180,6 +212,38 @@
         "Name": "boardId",
         "Type": "System.Guid",
         "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "UpdateContent",
+    "RelativePath": "api/Node/UpdateContent",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Node.Command.Update.UpdateNodeContentCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "UpdateLayout",
+    "RelativePath": "api/Node/UpdateLayout",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Node.Command.Update.UpdateNodeLayoutCommand",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []

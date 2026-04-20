@@ -1,7 +1,7 @@
 ﻿
 namespace Todo.Backend.Domain.Entities
 {
-    public class BoardViewportDto : BaseEntity
+    public class BoardViewport : BaseEntity
     {
         public Guid BoardId { get; set; }
         public Guid UserId { get; set; }

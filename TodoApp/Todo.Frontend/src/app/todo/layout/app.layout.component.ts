@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { LayoutService } from "./service/app.layout.service";
@@ -14,12 +14,13 @@ export class AppLayoutComponent implements OnDestroy {
     overlayMenuOpenSubscription: Subscription;
 
     menuOutsideClickListener: any;
+    activeSidebar: string | null = null;
 
     profileMenuOutsideClickListener: any;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
-
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
+    @ViewChild('sidebarPanel') sidebarPanel!: ElementRef;
 
     constructor(public layoutService: LayoutService,
         public renderer: Renderer2,
@@ -60,6 +61,30 @@ export class AppLayoutComponent implements OnDestroy {
             });
     }
 
+    toggleSidebar(type: string) {
+        this.activeSidebar = this.activeSidebar === type ? null : type;
+    }
+
+    @HostListener('document:mousedown', ['$event'])
+    onDocumentClick(event: MouseEvent) {
+
+        if (!this.activeSidebar) return;
+
+        const sidebarEl = this.sidebarPanel?.nativeElement;
+
+        if (!sidebarEl) return;
+
+        const target = event.target as HTMLElement;
+
+        // sidebar içi mi?
+        if (sidebarEl.contains(target)) return;
+
+        // mini sidebar (butonlar) mı?
+        if (target.closest('.sidebar-mini')) return;
+
+        // 🔥 kapat
+        this.activeSidebar = null;
+    }
     hideMenu() {
         this.layoutService.state.overlayMenuActive = false;
         this.layoutService.state.staticMenuMobileActive = false;

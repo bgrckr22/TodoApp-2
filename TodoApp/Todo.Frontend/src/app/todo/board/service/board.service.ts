@@ -20,4 +20,23 @@ export class BoardService {
       { params }
     );
   }
+
+
+  // 🔥 viewport GET
+  getViewport(boardId: string) {
+    const params = new HttpParams().set('boardId', boardId);
+
+    return this.httpClient.get<any>(
+      this.apiUrl + "BoardViewport/GetViewport",
+      { params }
+    );
+  }
+
+  // 🔥 viewport SAVE
+  updateViewport(data: any) {
+    return this.httpClient.post(
+      this.apiUrl + "BoardViewport/UpdateViewport",
+      data
+    );
+  }
 }

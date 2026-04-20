@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Todo.Backend.Application.Features.Edge.Command.Create;
 using Todo.Backend.Application.Features.Node.Command.Create;
+using Todo.Backend.Application.Features.Node.Command.Update;
 using Todo.Backend.Application.Features.Project.Command.Create;
 using Todo.Backend.Application.Features.Tag.Command.Create;
 using Todo.Backend.Application.Features.Tag.Command.Update;
@@ -45,14 +46,15 @@ public sealed class MappingProfile : Profile
         CreateMap<Project, ProjectDto>()
             .ForMember(dest => dest.BoardCount,
                 opt => opt.MapFrom(src => src.Boards != null ? src.Boards.Count : 0));
-            //.ForMember(dest => dest.MemberCount,
-            //    opt => opt.MapFrom(src => src.Memberships != null ? src.Memberships.Count : 0));
+        //.ForMember(dest => dest.MemberCount,
+        //    opt => opt.MapFrom(src => src.Memberships != null ? src.Memberships.Count : 0));
 
         CreateMap<Board, BoardDto>();
 
         CreateMap<Node, NodeDto>().ReverseMap();
         CreateMap<Edge, EdgeDto>().ReverseMap();
-      
+        CreateMap<UpdateNodeContentCommand, Node>()
+      .ForAllMembers(opt => opt.Condition((src, dest, srcMember) => srcMember != null));
         //burası geliştirilecek daha.
 
 

@@ -11,7 +11,13 @@ export class Node {
   width: number;
   height: number;
 
-  color?: string;
+  color?: string; 
+  
+  rotation?: number;
+  zIndex?: number;
+
+  // UI için
+  _group?: any;
 
   createdDate: Date;
   updatedDate?: Date;

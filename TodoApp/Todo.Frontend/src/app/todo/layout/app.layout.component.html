@@ -1,12 +1,25 @@
-<div class="layout-wrapper" [ngClass]="containerClass">
-    <app-topbar></app-topbar>
-    <div class="layout-sidebar">
-        <app-sidebar></app-sidebar>
-    </div>
-    <div class="layout-main-container">
-        <div class="layout-main">
-            <router-outlet></router-outlet>
-        </div>
-        <app-footer></app-footer>
-    </div>
+<div class="app-container">
+
+  <app-topbar></app-topbar>
+
+  <div class="sidebar-mini">
+    <button (mousedown)="toggleSidebar('menu')">
+      <i class="pi pi-bars"></i>
+    </button>
+
+    <button (mousedown)="toggleSidebar('nodes')">
+      <i class="pi pi-cog"></i>
+    </button>
+  </div>
+
+  <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
+    <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
+    <!-- ileride -->
+    <!-- <app-node-sidebar *ngIf="activeSidebar === 'nodes'"></app-node-sidebar> -->
+  </div>
+
+  <div class="main-content">
+    <router-outlet></router-outlet>
+  </div>
+
 </div>

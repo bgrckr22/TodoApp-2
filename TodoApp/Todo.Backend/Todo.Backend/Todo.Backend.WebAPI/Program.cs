@@ -1,6 +1,3 @@
-using Todo.Backend.Application;
-using Todo.Backend.Infrastructure;
-using Todo.Backend.WebAPI.Middlewares;
 using DefaultCorsPolicyNugetPackage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -10,6 +7,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 using System.Threading.RateLimiting;
+using Todo.Backend.Application;
+using Todo.Backend.Application.Common.Interfaces;
+using Todo.Backend.Infrastructure;
+using Todo.Backend.WebAPI.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,7 +30,8 @@ builder.Services.AddControllers().AddOData(action =>
 {
     action.EnableQueryFeatures();
 });
-
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUserContext, UserContext>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(setup =>
 {

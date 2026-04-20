@@ -153,6 +153,57 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BoardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<double>("OffsetX")
+                        .HasColumnType("float");
+
+                    b.Property<double>("OffsetY")
+                        .HasColumnType("float");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("ZoomLevel")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoardId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BoardViewports");
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Edge", b =>
                 {
                     b.Property<Guid>("Id")
@@ -466,6 +517,25 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
+                {
+                    b.HasOne("Board", "Board")
+                        .WithMany("Viewports")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Todo.Backend.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Board");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Edge", b =>
                 {
                     b.HasOne("Board", "Board")
@@ -530,6 +600,8 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Navigation("Edges");
 
                     b.Navigation("Nodes");
+
+                    b.Navigation("Viewports");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Node", b =>
