@@ -1,0 +1,25 @@
+import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
+import { NodeType } from '../../board/model/nodeType';
+
+@Injectable({ providedIn: 'root' })
+export class ToolService {
+
+  private selectedTool = new BehaviorSubject<NodeType | null>(null);
+  selectedTool$ = this.selectedTool.asObservable();
+
+  private draggingTool = new BehaviorSubject<NodeType | null>(null);
+  draggingTool$ = this.draggingTool.asObservable();
+
+  setTool(tool: NodeType) {
+    this.selectedTool.next(tool);
+  }
+
+  startDrag(tool: NodeType) {
+    this.draggingTool.next(tool);
+  }
+
+  stopDrag() {
+    this.draggingTool.next(null);
+  }
+}

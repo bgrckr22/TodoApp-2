@@ -18,6 +18,7 @@ import { ToastModule } from 'primeng/toast';
 import { HttpClientModule } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { AppTopBarComponent } from './app.topbar.component';
+import { AppNodesidebarComponent } from './app.nodesidebar/app.nodesidebar.component';
 
 @NgModule({
     declarations: [
@@ -27,6 +28,7 @@ import { AppTopBarComponent } from './app.topbar.component';
         AppMenuComponent,
         AppSidebarComponent,
         AppLayoutComponent,
+        AppNodesidebarComponent,
     ],
     imports: [
         CommonModule,

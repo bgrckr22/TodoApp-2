@@ -1,0 +1,7 @@
+<div class="node-sidebar">
+  <div class="tool-item" *ngFor="let tool of tools"
+  draggable="true" (mousedown)="startDrag(tool.type)">
+    <i [class]="tool.icon"></i>
+    <span>{{ tool.label }}</span>
+  </div>
+</div>

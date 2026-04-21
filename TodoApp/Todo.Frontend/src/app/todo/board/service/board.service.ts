@@ -22,7 +22,6 @@ export class BoardService {
   }
 
 
-  // 🔥 viewport GET
   getViewport(boardId: string) {
     const params = new HttpParams().set('boardId', boardId);
 
@@ -32,7 +31,6 @@ export class BoardService {
     );
   }
 
-  // 🔥 viewport SAVE
   updateViewport(data: any) {
     return this.httpClient.post(
       this.apiUrl + "BoardViewport/UpdateViewport",

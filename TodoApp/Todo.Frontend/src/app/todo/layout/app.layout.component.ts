@@ -4,6 +4,8 @@ import { filter, Subscription } from 'rxjs';
 import { LayoutService } from "./service/app.layout.service";
 import { AppSidebarComponent } from "./app.sidebar.component";
 import { AppTopBarComponent } from './app.topbar.component';
+import { NodeType } from '../board/model/nodeType';
+import { ToolService } from './app.nodesidebar/tool.service';
 
 @Component({
     selector: 'app-layout',
@@ -15,7 +17,7 @@ export class AppLayoutComponent implements OnDestroy {
 
     menuOutsideClickListener: any;
     activeSidebar: string | null = null;
-
+    selectedTool: NodeType | null = null;
     profileMenuOutsideClickListener: any;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
@@ -23,8 +25,10 @@ export class AppLayoutComponent implements OnDestroy {
     @ViewChild('sidebarPanel') sidebarPanel!: ElementRef;
 
     constructor(public layoutService: LayoutService,
+        private toolService: ToolService,
         public renderer: Renderer2,
         public router: Router,
+
     ) {
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
@@ -61,9 +65,6 @@ export class AppLayoutComponent implements OnDestroy {
             });
     }
 
-    toggleSidebar(type: string) {
-        this.activeSidebar = this.activeSidebar === type ? null : type;
-    }
 
     @HostListener('document:mousedown', ['$event'])
     onDocumentClick(event: MouseEvent) {
@@ -85,6 +86,15 @@ export class AppLayoutComponent implements OnDestroy {
         // 🔥 kapat
         this.activeSidebar = null;
     }
+
+    select(type: NodeType) {
+        this.toolService.setTool(type);
+    }
+    toggleSidebar(type: string) {
+        this.activeSidebar = this.activeSidebar === type ? null : type;
+    }
+
+
     hideMenu() {
         this.layoutService.state.overlayMenuActive = false;
         this.layoutService.state.staticMenuMobileActive = false;

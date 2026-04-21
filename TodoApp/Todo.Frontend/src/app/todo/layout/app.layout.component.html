@@ -14,7 +14,7 @@
 
   <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
     <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
-    <!-- ileride -->
+    <app-node-sidebar *ngIf="activeSidebar === 'nodes'"></app-node-sidebar> <!-- ileride -->
     <!-- <app-node-sidebar *ngIf="activeSidebar === 'nodes'"></app-node-sidebar> -->
   </div>
 
