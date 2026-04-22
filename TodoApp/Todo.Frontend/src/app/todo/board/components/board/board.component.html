@@ -1,1 +1,6 @@
 <div #container class="board-container"></div>
+
+
+<div #trashEl class="trash-ui" *ngIf="showTrash" [class.active]="isOverTrash">
+    🗑
+</div>

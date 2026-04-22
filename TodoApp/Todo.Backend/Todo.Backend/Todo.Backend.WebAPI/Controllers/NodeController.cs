@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Todo.Backend.Application.Features.Node.Command.Create;
+using Todo.Backend.Application.Features.Node.Command.Delete;
 using Todo.Backend.Application.Features.Node.Command.Update;
 using Todo.Backend.Application.Features.Node.Query.List;
 using Todo.Backend.WebAPI.Abstractions;
@@ -44,6 +45,13 @@ namespace Todo.Backend.WebAPI.Controllers
         public async Task<IActionResult> UpdateContent(
             [FromBody] UpdateNodeContentCommand request,
             CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Delete(DeleteNodeCommand request, CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);

@@ -25,4 +25,10 @@ export class NodeService {
   updateContent(data: any) {
     return this.http.post<Node>(this.apiUrl + 'Node/UpdateContent', data);
   }
+
+  delete(node: Node): Observable<Node> {
+    return this.http.post<Node>(this.apiUrl + "Node/Delete/", node);
+  }
+
+
 }

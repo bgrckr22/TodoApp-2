@@ -15,10 +15,14 @@ import { ToolService } from '../../../layout/app.nodesidebar/tool.service';
   styleUrl: './board.component.scss'
 })
 export class BoardComponent implements AfterViewInit {
-  private activeInput: HTMLInputElement | null = null;
 
   @ViewChild('container', { static: true }) container!: ElementRef;
+  @ViewChild('trashEl') trashEl!: ElementRef;
 
+  showTrash: boolean = false;
+  isOverTrash: boolean = false;
+
+  activeInput: HTMLTextAreaElement | null = null;
   boardId: string = "44b8a5e7-dd29-4755-9520-79b167da08ed";
   selectedNodeId: string | null = null;
   stage!: Konva.Stage;
@@ -27,8 +31,14 @@ export class BoardComponent implements AfterViewInit {
   ghost: Konva.Rect | null = null;
   nodes: any[] = [];
   edges: any[] = [];
+  caretIndex: number = 0;
+  caretNode: Konva.Line | null = null;
+  trashGroup!: Konva.Group;
+  trashLayer!: Konva.Layer;
 
-  // ✏️ EDIT STATE
+
+  isTextHighlighted: boolean = false;
+  selectionRect: Konva.Rect | null = null;
   editingNodeId: string | null = null;
   inputElement: HTMLInputElement | null = null;
 
@@ -44,15 +54,14 @@ export class BoardComponent implements AfterViewInit {
       this.draggingTool = tool;
     });
   }
-
   ngAfterViewInit(): void {
     this.initKonva();
+    this.createTrash();
     this.loadViewport();
     this.getData();
     this.initZoom();
     this.initPan();
   }
-
   // 🎯 INIT
 
   // 🔥 LOAD VIEWPORT
@@ -76,96 +85,99 @@ export class BoardComponent implements AfterViewInit {
       zoomLevel: this.stage.scaleX()
     }).subscribe();
   }
-initKonva() {
-  const el = this.container.nativeElement;
+  initKonva() {
+    const el = this.container.nativeElement;
 
-  this.stage = new Konva.Stage({
-    container: el,
-    width: el.clientWidth,
-    height: el.clientHeight,
-    draggable: true
-  });
+    this.stage = new Konva.Stage({
+      container: el,
+      width: el.clientWidth,
+      height: el.clientHeight,
+      draggable: true
+    });
 
-  this.layer = new Konva.Layer();
-  this.stage.add(this.layer);
+    this.layer = new Konva.Layer();
+    this.trashLayer = new Konva.Layer();
 
-  // 🎯 MOUSE MOVE
-  this.stage.on('mousemove', () => {
+    this.stage.add(this.layer);
+    this.stage.add(this.trashLayer);
 
-    const pos = this.stage.getPointerPosition();
-    if (!pos) return;
+    // 🎯 MOUSE MOVE
+    this.stage.on('mousemove', () => {
 
-    // 👉 TOOL YOKSA NORMAL PAN
-    if (!this.draggingTool) {
+      const pos = this.stage.getPointerPosition();
+      if (!pos) return;
+
+      // 👉 TOOL YOKSA NORMAL PAN
+      if (!this.draggingTool) {
+        this.stage.container().style.cursor = 'default';
+        return;
+      }
+
+      // 👉 PAN KAPAT
+      this.stage.draggable(false);
+
+      const scale = this.stage.scaleX();
+
+      const x = (pos.x - this.stage.x()) / scale;
+      const y = (pos.y - this.stage.y()) / scale;
+
+      // 🔥 GHOST OLUŞTUR
+      if (!this.ghost) {
+        this.ghost = new Konva.Rect({
+          width: 180,
+          height: 100,
+          fill: '#3b82f6',
+          opacity: 0.25,
+          stroke: '#3b82f6',
+          strokeWidth: 1.5,
+          dash: [6, 4],
+          cornerRadius: 12,
+          shadowColor: '#3b82f6',
+          shadowBlur: 15,
+          shadowOpacity: 0.4
+        });
+
+        this.layer.add(this.ghost);
+      }
+
+      // ✨ SMOOTH FOLLOW
+      this.ghost.position({ x, y });
+      this.ghost.scale({ x: 1.02, y: 1.02 });
+
+      this.layer.batchDraw();
+
+      this.stage.container().style.cursor = 'copy';
+    });
+
+    // 🎯 DROP
+    this.stage.on('mouseup', () => {
+
+      if (!this.draggingTool) return;
+
+      const pos = this.stage.getPointerPosition();
+      if (!pos) return;
+
+      const scale = this.stage.scaleX();
+
+      const x = (pos.x - this.stage.x()) / scale;
+      const y = (pos.y - this.stage.y()) / scale;
+
+      this.createNodeFromDrag(x, y);
+
+      // 🧹 CLEANUP
+      if (this.ghost) {
+        this.ghost.destroy();
+        this.ghost = null;
+      }
+
+      this.toolService.stopDrag();
+
+      this.stage.draggable(true);
       this.stage.container().style.cursor = 'default';
-      return;
-    }
+    });
+  }
 
-    // 👉 PAN KAPAT
-    this.stage.draggable(false);
 
-    const scale = this.stage.scaleX();
-
-    const x = (pos.x - this.stage.x()) / scale;
-    const y = (pos.y - this.stage.y()) / scale;
-
-    // 🔥 GHOST OLUŞTUR
-    if (!this.ghost) {
-      this.ghost = new Konva.Rect({
-        width: 180,
-        height: 100,
-        fill: '#3b82f6',
-        opacity: 0.25,
-        stroke: '#3b82f6',
-        strokeWidth: 1.5,
-        dash: [6, 4],
-        cornerRadius: 12,
-        shadowColor: '#3b82f6',
-        shadowBlur: 15,
-        shadowOpacity: 0.4
-      });
-
-      this.layer.add(this.ghost);
-    }
-
-    // ✨ SMOOTH FOLLOW
-    this.ghost.position({ x, y });
-    this.ghost.scale({ x: 1.02, y: 1.02 });
-
-    this.layer.batchDraw();
-
-    this.stage.container().style.cursor = 'copy';
-  });
-
-  // 🎯 DROP
-  this.stage.on('mouseup', () => {
-
-    if (!this.draggingTool) return;
-
-    const pos = this.stage.getPointerPosition();
-    if (!pos) return;
-
-    const scale = this.stage.scaleX();
-
-    const x = (pos.x - this.stage.x()) / scale;
-    const y = (pos.y - this.stage.y()) / scale;
-
-    this.createNodeFromDrag(x, y);
-
-    // 🧹 CLEANUP
-    if (this.ghost) {
-      this.ghost.destroy();
-      this.ghost = null;
-    }
-
-    this.toolService.stopDrag();
-
-    this.stage.draggable(true);
-    this.stage.container().style.cursor = 'default';
-  });
-}
-
- 
   createNodeFromDrag(x: number, y: number) {
 
     const payload = {
@@ -210,7 +222,6 @@ initKonva() {
     this.layer.destroyChildren();
 
     this.nodes.forEach(node => {
-
       let group: Konva.Group;
 
       switch (node.type) {
@@ -231,6 +242,7 @@ initKonva() {
       node._group = group;
     });
 
+
     this.layer.draw();
   }
 
@@ -240,73 +252,148 @@ initKonva() {
       primary: node.color || '#3b82f6'
     };
   }
+  highlightAllText(textNode: Konva.Text) {
 
+    if (this.selectionRect) {
+      this.selectionRect.destroy();
+    }
 
-  startInlineEdit(node: any, textNode: Konva.Text, cursorIndex: number = 0) {
+    const rect = new Konva.Rect({
+      x: textNode.x(),
+      y: textNode.y(),
+      width: textNode.width(),
+      height: textNode.height(),
+      fill: 'rgba(59,130,246,0.25)',
+      cornerRadius: 4
+    });
 
-    const stageRect = this.stage.container().getBoundingClientRect();
-    const textPos = textNode.getAbsolutePosition();
+    textNode.getParent()?.add(rect);
+    rect.moveToBottom(); // text üstte kalsın
 
-    // text gizle
-    textNode.hide();
-    this.layer.draw();
-
-    const input = document.createElement('input');
-    input.value = textNode.text();
-
-    // 📍 pozisyon
-    input.style.position = 'absolute';
-    input.style.top = `${stageRect.top + textPos.y}px`;
-    input.style.left = `${stageRect.left + textPos.x}px`;
-
-    // 📐 boyut
-    input.style.width = `${textNode.width()}px`;
-
-    // 🎨 stil
-    input.style.fontSize = `${textNode.fontSize()}px`;
-    input.style.color = textNode.fill() as string;
-    input.style.background = 'transparent';
-    input.style.border = 'none';
-    input.style.outline = 'none';
-    input.style.padding = '0';
-    input.style.margin = '0';
-
-    document.body.appendChild(input);
-    input.focus();
-
-    // ✨ caret
-    input.setSelectionRange(cursorIndex, cursorIndex);
-
-    this.activeInput = input;
-
-    input.onkeydown = (e) => {
-      if (e.key === 'Enter') {
-        this.commitInlineEdit(node, textNode, input.value);
-      }
-    };
-
-    input.onblur = () => {
-      this.commitInlineEdit(node, textNode, input.value);
-    };
+    this.selectionRect = rect;
   }
 
-  commitInlineEdit(node: any, textNode: Konva.Text, newValue: string) {
+  drawCaret(textNode: Konva.Text) {
 
-    node.title = newValue;
-    textNode.text(newValue);
+    if (this.caretNode) {
+      this.caretNode.destroy();
+    }
+
+    const text = textNode.text();
+
+    let currentX = 0;
+    let currentY = 0;
+
+    const lineHeight = textNode.fontSize() * textNode.lineHeight();
+
+    for (let i = 0; i < this.caretIndex; i++) {
+
+      const char = text[i];
+
+      if (char === '\n') {
+        currentY += lineHeight;
+        currentX = 0;
+        continue;
+      }
+
+      const w = textNode.measureSize(char).width;
+
+      if (currentX + w > textNode.width()) {
+        currentY += lineHeight;
+        currentX = 0;
+      }
+
+      currentX += w;
+    }
+
+    // 🔥 KRİTİK FIX (BU SATIR HER ŞEY)
+    const OFFSET = 1.5; // 👈 bunu 1 - 3 arası oynatabilirsin
+
+    const caretX = textNode.x() + currentX + OFFSET;
+    const caretY = textNode.y() + currentY;
+
+    this.caretNode = new Konva.Line({
+      points: [caretX, caretY, caretX, caretY + textNode.fontSize()],
+      stroke: 'black',
+      strokeWidth: 1
+    });
+
+    (textNode.getParent() as Konva.Group).add(this.caretNode);
+  }
+  startEditing(node: any, textNode: Konva.Text) {
+
+    if (this.activeInput) return;
+
+    const textarea = document.createElement('textarea');
+    textarea.value = textNode.text();
+
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.setSelectionRange(this.caretIndex, this.caretIndex);
+    document.body.appendChild(textarea);
+    textarea.focus();
+
+    // 🔥 caret başlangıcı
+    textarea.setSelectionRange(this.caretIndex, this.caretIndex);
+
+    this.activeInput = textarea;
+
+    // 🔥 caret çiz
+    this.drawCaret(textNode);
+
+    textarea.addEventListener('input', () => {
+
+      const value = textarea.value;
+
+      textNode.text(value);
+
+      this.caretIndex = textarea.selectionStart || 0;
+
+      this.drawCaret(textNode);
+
+      // auto resize
+      const newHeight = textNode.height() + 50;
+
+      if (newHeight > node.height) {
+        node.height = newHeight;
+
+        const bg = node._group.findOne('Rect');
+        if (bg) bg.height(newHeight);
+      }
+
+      this.layer.batchDraw();
+    });
+
+    textarea.addEventListener('keydown', () => {
+      setTimeout(() => {
+        this.caretIndex = textarea.selectionStart || 0;
+        this.drawCaret(textNode);
+      }, 0);
+    });
+
+    textarea.addEventListener('blur', () => {
+      this.finishEditing(node, textNode);
+    });
+  }
+  commitInlineEdit(node: any, textNode: Konva.Text, value: string) {
+
+    textNode.text(value);
+    node.title = value;
 
     this.nodeService.updateContent({
       id: node.id,
-      title: newValue
+      title: value
     }).subscribe();
 
     if (this.activeInput) {
-      document.body.removeChild(this.activeInput);
+      this.activeInput.remove();
       this.activeInput = null;
     }
 
     textNode.show();
     this.layer.draw();
+    this.stage.draggable(true); // 🔥 EKLE
+
   }
   startEditAtPointer(node: any, textNode: Konva.Text) {
 
@@ -314,98 +401,172 @@ initKonva() {
     if (!pointer) return;
 
     const textPos = textNode.getAbsolutePosition();
-    const offsetX = pointer.x - textPos.x;
 
-    const index = this.getCharIndex(textNode, offsetX);
+    const localX = pointer.x - textPos.x;
+    const localY = pointer.y - textPos.y;
 
-    this.startInlineEdit(node, textNode, index);
+    const index = this.getCharIndex(textNode, { x: localX, y: localY });
+
+    this.caretIndex = index;
+
+    this.startEditing(node, textNode);
   }
+  getCharIndex(textNode: Konva.Text, pos: { x: number, y: number }): number {
 
-  getCharIndex(textNode: Konva.Text, x: number): number {
+    const lines = (textNode as any).textArr; // 🔥 Konva'nın gerçek satırları
+    const lineHeight = textNode.fontSize() * textNode.lineHeight();
 
-    const content = textNode.text();
-    let currentWidth = 0;
+    let index = 0;
+    let currentY = 0;
 
-    for (let i = 0; i < content.length; i++) {
-      currentWidth += textNode.measureSize(content[i]).width;
+    for (let line of lines) {
 
-      if (currentWidth >= x) {
-        return i;
+      const text = line.text;
+      let currentX = 0;
+
+      // 👉 doğru satır mı
+      if (pos.y >= currentY && pos.y <= currentY + lineHeight) {
+
+        for (let i = 0; i < text.length; i++) {
+
+          const charWidth = textNode.measureSize(text[i]).width;
+          const center = currentX + charWidth / 2;
+
+          // 🔥 ORTA NOKTA FIX
+          if (pos.x <= center) {
+            return index + i;
+          }
+
+          currentX += charWidth;
+        }
+
+        return index + text.length;
       }
+
+      index += text.length;
+      currentY += lineHeight;
     }
 
-    return content.length;
+    return index;
   }
-  finishEditing(node: any, textNode: Konva.Text, value: string) {
+  finishEditing(node: any, textNode: Konva.Text) {
 
-    node.title = value;
-    textNode.text(value);
+    node.title = textNode.text();
+
+    if (this.caretNode) {
+      this.caretNode.destroy();
+      this.caretNode = null;
+    }
+
+    if (this.activeInput) {
+      this.activeInput.remove();
+      this.activeInput = null;
+    }
 
     this.nodeService.updateContent({
       id: node.id,
-      title: value
+      title: node.title
     }).subscribe();
 
-    if (this.inputElement) {
-      document.body.removeChild(this.inputElement);
-      this.inputElement = null;
-    }
-
-    textNode.show();
     this.layer.draw();
   }
-
-  // 📝 NOTE
-  createNoteNode(node: any): Konva.Group {
-
-    const group = new Konva.Group({
+  private createBaseGroup(node: any): Konva.Group {
+    return new Konva.Group({
       x: node.positionX,
       y: node.positionY,
-      draggable: true
+      draggable: true,
+      id: node.id
+    });
+  }
+  private handleNoteTextClick(node: any, textNode: Konva.Text) {
+
+    // 1. seçim
+    if (this.selectedNodeId !== node.id) {
+      this.selectedNodeId = node.id;
+      this.highlightNode(node._group);
+      return;
+    }
+
+    // 2. full highlight
+    if (!this.isTextHighlighted) {
+      this.highlightAllText(textNode);
+      this.isTextHighlighted = true;
+      return;
+    }
+
+    // 3. caret
+    const pointer = this.stage.getPointerPosition();
+    if (!pointer) return;
+
+    const pos = textNode.getAbsolutePosition();
+
+    const index = this.getCharIndex(textNode, {
+      x: pointer.x - pos.x,
+      y: pointer.y - pos.y
     });
 
-    const background = new Konva.Rect({
-      width: 240,
-      height: 100,
+    this.caretIndex = index;
+
+    this.selectionRect?.destroy();
+    this.selectionRect = null;
+
+    this.isTextHighlighted = false;
+
+    this.startEditing(node, textNode);
+  }
+  createNoteNode(node: any): Konva.Group {
+
+    const group = this.createBaseGroup(node);
+
+    const width = node.width || 240;
+
+    const bg = new Konva.Rect({
+      width,
+      height: node.height || 120,
       fill: node.color || '#facc15',
-      opacity: 0.9,
       cornerRadius: 12
     });
 
     const label = new Konva.Text({
       x: 14,
-      y: 14,
+      y: 12,
       text: node.title || 'Start typing...',
       fontSize: 14,
+      fontStyle: 'bold',
       fill: '#111827'
     });
 
-    label.on('click', () => {
-      this.startEditAtPointer(node, label);
+    const content = new Konva.Text({
+      x: 14,
+      y: 36,
+      width: width - 28,
+      text: node.content || '',
+      fontSize: 13,
+      fill: '#1f2937',
+      wrap: 'word',
+      lineHeight: 1.4
     });
 
-    group.add(background);
-    group.add(label);
+    // events
+    label.on('click', () => this.handleNoteTextClick(node, label));
+    content.on('click', () => this.handleNoteTextClick(node, content));
 
+    group.add(bg, label, content);
+
+    this.addResizeHandle(group, bg, node);
     this.attachNodeInteractions(group, node);
 
     return group;
   }
-
-  // ✅ TODO
   createTodoNode(node: any): Konva.Group {
 
+    const group = this.createBaseGroup(node);
     const colors = this.getNodeColors(node);
+    const width = node.width || 260;
 
-    const group = new Konva.Group({
-      x: node.positionX,
-      y: node.positionY,
-      draggable: true
-    });
-
-    const background = new Konva.Rect({
-      width: 260,
-      height: 60,
+    const bg = new Konva.Rect({
+      width,
+      height: node.height || 60,
       fill: '#1f2937',
       stroke: colors.primary,
       strokeWidth: 1.2,
@@ -427,48 +588,43 @@ initKonva() {
     const label = new Konva.Text({
       x: 40,
       y: 20,
+      width: width - 50,
       text: node.title || 'New Node',
       fontSize: 14,
       fill: node.isCompleted ? '#9ca3af' : '#ffffff',
       textDecoration: node.isCompleted ? 'line-through' : ''
     });
 
-    label.on('click', () => {
-      this.startEditAtPointer(node, label);
-    });
+    label.on('click', () => this.startEditAtPointer(node, label));
 
-    group.add(background);
-    group.add(checkbox);
-    group.add(label);
+    group.add(bg, checkbox, label);
 
+    this.addResizeHandle(group, bg, node);
     this.attachNodeInteractions(group, node);
 
     return group;
   }
-  // 📦 COLUMN
+
   createColumnNode(node: any): Konva.Group {
 
+    const group = this.createBaseGroup(node);
     const colors = this.getNodeColors(node);
-
-    const group = new Konva.Group({
-      x: node.positionX,
-      y: node.positionY,
-      draggable: true
-    });
+    const width = node.width || 260;
 
     const container = new Konva.Rect({
-      width: 260,
-      height: 320,
+      width,
+      height: node.height || 320,
       fill: '#111827',
       cornerRadius: 12
     });
 
     const header = new Konva.Rect({
-      width: 260,
+      width,
       height: 60,
       fill: colors.primary,
       opacity: 0.9,
-      cornerRadius: [12, 12, 0, 0]
+      cornerRadius: [12, 12, 0, 0],
+      name: 'column-header'
     });
 
     const title = new Konva.Text({
@@ -480,60 +636,211 @@ initKonva() {
       fill: '#ffffff'
     });
 
-    title.on('click', () => {
-      this.startEditAtPointer(node, title);
-    });
+    title.on('click', () => this.startEditAtPointer(node, title));
 
-    group.add(container);
-    group.add(header);
-    group.add(title);
+    group.add(container, header, title);
 
+    this.addResizeHandle(group, container, node);
     this.attachNodeInteractions(group, node);
 
     return group;
   }
   attachNodeInteractions(group: Konva.Group, node: any) {
 
+    // 🧲 DRAG START
+    group.on('dragstart', () => {
+      this.showTrash = true;
+    });
+
+    // 📍 DRAG MOVE
+    group.on('dragmove', () => {
+
+      const trashRect = this.trashEl.nativeElement.getBoundingClientRect();
+
+      const nodeRect = group.getClientRect();
+      const containerRect = this.stage.container().getBoundingClientRect();
+
+      const nodeScreen = {
+        left: containerRect.left + nodeRect.x,
+        top: containerRect.top + nodeRect.y,
+        right: containerRect.left + nodeRect.x + nodeRect.width,
+        bottom: containerRect.top + nodeRect.y + nodeRect.height
+      };
+
+      const isInside =
+        nodeScreen.right > trashRect.left &&
+        nodeScreen.left < trashRect.right &&
+        nodeScreen.bottom > trashRect.top &&
+        nodeScreen.top < trashRect.bottom;
+
+      this.isOverTrash = isInside;
+
+    });
+    // 💀 DRAG END
     group.on('dragend', () => {
-      node.positionX = group.x();
-      node.positionY = group.y();
 
-      this.nodeService.updateLayout({
-        id: node.id,
-        positionX: node.positionX,
-        positionY: node.positionY
-      }).subscribe();
+      if (this.isOverTrash) {
 
-      this.saveViewport();
+        const rect = this.trashEl.nativeElement.getBoundingClientRect();
+
+        // 🎯 node'u trash'e doğru çek
+        const targetX = rect.left + rect.width / 2;
+        const targetY = rect.top + rect.height / 2;
+
+        const pointer = this.stage.getPointerPosition();
+        if (!pointer) return;
+
+        const scale = this.stage.scaleX();
+
+        const worldTarget = {
+          x: (targetX - this.stage.x()) / scale,
+          y: (targetY - this.stage.y()) / scale
+        };
+
+        // 🔥 ANIMATION (node çöp kutusuna gider)
+        new Konva.Tween({
+          node: group,
+          x: worldTarget.x,
+          y: worldTarget.y,
+          scaleX: 0.2,
+          scaleY: 0.2,
+          opacity: 0,
+          duration: 0.25,
+          easing: Konva.Easings.EaseIn
+        }).play();
+
+        // 🔥 trash bounce animasyonu
+        this.trashEl.nativeElement.classList.add('delete-bounce');
+
+        setTimeout(() => {
+          this.trashEl.nativeElement.classList.remove('delete-bounce');
+        }, 300);
+
+        // 🔥 DELETE
+        setTimeout(() => {
+          this.nodeService.delete(node).subscribe(() => {
+            group.destroy();
+            this.nodes = this.nodes.filter(n => n.id !== node.id);
+            this.layer.draw();
+          });
+        }, 250);
+
+      } else {
+        // normal move
+        node.positionX = group.x();
+        node.positionY = group.y();
+
+        this.nodeService.updateLayout({
+          id: node.id,
+          positionX: node.positionX,
+          positionY: node.positionY
+        }).subscribe();
+
+        this.saveViewport();
+      }
+
+      this.showTrash = false;
+      this.isOverTrash = false;
     });
 
     // hover
     group.on('mouseenter', () => {
       this.stage.container().style.cursor = 'grab';
-
-      new Konva.Tween({
-        node: group,
-        scaleX: 1.02,
-        scaleY: 1.02,
-        duration: 0.15,
-        easing: Konva.Easings.EaseOut
-      }).play();
     });
 
     group.on('mouseleave', () => {
       this.stage.container().style.cursor = 'default';
-
-      new Konva.Tween({
-        node: group,
-        scaleX: 1,
-        scaleY: 1,
-        duration: 0.15,
-        easing: Konva.Easings.EaseOut
-      }).play();
     });
   }
 
+  addResizeHandle(group: Konva.Group, background: Konva.Rect, node: any) {
 
+    const resizeHandle = new Konva.Circle({
+      x: background.width(),
+      y: background.height(),
+      radius: 6,
+      fill: '#3b82f6',
+      stroke: '#fff',
+      strokeWidth: 2,
+      draggable: true,
+      name: 'resize-handle'
+    });
+
+    resizeHandle.hide();
+
+    // 🎯 hover UX
+    group.on('mouseenter', () => {
+      background.stroke('#3b82f6');
+      background.strokeWidth(2);
+      this.stage.container().style.cursor = 'grab';
+      resizeHandle.show();
+      this.layer.batchDraw();
+    });
+
+    group.on('mouseleave', () => {
+      background.strokeWidth(0);
+      this.stage.container().style.cursor = 'default';
+      resizeHandle.hide();
+      this.layer.batchDraw();
+    });
+
+    resizeHandle.on('mouseenter', () => {
+      this.stage.container().style.cursor = 'nwse-resize';
+    });
+
+    // 🔥 RESIZE
+    resizeHandle.on('dragmove', () => {
+
+      const newWidth = resizeHandle.x();
+      const newHeight = resizeHandle.y();
+
+      if (newWidth < 120 || newHeight < 60) return;
+
+      background.width(newWidth);
+      background.height(newHeight);
+
+      resizeHandle.position({
+        x: newWidth,
+        y: newHeight
+      });
+
+      // 🔥 COLUMN HEADER FIX
+      const header = group.findOne('.column-header') as Konva.Rect;
+      if (header) {
+        header.width(newWidth);
+      }
+
+      // 🔥 TEXT GENİŞLET
+      const texts = group.find('Text');
+      texts.forEach((t: any) => {
+        if (t !== texts[0]) {
+          t.width(newWidth - 28);
+        }
+      });
+
+      this.layer.batchDraw();
+    });
+
+    // 💾 SAVE
+    resizeHandle.on('dragend', () => {
+
+      const width = background.width();
+      const height = background.height();
+
+      node.width = width;
+      node.height = height;
+
+      this.nodeService.updateLayout({
+        id: node.id,
+        width: width,
+        height: height,
+        positionX: group.x(),
+        positionY: group.y()
+      }).subscribe();
+    });
+
+    group.add(resizeHandle);
+  }
   toggleTodo(node: any) {
 
     node.isCompleted = !node.isCompleted;
@@ -599,5 +906,34 @@ initKonva() {
     group.scale({ x: 1.05, y: 1.05 });
 
     this.layer.batchDraw();
+  }
+
+  createTrash() {
+
+    this.trashGroup = new Konva.Group({
+      visible: false
+    });
+
+    const bg = new Konva.Circle({
+      radius: 30,
+      fill: '#2a2a2a',
+      opacity: 0.9
+    });
+
+    const text = new Konva.Text({
+      text: '🗑',
+      fontSize: 22,
+      offsetX: 11,
+      offsetY: 11
+    });
+
+    this.trashGroup.add(bg);
+    this.trashGroup.add(text);
+
+    this.trashLayer.add(this.trashGroup);
+
+    // 🔥 ilk konum
+
+    this.trashLayer.draw();
   }
 }
