@@ -16,12 +16,13 @@
 
 ::ng-deep .layout-main-container {
   padding: 0 !important;
-  height: calc(100vh - 60px); 
+  height: calc(100vh - 60px);
 }
 
 ::ng-deep .layout-wrapper {
   overflow: hidden;
 }
+
 .board-container {
   position: fixed;
   top: 60px;
@@ -32,8 +33,10 @@
 
 .trash-ui {
   position: fixed;
-  left: 60px;   /* 🔥 SOL */
-  bottom: 20px; /* 🔥 ALT */
+  left: 60px;
+  /* 🔥 SOL */
+  bottom: 20px;
+  /* 🔥 ALT */
   width: 70px;
   height: 70px;
   background: #2a2a2a;
@@ -59,7 +62,15 @@
 }
 
 @keyframes trashBounce {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(1.4); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.4);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }

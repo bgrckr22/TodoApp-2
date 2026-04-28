@@ -1,38 +1,46 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { NodeType } from '../../board/model/nodeType';
 import { ToolService } from './tool.service';
+import { NodeService } from '../../board/service/node.service';
+import { SelectionService } from '../../board/service/selection.service';
 
 @Component({
   selector: 'app-node-sidebar',
   templateUrl: './app.nodesidebar.component.html',
   styleUrl: './app.nodesidebar.component.scss'
 })
-export class AppNodesidebarComponent implements OnInit {
+export class AppNodesidebarComponent {
 
-  selectedTool: NodeType | null = null;
 
-  constructor(private toolService: ToolService) { }
+  colors = [
+    '#f87171', '#fb923c', '#facc15', '#4ade80',
+    '#34d399', '#22d3ee', '#60a5fa', '#a78bfa',
+    '#f472b6'
+  ];
 
-  ngOnInit() {
-    this.toolService.selectedTool$.subscribe(tool => {
-      this.selectedTool = tool;
+  selectedNode: any = null;
+
+  constructor(
+    private selectionService: SelectionService,
+    private nodeService: NodeService
+  ) {
+    this.selectionService.selectedNode$.subscribe(node => {
+      this.selectedNode = node;
     });
   }
 
-  tools = [
-    { type: NodeType.Document, label: 'Document', icon: 'pi pi-file' },
-    { type: NodeType.Column, label: 'Column', icon: 'pi pi-bars' },
-    { type: NodeType.Note, label: 'Note', icon: 'pi pi-pencil' },
-    { type: NodeType.Todo, label: 'Todo', icon: 'pi pi-check-square' },
-    { type: NodeType.Image, label: 'Image', icon: 'pi pi-image' },
-    { type: NodeType.Person, label: 'Person', icon: 'pi pi-user' }
-  ];
+  setColor(color: string) {
+    if (!this.selectedNode) return;
 
-  select(type: NodeType) {
-    this.toolService.setTool(type);
-  }
+    this.selectedNode.color = color;
 
-  startDrag(type: NodeType) {
-    this.toolService.startDrag(type);
+    // 🔥 BOARD'A GÖNDER
+    this.selectionService.update(this.selectedNode);
+
+    // 🔥 BACKEND
+    this.nodeService.updateContent({
+      id: this.selectedNode.id,
+      color: color
+    }).subscribe();
   }
 }

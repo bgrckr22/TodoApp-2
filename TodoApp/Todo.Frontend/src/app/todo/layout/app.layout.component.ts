@@ -6,6 +6,7 @@ import { AppSidebarComponent } from "./app.sidebar.component";
 import { AppTopBarComponent } from './app.topbar.component';
 import { NodeType } from '../board/model/nodeType';
 import { ToolService } from './app.nodesidebar/tool.service';
+import { SidebarService } from '../board/service/sidebar.service';
 
 @Component({
     selector: 'app-layout',
@@ -24,8 +25,10 @@ export class AppLayoutComponent implements OnDestroy {
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
     @ViewChild('sidebarPanel') sidebarPanel!: ElementRef;
 
-    constructor(public layoutService: LayoutService,
+    constructor(
+        public layoutService: LayoutService,
         private toolService: ToolService,
+        private sidebarService: SidebarService,
         public renderer: Renderer2,
         public router: Router,
 
@@ -63,6 +66,11 @@ export class AppLayoutComponent implements OnDestroy {
                 this.hideMenu();
                 this.hideProfileMenu();
             });
+
+
+        this.sidebarService.sidebar$.subscribe((s: any) => {
+            this.activeSidebar = s;
+        });
     }
 
 
@@ -90,11 +98,15 @@ export class AppLayoutComponent implements OnDestroy {
     select(type: NodeType) {
         this.toolService.setTool(type);
     }
+
+
     toggleSidebar(type: string) {
-        this.activeSidebar = this.activeSidebar === type ? null : type;
+        if (this.activeSidebar === type) {
+            this.sidebarService.close();
+        } else {
+            this.sidebarService.open(type);
+        }
     }
-
-
     hideMenu() {
         this.layoutService.state.overlayMenuActive = false;
         this.layoutService.state.staticMenuMobileActive = false;

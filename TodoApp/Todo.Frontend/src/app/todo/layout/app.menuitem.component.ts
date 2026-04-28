@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { MenuService } from './app.menu.service';
 import { LayoutService } from './service/app.layout.service';
+import { SidebarService } from '../board/service/sidebar.service';
 
 @Component({
     // eslint-disable-next-line @angular-eslint/component-selector
@@ -47,7 +48,9 @@ import { LayoutService } from './service/app.layout.service';
         ])
     ]
 })
+
 export class AppMenuitemComponent implements OnInit, OnDestroy {
+    selectedNode: any = null;
 
     @Input() item: any;
 
@@ -64,8 +67,14 @@ export class AppMenuitemComponent implements OnInit, OnDestroy {
     menuResetSubscription: Subscription;
 
     key: string = "";
+    activeSidebar: string | null = null;
 
-    constructor(public layoutService: LayoutService, private cd: ChangeDetectorRef, public router: Router, private menuService: MenuService) {
+    constructor(
+        public layoutService: LayoutService,
+        private cd: ChangeDetectorRef,
+        public router: Router,
+        private menuService: MenuService,
+    ) {
         this.menuSourceSubscription = this.menuService.menuSource$.subscribe(value => {
             Promise.resolve(null).then(() => {
                 if (value.routeEvent) {
@@ -90,6 +99,7 @@ export class AppMenuitemComponent implements OnInit, OnDestroy {
                 }
             });
     }
+
 
     ngOnInit() {
         this.key = this.parentKey ? this.parentKey + '-' + this.index : String(this.index);
@@ -131,7 +141,7 @@ export class AppMenuitemComponent implements OnInit, OnDestroy {
         return this.root ? 'expanded' : (this.active ? 'expanded' : 'collapsed');
     }
 
-    @HostBinding('class.active-menuitem') 
+    @HostBinding('class.active-menuitem')
     get activeClass() {
         return this.active && !this.root;
     }

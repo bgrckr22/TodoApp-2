@@ -1,7 +1,14 @@
-<div class="node-sidebar">
-  <div class="tool-item" *ngFor="let tool of tools"
-  draggable="true" (mousedown)="startDrag(tool.type)">
-    <i [class]="tool.icon"></i>
-    <span>{{ tool.label }}</span>
+<div class="color-panel">
+
+  <h4 *ngIf="!selectedNode">Select a node</h4>
+
+  <div *ngIf="selectedNode">
+    <h4>Color</h4>
+
+    <div class="color-grid">
+      <div class="color-item" *ngFor="let c of colors" [style.background]="c" (click)="setColor(c)">
+      </div>
+    </div>
   </div>
+
 </div>
