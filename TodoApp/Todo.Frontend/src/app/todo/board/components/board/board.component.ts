@@ -38,6 +38,16 @@ export class BoardComponent implements AfterViewInit {
   caretNode: Konva.Line | null = null;
   trashGroup!: Konva.Group;
   trashLayer!: Konva.Layer;
+  isDragging: boolean = false;
+  isResizing: boolean = false;
+
+
+  selectionBox: Konva.Rect | null = null;
+  isSelecting = false;
+  startPos: { x: number; y: number } | null = null;
+  selectedGroups: Konva.Group[] = [];
+  isPanning = false;
+  panStart: { x: number, y: number } | null = null;
 
 
   isTextHighlighted: boolean = false;
@@ -51,7 +61,7 @@ export class BoardComponent implements AfterViewInit {
     private toolService: ToolService,
     private selectionService: SelectionService,
     private sidebarService: SidebarService,
-    private ngZone: NgZone // 👈 EKLE
+    private ngZone: NgZone
 
 
   ) {
@@ -61,7 +71,6 @@ export class BoardComponent implements AfterViewInit {
   }
   ngAfterViewInit(): void {
     this.initKonva();
-    this.createTrash();
     this.loadViewport();
     this.getData();
     this.initZoom();
@@ -96,108 +105,206 @@ export class BoardComponent implements AfterViewInit {
       container: el,
       width: el.clientWidth,
       height: el.clientHeight,
-      draggable: true
+      draggable: false
     });
 
     this.layer = new Konva.Layer();
     this.trashLayer = new Konva.Layer();
 
     this.stage.add(this.layer);
-    this.stage.add(this.trashLayer);
+    this.stage.add(this.trashLayer);    
 
-    this.stage.on('mousemove', (e) => {
 
-      const target = e.target;
-
-      if (!target) return;
-
-      // 🔲 Resize handle
-      if (target.name() === 'resize-handle') {
-        this.stage.container().style.cursor = 'nwse-resize';
-        return;
-      }
-
-      // 🧲 Node üstü (group içindeki herhangi bir şey)
-      if (target.getParent()?.className === 'Group') {
-        this.stage.container().style.cursor = 'grab';
-        return;
-      }
-
-      // 🌌 boş alan
-      this.stage.container().style.cursor = 'default';
-    });
-
-    this.stage.on('mousemove', () => {
-
-      const pos = this.stage.getPointerPosition();
-      if (!pos) return;
-
-      if (!this.draggingTool) return;
-
-      this.stage.draggable(false);
-
-      const scale = this.stage.scaleX();
-
-      const x = (pos.x - this.stage.x()) / scale;
-      const y = (pos.y - this.stage.y()) / scale;
-
-      if (!this.ghost) {
-        this.ghost = new Konva.Rect({
-          width: 180,
-          height: 100,
-          fill: '#3b82f6',
-          opacity: 0.25,
-          stroke: '#3b82f6',
-          strokeWidth: 1.5,
-          dash: [6, 4],
-          cornerRadius: 12
-        });
-
-        this.layer.add(this.ghost);
-      }
-
-      this.ghost.position({ x, y });
-      this.layer.batchDraw();
-    });
-
-    // 🎯 DROP
-    this.stage.on('mouseup', () => {
-
-      if (!this.draggingTool) return;
-
-      const pos = this.stage.getPointerPosition();
-      if (!pos) return;
-
-      const scale = this.stage.scaleX();
-
-      const x = (pos.x - this.stage.x()) / scale;
-      const y = (pos.y - this.stage.y()) / scale;
-
-      this.createNodeFromDrag(x, y);
-
-      if (this.ghost) {
-        this.ghost.destroy();
-        this.ghost = null;
-      }
-
-      this.toolService.stopDrag();
-      this.stage.draggable(true);
-    });
-
-    // 🎯 boş alana tıklama
+    // =========================
+    // 🟢 MOUSEDOWN
+    // =========================
     this.stage.on('mousedown', (e) => {
-      if (e.target === this.stage) {
+      if (e.evt.button === 1) {
+        this.isPanning = true;
 
+        this.panStart = {
+          x: e.evt.clientX,
+          y: e.evt.clientY
+        };
+
+        this.stage.container().style.cursor = 'grabbing';
+        return; 
+      }
+      if (e.target === this.stage && !this.isDragging) {
+
+        this.selectedGroups = [];
         this.selectedNodeId = null;
 
         this.selectionService.clear();
         this.sidebarService.close();
 
-        this.clearSelectionVisuals(); // glow kaldır
+        this.clearSelectionVisuals();
       }
+
+      if (e.target !== this.stage) {
+        this.isSelecting = false;
+        return;
+      }
+
+      const pos = this.getWorldPointer();
+      if (!pos) return;
+
+      this.isSelecting = true;
+      this.startPos = pos;
+
+      this.selectionBox = new Konva.Rect({
+        x: pos.x,
+        y: pos.y,
+        width: 0,
+        height: 0,
+        fill: 'rgba(59,130,246,0.15)',
+        stroke: '#3b82f6',
+        dash: [4, 4],
+        listening: false
+      });
+
+      this.layer.add(this.selectionBox);
+    });
+
+    window.addEventListener('mouseup', () => {
+      this.isDragging = false;
+      this.isSelecting = false;
+      this.isPanning = false;
+      this.isResizing = false;
+
+      this.stage.container().style.cursor = 'default';
+    });
+    // =========================
+    // 🟡 MOUSEMOVE
+    // =========================
+    this.stage.on('mousemove', (e) => {
+      if (this.isPanning && this.panStart) {
+
+        const dx = e.evt.clientX - this.panStart.x;
+        const dy = e.evt.clientY - this.panStart.y;
+
+        this.stage.x(this.stage.x() + dx);
+        this.stage.y(this.stage.y() + dy);
+
+        this.panStart = {
+          x: e.evt.clientX,
+          y: e.evt.clientY
+        };
+
+        this.stage.batchDraw();
+        return; 
+      }
+
+      if (this.isSelecting && this.selectionBox && this.startPos) {
+
+        const pos = this.getWorldPointer();
+        if (!pos) return;
+
+        const x = Math.min(this.startPos.x, pos.x);
+        const y = Math.min(this.startPos.y, pos.y);
+
+        const w = Math.abs(pos.x - this.startPos.x);
+        const h = Math.abs(pos.y - this.startPos.y);
+
+        this.selectionBox.setAttrs({ x, y, width: w, height: h });
+      }
+
+      const target = e.target;
+
+      if (target?.name() === 'resize-handle') {
+        this.stage.container().style.cursor = 'nwse-resize';
+      } else if (target?.getParent()?.className === 'Group') {
+        this.stage.container().style.cursor = 'grab';
+      } else {
+        this.stage.container().style.cursor = 'default';
+      }
+
+      this.layer.batchDraw();
+    });
+    // =========================
+    // 🔴 MOUSEUP
+    // =========================
+    this.stage.on('mouseup', (e) => {
+
+      if (this.isPanning) {
+        this.isPanning = false;
+        this.panStart = null;
+
+        this.stage.container().style.cursor = 'default';
+
+        this.saveViewport();
+        return;
+      }
+      const clickedOnEmpty =
+        e.target === this.stage ||
+        e.target.getClassName() === 'Layer';
+
+      if (!this.isSelecting || !this.selectionBox) {
+
+        if (clickedOnEmpty) {
+
+          this.selectedGroups = [];
+          this.selectedNodeId = null;
+
+          this.selectionService.clear();
+          this.sidebarService.close();
+
+          this.clearSelectionVisuals();
+        }
+
+        this.resetSelectionBox();
+        return;
+      }
+
+      const box = this.selectionBox.getClientRect();
+
+      this.selectedGroups = [];
+
+      this.nodes.forEach(n => {
+        const g = n._group;
+        if (!g) return;
+
+        const r = g.getClientRect();
+
+        const hit =
+          r.x < box.x + box.width &&
+          r.x + r.width > box.x &&
+          r.y < box.y + box.height &&
+          r.y + r.height > box.y;
+
+        if (hit) {
+          g.setAttr('selected', true);
+          this.selectedGroups.push(g);
+        }
+      });
+
+      this.updateSelectionStyles();
+
+      this.resetSelectionBox();
+      this.layer.draw();
     });
   }
+  getWorldPointer() {
+    const pos = this.stage.getPointerPosition();
+    if (!pos) return null;
 
+    const scale = this.stage.scaleX();
+
+    return {
+      x: (pos.x - this.stage.x()) / scale,
+      y: (pos.y - this.stage.y()) / scale
+    };
+  }
+
+  resetSelectionBox() {
+    if (this.selectionBox) {
+      this.selectionBox.destroy();
+      this.selectionBox = null;
+    }
+
+    this.isSelecting = false;
+    this.startPos = null;
+  }
   createNodeFromDrag(x: number, y: number) {
 
     const payload = {
@@ -227,7 +334,6 @@ export class BoardComponent implements AfterViewInit {
       this.getData();
     });
   }
-  // 🚀 DATA
   getData() {
     this.boardService.getBoardSpace(this.boardId)
       .subscribe((res: any) => {
@@ -236,7 +342,6 @@ export class BoardComponent implements AfterViewInit {
         this.draw();
       });
   }
-  // 🎯 DRAW
   draw() {
     this.layer.destroyChildren();
 
@@ -264,8 +369,6 @@ export class BoardComponent implements AfterViewInit {
 
     this.layer.draw();
   }
-
-  // 🎨 COLOR
   getNodeColors(node: any) {
     return {
       primary: node.color || '#3b82f6'
@@ -299,10 +402,8 @@ export class BoardComponent implements AfterViewInit {
       const found = this.nodes.find(n => n.id === node.id);
       if (!found || !found._group) return;
 
-      // 🔥 DATA GÜNCELLE (EN KRİTİK SATIR)
       found.color = node.color;
 
-      // 🔥 UI UPDATE
       this.applyNodeColor(found._group, found);
 
       this.layer.batchDraw();
@@ -520,12 +621,6 @@ export class BoardComponent implements AfterViewInit {
 
       this.selectedNodeId = node.id;
 
-      // 🔥 ANGULAR ZONE İÇİNE AL
-      this.ngZone.run(() => {
-        this.selectionService.select(node);
-        this.sidebarService.open('nodes');
-      });
-
       this.highlightNode(node._group);
 
       this.selectionRect?.destroy();
@@ -561,26 +656,33 @@ export class BoardComponent implements AfterViewInit {
   }
   handleNodeInteraction(group: Konva.Group, node: any) {
 
-    group.on('mousedown', () => {
+    group.on('mousedown', (e) => {
+      if (this.isDragging || this.isResizing) return;
+      if (e.evt.button !== 0) return;
 
+      const isMultiKey = e.evt.ctrlKey || e.evt.metaKey;
+      const alreadySelected = group.getAttr('selected');
+
+      if (!isMultiKey && !alreadySelected) {
+        this.nodes.forEach(n => {
+          n._group?.setAttr('selected', false);
+        });
+        this.selectedGroups = [];
+      }
+
+      if (!alreadySelected) {
+        group.setAttr('selected', true);
+        this.selectedGroups.push(group);
+      }
       this.selectedNodeId = node.id;
-
-      // 🔥 TÜM SEÇİMLERİ TEMİZLE
-      this.nodes.forEach(n => {
-        n._group?.setAttr('selected', false);
-      });
-
-      // 🔥 BU NODE SEÇİLDİ
-      group.setAttr('selected', true);
-
       this.ngZone.run(() => {
         this.selectionService.select(node);
-        this.sidebarService.open('nodes');
       });
 
       this.updateSelectionStyles();
     });
   }
+
   clearSelectionVisuals() {
 
     this.nodes.forEach(n => {
@@ -664,10 +766,8 @@ export class BoardComponent implements AfterViewInit {
 
     group.add(bg, label, content);
 
-    // ✅ ORTAK SELECT
     this.handleNodeInteraction(group, node);
 
-    // ✏️ EDIT (DOUBLE CLICK)
     label.on('dblclick', () => this.startEditAtPointer(node, label));
     content.on('dblclick', () => this.startEditAtPointer(node, content));
 
@@ -686,7 +786,7 @@ export class BoardComponent implements AfterViewInit {
       height: node.height || 60,
       fill: '#1f2937',
       stroke: node.color || '#3b82f6',
-      name: 'node-bg', // ✅ DOĞRU
+      name: 'node-bg',
       strokeWidth: 1.2,
       cornerRadius: 10
     });
@@ -717,9 +817,7 @@ export class BoardComponent implements AfterViewInit {
 
     group.add(bg, checkbox, label);
 
-    // ✅ ORTAK SELECT
     this.handleNodeInteraction(group, node);
-
     this.addResizeHandle(group, bg, node);
     this.attachNodeInteractions(group, node);
 
@@ -761,7 +859,6 @@ export class BoardComponent implements AfterViewInit {
 
     group.add(container, header, title);
 
-    // ✅ ORTAK SELECT
     this.handleNodeInteraction(group, node);
 
     this.addResizeHandle(group, container, node);
@@ -802,16 +899,37 @@ export class BoardComponent implements AfterViewInit {
   }
   attachNodeInteractions(group: Konva.Group, node: any) {
 
-    // 🧲 DRAG START
     group.on('dragstart', () => {
-      this.showTrash = true;
+
+      this.isDragging = true;
+
+      (group as any)._lastX = group.x();
+      (group as any)._lastY = group.y();
+
+      // 🔥 multi mi?
+      (group as any)._isMulti = this.selectedGroups.includes(group);
+
+      this.trashEl.nativeElement.classList.add('show');
     });
 
-    // 📍 DRAG MOVE
     group.on('dragmove', () => {
 
-      const trashRect = this.trashEl.nativeElement.getBoundingClientRect();
+      const dx = group.x() - (group as any)._lastX;
+      const dy = group.y() - (group as any)._lastY;
 
+      if ((group as any)._isMulti) {
+        this.selectedGroups.forEach(g => {
+          if (g !== group) {
+            g.x(g.x() + dx);
+            g.y(g.y() + dy);
+          }
+        });
+      }
+
+      (group as any)._lastX = group.x();
+      (group as any)._lastY = group.y();
+
+      const trashRect = this.trashEl.nativeElement.getBoundingClientRect();
       const nodeRect = group.getClientRect();
       const containerRect = this.stage.container().getBoundingClientRect();
 
@@ -829,83 +947,69 @@ export class BoardComponent implements AfterViewInit {
         nodeScreen.top < trashRect.bottom;
 
       this.isOverTrash = isInside;
-
+      this.trashEl.nativeElement.classList.toggle('active', isInside);
     });
-    // 💀 DRAG END
+
     group.on('dragend', () => {
+
+      setTimeout(() => {
+        this.isDragging = false;
+      }, 0);
+
+      this.trashEl.nativeElement.classList.remove('show');
+      this.trashEl.nativeElement.classList.remove('active');
 
       if (this.isOverTrash) {
 
-        const rect = this.trashEl.nativeElement.getBoundingClientRect();
+        const targets = (group as any)._isMulti
+          ? this.selectedGroups
+          : [group];
 
-        // 🎯 node'u trash'e doğru çek
-        const targetX = rect.left + rect.width / 2;
-        const targetY = rect.top + rect.height / 2;
+        targets.forEach(g => {
+          const n = this.nodes.find(x => x._group === g);
+          if (!n) return;
 
-        const pointer = this.stage.getPointerPosition();
-        if (!pointer) return;
+          this.nodeService.delete(n).subscribe();
 
-        const scale = this.stage.scaleX();
+          g.destroy();
+          this.nodes = this.nodes.filter(x => x.id !== n.id);
+        });
 
-        const worldTarget = {
-          x: (targetX - this.stage.x()) / scale,
-          y: (targetY - this.stage.y()) / scale
-        };
+        this.layer.draw();
+        this.selectedGroups = [];
 
-        // 🔥 ANIMATION (node çöp kutusuna gider)
-        new Konva.Tween({
-          node: group,
-          x: worldTarget.x,
-          y: worldTarget.y,
-          scaleX: 0.2,
-          scaleY: 0.2,
-          opacity: 0,
-          duration: 0.25,
-          easing: Konva.Easings.EaseIn
-        }).play();
-
-        // 🔥 trash bounce animasyonu
-        this.trashEl.nativeElement.classList.add('delete-bounce');
-
-        setTimeout(() => {
-          this.trashEl.nativeElement.classList.remove('delete-bounce');
-        }, 300);
-
-        // 🔥 DELETE
-        setTimeout(() => {
-          this.nodeService.delete(node).subscribe(() => {
-            group.destroy();
-            this.nodes = this.nodes.filter(n => n.id !== node.id);
-            this.layer.draw();
-          });
-        }, 250);
-
-      } else {
-        // normal move
-        node.positionX = group.x();
-        node.positionY = group.y();
-
-        this.nodeService.updateLayout({
-          id: node.id,
-          positionX: node.positionX,
-          positionY: node.positionY
-        }).subscribe();
-
-        this.saveViewport();
+        return;
       }
 
-      this.showTrash = false;
+      const targets = (group as any)._isMulti
+        ? this.selectedGroups
+        : [group];
+
+      targets.forEach(g => {
+
+        const n = this.nodes.find(x => x._group === g);
+        if (!n) return;
+
+        n.positionX = g.x();
+        n.positionY = g.y();
+
+        this.nodeService.updateLayout({
+          id: n.id,
+          positionX: n.positionX,
+          positionY: n.positionY
+        }).subscribe();
+      });
+
       this.isOverTrash = false;
     });
+  }
 
-    // hover
-    group.on('mouseenter', () => {
-      this.stage.container().style.cursor = 'grab';
-    });
+  updateGrid() {
+    const scale = this.stage.scaleX();
 
-    group.on('mouseleave', () => {
-      this.stage.container().style.cursor = 'default';
-    });
+    const size = 20 * scale;
+
+    this.container.nativeElement.style.backgroundSize = `${size}px ${size}px`;
   }
   addResizeHandle(group: Konva.Group, background: Konva.Rect, node: any) {
 
@@ -922,7 +1026,6 @@ export class BoardComponent implements AfterViewInit {
 
     resizeHandle.hide();
 
-    // 🎯 GROUP HOVER
     group.on('mouseenter', () => {
       background.stroke('#3b82f6');
       background.strokeWidth(2);
@@ -938,7 +1041,6 @@ export class BoardComponent implements AfterViewInit {
       this.layer.batchDraw();
     });
 
-    // 🔥 RESIZE HANDLE HOVER
     resizeHandle.on('mouseenter', () => {
       this.stage.container().style.cursor = 'nwse-resize';
     });
@@ -947,13 +1049,13 @@ export class BoardComponent implements AfterViewInit {
       this.stage.container().style.cursor = 'grab';
     });
 
-    // 🔥 DRAG START (çok önemli)
     resizeHandle.on('dragstart', () => {
+
+      this.isResizing = true; 
       this.stage.container().style.cursor = 'nwse-resize';
-      this.stage.draggable(false); // pan kapat
+      this.stage.draggable(false);
     });
 
-    // 🔥 DRAG MOVE
     resizeHandle.on('dragmove', () => {
 
       const newWidth = resizeHandle.x();
@@ -986,8 +1088,12 @@ export class BoardComponent implements AfterViewInit {
 
     resizeHandle.on('dragend', () => {
 
-      this.stage.container().style.cursor = 'grab';
-      this.stage.draggable(true); // pan geri aç
+      this.stage.container().style.cursor = 'default';
+      this.stage.draggable(true);
+
+      this.isResizing = false;
+      this.isDragging = false;
+      this.isSelecting = false;
 
       const width = background.width();
       const height = background.height();
@@ -1030,14 +1136,12 @@ export class BoardComponent implements AfterViewInit {
       isCompleted: node.isCompleted
     }).subscribe();
   }
-  // 🎮 PAN
   initPan() {
     this.stage.on('dragend', () => {
       this.saveViewport();
     });
   }
 
-  // 🔍 ZOOM
   initZoom() {
     this.stage.on('wheel', (e) => {
 
@@ -1072,6 +1176,8 @@ export class BoardComponent implements AfterViewInit {
       this.stage.batchDraw();
 
       this.saveViewport();
+      this.updateGrid();
+
     });
   }
 
@@ -1094,10 +1200,11 @@ export class BoardComponent implements AfterViewInit {
 
     this.layer.batchDraw();
   }
+
   createTrash() {
 
     this.trashGroup = new Konva.Group({
-      visible: false
+      visible: true // ✅ FALSE OLMAYACAK
     });
 
     const bg = new Konva.Circle({
@@ -1116,10 +1223,12 @@ export class BoardComponent implements AfterViewInit {
     this.trashGroup.add(bg);
     this.trashGroup.add(text);
 
+    this.trashGroup.position({
+      x: 80,
+      y: this.stage.height() - 80
+    });
+
     this.trashLayer.add(this.trashGroup);
-
-    // 🔥 ilk konum
-
     this.trashLayer.draw();
   }
 }

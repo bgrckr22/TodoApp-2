@@ -7,6 +7,7 @@ import { AppTopBarComponent } from './app.topbar.component';
 import { NodeType } from '../board/model/nodeType';
 import { ToolService } from './app.nodesidebar/tool.service';
 import { SidebarService } from '../board/service/sidebar.service';
+import { SelectionService } from '../board/service/selection.service';
 
 @Component({
     selector: 'app-layout',
@@ -20,6 +21,7 @@ export class AppLayoutComponent implements OnDestroy {
     activeSidebar: string | null = null;
     selectedTool: NodeType | null = null;
     profileMenuOutsideClickListener: any;
+    isNodeSelected: boolean = false;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
@@ -29,6 +31,7 @@ export class AppLayoutComponent implements OnDestroy {
         public layoutService: LayoutService,
         private toolService: ToolService,
         private sidebarService: SidebarService,
+        private selectionService: SelectionService,
         public renderer: Renderer2,
         public router: Router,
 
@@ -66,7 +69,19 @@ export class AppLayoutComponent implements OnDestroy {
                 this.hideMenu();
                 this.hideProfileMenu();
             });
+        this.selectionService.selectedNode$.subscribe(node => {
 
+            this.isNodeSelected = !!node;
+
+            if (node) {
+                this.sidebarService.open('nodes');
+            } else if (this.activeSidebar === 'nodes') {
+                this.sidebarService.open('tools');
+            } else {
+                this.sidebarService.close();
+            }
+
+        });
 
         this.sidebarService.sidebar$.subscribe((s: any) => {
             this.activeSidebar = s;

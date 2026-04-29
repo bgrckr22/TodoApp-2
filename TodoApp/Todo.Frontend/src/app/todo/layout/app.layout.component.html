@@ -3,19 +3,26 @@
   <app-topbar></app-topbar>
 
   <div class="sidebar-mini">
+
+    <!-- ☰ MENU -->
     <button (mousedown)="toggleSidebar('menu')">
       <i class="pi pi-bars"></i>
     </button>
+    <button class="toggle-btn" [class.gear]="isNodeSelected" [class.plus]="!isNodeSelected"
+      (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'tools')">
 
-    <button (mousedown)="toggleSidebar('nodes')">
-      <i class="pi pi-cog"></i>
+      <i [class]="isNodeSelected ? 'pi pi-cog' : 'pi pi-plus'"></i>
+
     </button>
   </div>
-
   <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
+
     <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
-    <app-node-sidebar *ngIf="activeSidebar === 'nodes'"></app-node-sidebar> <!-- ileride -->
-    <!-- <app-node-sidebar *ngIf="activeSidebar === 'nodes'"></app-node-sidebar> -->
+
+    <!-- 🔥 TEK COMPONENT -->
+    <app-node-sidebar *ngIf="activeSidebar === 'tools' || activeSidebar === 'nodes'">
+    </app-node-sidebar>
+
   </div>
 
   <div class="main-content">
