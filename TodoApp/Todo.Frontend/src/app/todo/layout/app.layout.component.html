@@ -4,16 +4,22 @@
 
   <div class="sidebar-mini">
 
-    <!-- ☰ MENU -->
     <button (mousedown)="toggleSidebar('menu')">
       <i class="pi pi-bars"></i>
+      <span class="label">Menu</span>
     </button>
+
     <button class="toggle-btn" [class.gear]="isNodeSelected" [class.plus]="!isNodeSelected"
       (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'tools')">
 
+
       <i [class]="isNodeSelected ? 'pi pi-cog' : 'pi pi-plus'"></i>
 
+      <span class="label">
+        {{ isNodeSelected ? 'Edit' : 'Nodes' }}
+      </span>
     </button>
+
   </div>
   <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
 
@@ -28,5 +34,8 @@
   <div class="main-content">
     <router-outlet></router-outlet>
   </div>
-
+  <div  class="global-modal-host">
+    <app-editor *ngIf="layoutService.editorDoc" [doc]="layoutService.editorDoc" (onClose)="handleEditorClose($event)">
+    </app-editor>
+  </div>
 </div>

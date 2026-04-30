@@ -1,0 +1,79 @@
+<div class="overlay" (click)="close()">
+  <div class="editor-modal" (click)="$event.stopPropagation()">
+
+    <!-- SIDEBAR -->
+    <div class="side-toolbar">
+
+      <!-- TEXT -->
+      <div class="group">
+        <button [class.active]="editor?.isActive('bold')" (click)="bold()">
+          <span class="icon-text bold">B</span>
+        </button>
+
+        <button [class.active]="editor?.isActive('italic')" (click)="italic()">
+          <span class="icon-text italic">I</span>
+        </button>
+
+        <button [class.active]="editor?.isActive('strike')" (click)="strike()">
+          <span class="icon-text strike">S</span>
+        </button>
+
+        <button [class.active]="editor?.isActive('heading', { level: 1 })" (click)="h1()">
+          <span class="icon-text h1">H1</span>
+        </button>
+      </div>
+      <!-- LIST -->
+      <div class="group">
+        <button [class.active]="editor?.isActive('bulletList')" (click)="bullet()">
+          <i class="pi pi-list"></i>
+        </button>
+
+        <button [class.active]="editor?.isActive('orderedList')" (click)="ordered()">
+          <i class="pi pi-sort-numeric-down"></i>
+        </button>
+      </div>
+
+      <!-- ALIGN -->
+      <div class="group">
+        <button (click)="alignLeft()"><i class="pi pi-align-left"></i></button>
+        <button (click)="alignCenter()"><i class="pi pi-align-center"></i></button>
+        <button (click)="alignRight()"><i class="pi pi-align-right"></i></button>
+      </div>
+
+      <!-- BLOCK -->
+      <div class="group">
+        <button [class.active]="editor?.isActive('blockquote')" (click)="quote()">
+          <i class="pi pi-comment"></i>
+        </button>
+
+        <button (click)="hr()">
+          <i class="pi pi-minus"></i>
+        </button>
+
+        <button (click)="code()">
+          <i class="pi pi-code"></i>
+        </button>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="group">
+        <button (click)="undo()"><i class="pi pi-undo"></i></button>
+        <button (click)="redo()"><i class="pi pi-refresh"></i></button>
+      </div>
+
+    </div>
+
+    <!-- CONTENT -->
+    <div class="editor-content">
+
+      <div class="header">
+        <input [(ngModel)]="doc.title" placeholder="Başlık..." />
+        <button class="close-btn" (click)="close()">✕</button>
+      </div>
+
+      <div #editorEl class="editor"></div>
+
+    </div>
+
+  </div>
+</div>

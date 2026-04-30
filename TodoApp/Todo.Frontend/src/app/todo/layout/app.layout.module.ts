@@ -19,6 +19,7 @@ import { HttpClientModule } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { AppTopBarComponent } from './app.topbar.component';
 import { AppNodesidebarComponent } from './app.nodesidebar/app.nodesidebar.component';
+import { EditorModule } from '../editor/editor.module';
 
 @NgModule({
     declarations: [
@@ -43,7 +44,8 @@ import { AppNodesidebarComponent } from './app.nodesidebar/app.nodesidebar.compo
         InputSwitchModule,
         RippleModule,
         RouterModule,
-        ToastModule
+        ToastModule,
+        EditorModule,
     ],
     exports: [AppLayoutComponent],
     schemas: [CUSTOM_ELEMENTS_SCHEMA]

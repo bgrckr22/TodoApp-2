@@ -19,7 +19,7 @@ import { SidebarService } from '../../board/service/sidebar.service';
 
   selectedNode: any = null;
   mode: 'tools' | 'settings' = 'tools';
-
+  nodeType = NodeType;
   constructor(
     private selectionService: SelectionService,
     private nodeService: NodeService,
@@ -43,7 +43,9 @@ import { SidebarService } from '../../board/service/sidebar.service';
   startDrag(type: NodeType) {
     this.toolService.startDrag(type);
   }
-
+  stopDrag() {
+    this.toolService.stopDrag();
+  }
   setColor(color: string) {
     if (!this.selectedNode) return;
 

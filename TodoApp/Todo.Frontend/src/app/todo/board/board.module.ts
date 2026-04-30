@@ -7,6 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
+import { DialogModule } from 'primeng/dialog';
 
 
 const routes = [
@@ -19,17 +20,17 @@ const routes = [
 
 @NgModule({
   declarations: [
-    BoardComponent
+    BoardComponent,
   ],
-  imports :[
-     CommonModule,
-        RouterModule.forChild(routes),
-        FormsModule,
-        InputTextModule,
-        ButtonModule,
-        ToastModule,
-        TableModule
-        
+  imports: [
+    CommonModule,
+    RouterModule.forChild(routes),
+    FormsModule,
+    InputTextModule,
+    ButtonModule,
+    ToastModule,
+    TableModule,
+    DialogModule,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 

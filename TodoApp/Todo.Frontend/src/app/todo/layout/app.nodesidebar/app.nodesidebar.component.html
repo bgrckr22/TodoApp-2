@@ -3,10 +3,10 @@
   <!-- 🧰 TOOLS -->
   <ng-container *ngIf="mode === 'tools'">
 
-    <div class="tool-item" (mousedown)="startDrag(2)">📝 Note</div>
-    <div class="tool-item" (mousedown)="startDrag(3)">✅ Todo</div>
-    <div class="tool-item" (mousedown)="startDrag(1)">📊 Column</div>
-
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Note)">📝 Note</div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Todo)">✅ Todo</div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Column)">📊 Column</div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Document)">📄 Document</div>
   </ng-container>
 
   <!-- ⚙️ SETTINGS -->
@@ -15,11 +15,7 @@
     <h4>Color</h4>
 
     <div class="color-grid">
-      <div
-        class="color-item"
-        *ngFor="let c of colors"
-        [style.background]="c"
-        (click)="setColor(c)">
+      <div class="color-item" *ngFor="let c of colors" [style.background]="c" (click)="setColor(c)">
       </div>
     </div>
 

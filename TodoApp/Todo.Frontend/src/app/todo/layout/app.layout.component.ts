@@ -8,6 +8,7 @@ import { NodeType } from '../board/model/nodeType';
 import { ToolService } from './app.nodesidebar/tool.service';
 import { SidebarService } from '../board/service/sidebar.service';
 import { SelectionService } from '../board/service/selection.service';
+import { NodeService } from '../board/service/node.service';
 
 @Component({
     selector: 'app-layout',
@@ -30,6 +31,7 @@ export class AppLayoutComponent implements OnDestroy {
     constructor(
         public layoutService: LayoutService,
         private toolService: ToolService,
+        private nodeService: NodeService,
         private sidebarService: SidebarService,
         private selectionService: SelectionService,
         public renderer: Renderer2,
@@ -113,7 +115,18 @@ export class AppLayoutComponent implements OnDestroy {
     select(type: NodeType) {
         this.toolService.setTool(type);
     }
+    handleEditorClose(updatedDoc: any) {
 
+        this.nodeService.updateContent({
+            id: updatedDoc.id,
+            title: updatedDoc.title,
+            content: updatedDoc.content
+        }).subscribe(() => {
+            this.nodeService.notifyUpdate(updatedDoc); // 🔥 KRİTİK
+        });
+
+        this.layoutService.closeEditor();
+    }
 
     toggleSidebar(type: string) {
         if (this.activeSidebar === type) {

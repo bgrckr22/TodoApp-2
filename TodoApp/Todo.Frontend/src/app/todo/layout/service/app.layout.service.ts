@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 
 export interface AppConfig {
     inputStyle: string;
@@ -23,6 +23,8 @@ interface LayoutState {
     providedIn: 'root',
 })
 export class LayoutService {
+    private editorDocSubject = new BehaviorSubject<any | null>(null);
+    editorDoc$ = this.editorDocSubject.asObservable();
 
     config: AppConfig = {
         ripple: false,
@@ -70,6 +72,20 @@ export class LayoutService {
         }
     }
 
+    // 🔥 EDITOR STATE
+
+    // sync erişim (template için)
+    get editorDoc() {
+        return this.editorDocSubject.value;
+    }
+
+    openEditor(doc: any) {
+        this.editorDocSubject.next(doc);
+    }
+
+    closeEditor() {
+        this.editorDocSubject.next(null);
+    }
     showProfileSidebar() {
         this.state.profileSidebarVisible = !this.state.profileSidebarVisible;
         if (this.state.profileSidebarVisible) {

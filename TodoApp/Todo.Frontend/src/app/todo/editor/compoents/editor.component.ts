@@ -1,0 +1,138 @@
+import {
+  Component,
+  AfterViewInit,
+  ElementRef,
+  ViewChild,
+  Input,
+  Output,
+  EventEmitter,
+  OnDestroy,
+  ViewEncapsulation,
+} from '@angular/core';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import Underline from '@tiptap/extension-underline';
+import TextAlign from '@tiptap/extension-text-align';
+
+@Component({
+  selector: 'app-editor',
+  templateUrl: './editor.component.html',
+  styleUrls: ['./editor.component.scss'],
+  encapsulation: ViewEncapsulation.None  // 🔥 bunu ekle
+
+
+})
+export class EditorComponent implements AfterViewInit, OnDestroy {
+
+  @Input() doc!: any;
+  @Output() onClose = new EventEmitter<any>();
+
+  @ViewChild('editorEl') editorEl!: ElementRef;
+
+  editor: Editor | null = null;
+
+  ngAfterViewInit() {
+    setTimeout(() => {
+      this.editor = new Editor({
+        element: this.editorEl.nativeElement,
+        extensions: [
+          StarterKit,
+          Underline,
+          TextAlign.configure({
+            types: ['heading', 'paragraph'],
+          }),
+        ],
+        content: this.doc?.content || '',
+        onUpdate: () => this.autoSave(),
+      });
+
+      this.editor.commands.focus('end');
+    });
+  }
+
+  ngOnDestroy() {
+    this.editor?.destroy();
+  }
+
+  // 🔥 SAFE RUN WRAPPER (ANA ÇÖZÜM)
+  run(command: (e: Editor) => void) {
+    if (!this.editor) return;
+    command(this.editor);
+  }
+
+  // ACTIONS
+  bold() {
+    this.run(e => e.chain().focus().toggleBold().run());
+  }
+
+  italic() {
+    this.run(e => e.chain().focus().toggleItalic().run());
+  }
+
+  strike() {
+    this.run(e => e.chain().focus().toggleStrike().run());
+  }
+
+  h1() {
+    this.run(e => e.chain().focus().toggleHeading({ level: 1 }).run());
+  }
+
+  h2() {
+    this.run(e => e.chain().focus().toggleHeading({ level: 2 }).run());
+  }
+
+  bullet() {
+    this.run(e => e.chain().focus().toggleBulletList().run());
+  }
+
+  ordered() {
+    this.run(e => e.chain().focus().toggleOrderedList().run());
+  }
+
+  alignLeft() {
+    this.run(e => e.chain().focus().setTextAlign('left').run());
+  }
+
+  alignCenter() {
+    this.run(e => e.chain().focus().setTextAlign('center').run());
+  }
+
+  alignRight() {
+    this.run(e => e.chain().focus().setTextAlign('right').run());
+  }
+
+  quote() {
+    this.run(e => e.chain().focus().toggleBlockquote().run());
+  }
+
+  hr() {
+    this.run(e => e.chain().focus().setHorizontalRule().run());
+  }
+
+  code() {
+    this.run(e => e.chain().focus().toggleCodeBlock().run());
+  }
+
+  undo() {
+    this.run(e => e.chain().focus().undo().run());
+  }
+
+  redo() {
+    this.run(e => e.chain().focus().redo().run());
+  }
+
+  // DATA
+  autoSave() {
+    if (!this.editor) return;
+    this.doc.content = this.editor.getHTML();
+  }
+
+  close() {
+    if (!this.editor) return;
+
+    this.onClose.emit({
+      ...this.doc,
+      content: this.editor.getHTML(),
+    });
+  }
+}

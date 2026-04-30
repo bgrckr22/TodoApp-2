@@ -18,58 +18,182 @@ $gutter: 1rem; //for primeflex grid system
   overflow: hidden;
 }
 
-.toggle-btn {
-  opacity: 1;
-  transform: translateY(0);
-  transition: all 0.25s ease;
+.header input {
+  font-size: 20px;
+  font-weight: 600;
+  border: none;
+  outline: none; // ← zaten var ama...
+  background: transparent;
+  color: #111;
+
+  // 🔥 Bunları ekle:
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-/* ✨ giriş animasyonu */
+// 🔥 Focus halinde de override et:
+.header input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+
+  z-index: 999999;
+
+  isolation: isolate; // 🔥 magic
+}
+
+.layout-topbar,
+.sidebar-panel {
+  z-index: 10 !important;
+}
+
+.global-modal-host {
+  position: fixed;
+  inset: 0;
+  z-index: 999999 !important;
+  pointer-events: none;
+}
+
+.global-modal-host app-editor {
+  pointer-events: all;
+}
+
+.sidebar-mini button {
+  display: flex;
+  flex-direction: column;
+  /* icon üstte yazı altta */
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  width: 60px;
+  height: 60px;
+
+  font-size: 10px;
+  padding: 4px;
+
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.sidebar-mini button:hover {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.sidebar-mini button:active {
+  transform: scale(0.92);
+}
+
+.sidebar-mini button i {
+  font-size: 16px;
+}
+
+.sidebar-mini .label {
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+  opacity: 0.8;
+  font-weight: 500;
+}
+
+.node-sidebar {
+  user-select: none;
+}
+
+.node-sidebar,
+.tool-item {
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+}
+
+.toggle-btn {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease;
+}
+
+/* ✨ icon animasyonu */
 .toggle-btn i {
   display: inline-block;
-  transition: all 0.3s ease;
+  transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ➕ → ⚙️ geçiş */
 .toggle-btn.gear i {
-  animation: spinIn 0.4s ease;
+  animation: iconSwitch 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes spinIn {
-  from {
-    transform: rotate(-90deg) scale(0.8);
+@keyframes iconSwitch {
+  0% {
+    transform: rotate(-120deg) scale(0.6);
     opacity: 0;
+    filter: blur(4px);
   }
 
-  to {
+  60% {
+    transform: rotate(10deg) scale(1.1);
+    filter: blur(0);
+  }
+
+  100% {
     transform: rotate(0) scale(1);
     opacity: 1;
   }
 }
+
+/* 🔥 sidebar item animasyonu */
 .gear-btn,
 .plus-btn {
-  position: absolute; /* 🔥 üst üste bindir */
+  position: absolute;
   opacity: 0;
-  transform: translateY(-10px);
+  transform: translateY(-15px) scale(0.95);
   pointer-events: none;
-  transition: all 0.25s ease;
+  filter: blur(4px);
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    filter 0.3s ease;
 }
 
 .gear-btn.visible,
 .plus-btn.visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   pointer-events: auto;
+  filter: blur(0);
+}
+
+/* ✨ stagger efekti */
+.sidebar-mini button:nth-child(1) {
+  transition-delay: 0.05s;
+}
+
+.sidebar-mini button:nth-child(2) {
+  transition-delay: 0.1s;
+}
+
+.sidebar-mini button:nth-child(3) {
+  transition-delay: 0.15s;
+}
+
+.sidebar-mini button:nth-child(4) {
+  transition-delay: 0.2s;
 }
 
 /* TOPBAR */
-app-topbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 60px;
-  z-index: 1000;
+topbar {
+  position: relative;
+  z-index: 10;
 }
 
 /* MINI SIDEBAR */
@@ -120,6 +244,7 @@ app-topbar {
 
 /* MAIN CONTENT */
 .main-content {
+
   position: fixed;
   top: 60px;
   left: 60px;
@@ -8332,4 +8457,28 @@ p-password.ng-valid.required .p-password input {
 
 .pull-up:hover {
   transform: translateY(-3px);
+}
+
+
+// styles.scss (GLOBAL)
+.editor-modal .header input,
+.editor-modal .header input:focus,
+.editor-modal .header input:focus-visible {
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  border: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::ng-deep .editor-modal .header input {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  
+  &:focus,
+  &:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
 }
