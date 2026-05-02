@@ -13,6 +13,9 @@ import { ToolService } from '../../../layout/app.nodesidebar/tool.service';
 import { SelectionService } from '../../service/selection.service';
 import { SidebarService } from '../../service/sidebar.service';
 import { LayoutService } from '../../../layout/service/app.layout.service';
+import { NodeRenderer } from '../../../node/components/node.renderer';
+
+
 @Component({
   selector: 'app-board',
   templateUrl: './board.component.html',
@@ -53,6 +56,8 @@ export class BoardComponent implements AfterViewInit {
   selectionRect: Konva.Rect | null = null;
   editingNodeId: string | null = null;
   inputElement: HTMLInputElement | null = null;
+  private rafPending = false;
+  insertionLine: Konva.Line | null = null;
 
   constructor(
     private boardService: BoardService,
@@ -62,14 +67,11 @@ export class BoardComponent implements AfterViewInit {
     private sidebarService: SidebarService,
     private layoutService: LayoutService,
     private ngZone: NgZone
-
-
   ) {
     this.toolService.draggingTool$.subscribe(tool => {
       this.draggingTool = tool;
     });
     this.listenNodeUpdates();
-
   }
   ngAfterViewInit(): void {
     this.initKonva();
@@ -87,42 +89,26 @@ export class BoardComponent implements AfterViewInit {
       const node = this.nodes.find(n => n.id === updated.id);
       if (!node) return;
 
-      // 🔥 data update
       node.title = updated.title;
       node.content = updated.content;
 
-      const group = node._group;
-      if (!group) return;
-
-      // 🔥 daha sağlam referans varsa onu kullan
-      if (node._titleNode) {
-        node._titleNode.text(updated.title);
+      // 🔥 renderer varsa ona bırak
+      if (node._renderer && node._renderer.update) {
+        node._renderer.update(updated);
       }
 
-      if (node._contentNode) {
-        node._contentNode.text(updated.content);
-      }
+      this.safeDraw();
+    });
+  }
 
-      // 🔥 fallback (eski sistem)
-      if (!node._titleNode || !node._contentNode) {
+  private safeDraw() {
+    if (this.rafPending) return;
 
-        const texts = group.find('Text');
+    this.rafPending = true;
 
-        if (node.type === NodeType.Note) {
-          texts[0]?.text(updated.title);
-          texts[1]?.text(updated.content);
-        }
-
-        if (node.type === NodeType.Column) {
-          texts[0]?.text(updated.title);
-        }
-
-        if (node.type === NodeType.Document) {
-          texts[1]?.text(updated.title);
-        }
-      }
-
+    requestAnimationFrame(() => {
       this.layer.batchDraw();
+      this.rafPending = false;
     });
   }
   loadViewport() {
@@ -298,7 +284,7 @@ export class BoardComponent implements AfterViewInit {
         });
       }
 
-      this.layer.batchDraw();
+      this.safeDraw();
     });
     // =========================
     // 🔴 MOUSEUP
@@ -448,31 +434,63 @@ export class BoardComponent implements AfterViewInit {
     this.layer.destroyChildren();
 
     this.nodes.forEach(node => {
-      let group: Konva.Group;
 
-      switch (node.type) {
-        case NodeType.Note:
-          group = this.createNoteNode(node);
-          break;
-        case NodeType.Todo:
-          group = this.createTodoNode(node);
-          break;
-        case NodeType.Column:
-          group = this.createColumnNode(node);
-          break;
-        case NodeType.Document:
-          group = this.createDocumentNode(node);
-          break;
-        default:
-          group = this.createNoteNode(node);
-      }
+      const renderer = new NodeRenderer(
+        node,
+        this.layer,
+        this.nodeService,
+        this.selectionService,
+        this.nodes,
+        {
+          onOpenDocument: (n: any) => this.openDocument(n),
+          findColumn: (g: Konva.Group) => this.findIntersectingColumn(g),
+          showInsertLine: (y: number, w: number, x: number) => this.showInsertLine(y, w, x),
+          getPointer: () => this.getWorldPointer(),
+          layout: () => this.layoutColumns(),
 
-      this.layer.add(group);
+          // 🔥 YENİLER
+          onSelect: (node, group, e) => {
+
+            if (this.isDragging || this.isResizing) return;
+
+            const multi = e.evt.ctrlKey || e.evt.metaKey;
+            const selected = group.getAttr('selected');
+
+            if (!multi && !selected) {
+              this.nodes.forEach(n => n._group?.setAttr('selected', false));
+              this.selectedGroups = [];
+            }
+
+            if (!selected) {
+              group.setAttr('selected', true);
+              this.selectedGroups.push(group);
+            }
+
+            this.selectedNodeId = node.id;
+
+            this.selectionService.select(node);
+
+            this.updateSelectionStyles();
+          },
+
+          onDragStart: () => {
+            this.isDragging = true;
+          },
+
+          onDragEnd: () => {
+            this.isDragging = false;
+          }
+        }
+      );
+
+      const group = renderer.render();
+
       node._group = group;
+      node._renderer = renderer; // 🔥 önemli (ileride lazım)
     });
 
-
     this.layer.draw();
+    this.layoutColumns();
   }
   getNodeColors(node: any) {
     return {
@@ -505,13 +523,15 @@ export class BoardComponent implements AfterViewInit {
       if (!node) return;
 
       const found = this.nodes.find(n => n.id === node.id);
-      if (!found || !found._group) return;
+      if (!found) return;
 
       found.color = node.color;
 
-      this.applyNodeColor(found._group, found);
+      if (found._renderer?.applyColor) {
+        found._renderer.applyColor();
+      }
 
-      this.layer.batchDraw();
+      this.safeDraw();
     });
   }
   drawCaret(textNode: Konva.Text) {
@@ -547,8 +567,7 @@ export class BoardComponent implements AfterViewInit {
       currentX += w;
     }
 
-    // 🔥 KRİTİK FIX (BU SATIR HER ŞEY)
-    const OFFSET = 1.5; // 👈 bunu 1 - 3 arası oynatabilirsin
+    const OFFSET = 1.5;
 
     const caretX = textNode.x() + currentX + OFFSET;
     const caretY = textNode.y() + currentY;
@@ -575,12 +594,10 @@ export class BoardComponent implements AfterViewInit {
     document.body.appendChild(textarea);
     textarea.focus();
 
-    // 🔥 caret başlangıcı
     textarea.setSelectionRange(this.caretIndex, this.caretIndex);
 
     this.activeInput = textarea;
 
-    // 🔥 caret çiz
     this.drawCaret(textNode);
 
     textarea.addEventListener('input', () => {
@@ -593,7 +610,6 @@ export class BoardComponent implements AfterViewInit {
 
       this.drawCaret(textNode);
 
-      // auto resize
       const newHeight = textNode.height() + 50;
 
       if (newHeight > node.height) {
@@ -603,7 +619,7 @@ export class BoardComponent implements AfterViewInit {
         if (bg) bg.height(newHeight);
       }
 
-      this.layer.batchDraw();
+      this.safeDraw();
     });
 
     textarea.addEventListener('keydown', () => {
@@ -666,7 +682,6 @@ export class BoardComponent implements AfterViewInit {
       const text = line.text;
       let currentX = 0;
 
-      // 👉 doğru satır mı
       if (pos.y >= currentY && pos.y <= currentY + lineHeight) {
 
         for (let i = 0; i < text.length; i++) {
@@ -674,7 +689,6 @@ export class BoardComponent implements AfterViewInit {
           const charWidth = textNode.measureSize(text[i]).width;
           const center = currentX + charWidth / 2;
 
-          // 🔥 ORTA NOKTA FIX
           if (pos.x <= center) {
             return index + i;
           }
@@ -759,35 +773,7 @@ export class BoardComponent implements AfterViewInit {
 
     this.startEditing(node, textNode);
   }
-  handleNodeInteraction(group: Konva.Group, node: any) {
 
-    group.on('mousedown', (e) => {
-
-      if (this.isDragging || this.isResizing) return;
-      if (e.evt.button !== 0) return;
-      if (this.draggingTool !== null) return;
-
-      const isMultiKey = e.evt.ctrlKey || e.evt.metaKey;
-      const alreadySelected = group.getAttr('selected');
-
-      if (!isMultiKey && !alreadySelected) {
-        this.nodes.forEach(n => {
-          n._group?.setAttr('selected', false);
-        });
-        this.selectedGroups = [];
-      }
-      if (!alreadySelected) {
-        group.setAttr('selected', true);
-        this.selectedGroups.push(group);
-      }
-      this.selectedNodeId = node.id;
-      this.ngZone.run(() => {
-        this.selectionService.select(node);
-      });
-
-      this.updateSelectionStyles();
-    });
-  }
   handleEditorClose(updatedDoc: any) {
 
     this.nodeService.updateContent({
@@ -818,7 +804,7 @@ export class BoardComponent implements AfterViewInit {
       group.setAttr('selected', false);
     });
 
-    this.layer.batchDraw();
+    this.safeDraw();
   }
 
   updateSelectionStyles() {
@@ -865,394 +851,89 @@ export class BoardComponent implements AfterViewInit {
 
     });
 
-    this.layer.batchDraw();
-  }
-  createNoteNode(node: any): Konva.Group {
-
-    const group = this.createBaseGroup(node);
-    const width = node.width || 240;
-
-    const bg = new Konva.Rect({
-      width,
-      height: node.height || 120,
-      fill: node.color || '#facc15',
-      cornerRadius: 12,
-      name: 'node-bg'
-    });
-
-    const label = new Konva.Text({
-      x: 14,
-      y: 12,
-      text: node.title || 'Start typing...',
-      fontSize: 14,
-      fontStyle: 'bold',
-      fill: '#111827'
-    });
-
-    const content = new Konva.Text({
-      x: 14,
-      y: 36,
-      width: width - 28,
-      text: node.content || '',
-      fontSize: 13,
-      fill: '#1f2937',
-      wrap: 'word',
-      lineHeight: 1.4
-    });
-
-    // 🔥 REFERANS ATA
-    node._titleNode = label;
-    node._contentNode = content;
-
-    group.add(bg, label, content);
-
-    this.bindCommonNodeEvents(group, node);
-
-    return group;
-  }
-  createTodoNode(node: any): Konva.Group {
-
-    const group = this.createBaseGroup(node);
-    const colors = this.getNodeColors(node);
-    const width = node.width || 260;
-    const bg = new Konva.Rect({
-      width,
-      height: node.height || 60,
-      fill: '#1f2937',
-      stroke: node.color || '#3b82f6',
-      name: 'node-bg',
-      strokeWidth: 1.2,
-      cornerRadius: 10
-    });
-    const checkbox = new Konva.Rect({
-      x: 14,
-      y: 22,
-      width: 16,
-      height: 16,
-      stroke: colors.primary,
-      name: 'todo-checkbox',
-      fill: node.isCompleted ? colors.primary : '#1f2937',
-      cornerRadius: 4
-    });
-
-    checkbox.on('click', (e) => {
-      e.cancelBubble = true;
-      this.toggleTodo(node);
-    });
-
-    const label = new Konva.Text({
-      x: 40,
-      y: 20,
-      width: width - 50,
-      text: node.title || 'New Node',
-      fontSize: 14,
-      fill: node.isCompleted ? '#9ca3af' : '#ffffff'
-    });
-
-    group.add(bg, checkbox, label);
-
-    this.handleNodeInteraction(group, node);
-    this.addResizeHandle(group, bg, node);
-    this.attachNodeInteractions(group, node);
-
-    return group;
-  }
-  createColumnNode(node: any): Konva.Group {
-
-    const group = this.createBaseGroup(node);
-    const colors = this.getNodeColors(node);
-    const width = node.width || 260;
-
-    const container = new Konva.Rect({
-      width,
-      height: node.height || 320,
-      fill: '#111827',
-      name: 'node-bg',
-      cornerRadius: 12
-    });
-
-    const header = new Konva.Rect({
-      width,
-      height: 60,
-      fill: colors.primary,
-      opacity: 0.9,
-      name: 'column-header',
-      cornerRadius: [12, 12, 0, 0]
-    });
-
-    const title = new Konva.Text({
-      x: 16,
-      y: 16,
-      text: node.title || 'Column',
-      fontSize: 16,
-      fontStyle: 'bold',
-      fill: '#ffffff'
-    });
-
-    title.on('dblclick', () => this.startEditAtPointer(node, title));
-    node._titleNode = title;
-    group.add(container, header, title);
-
-    this.handleNodeInteraction(group, node);
-
-    this.addResizeHandle(group, container, node);
-    this.attachNodeInteractions(group, node);
-
-    return group;
-  }
-  createDocumentNode(node: any): Konva.Group {
-
-    const group = this.createBaseGroup(node);
-    const colors = this.getNodeColors(node);
-
-    // ✅ invisible bg (SADECE EFFECT İÇİN)
-    const bg = new Konva.Rect({
-      width: 100,
-      height: 140,
-      fill: 'transparent',
-      name: 'node-bg'
-    });
-
-    const icon = new Konva.Text({
-      text: '📄',
-      fontSize: 90,
-      opacity: 0.9,
-      x: 0,
-      y: 0
-    });
-
-    const title = new Konva.Text({
-      y: 100,
-      text: node.title || 'Document',
-      fontSize: 20,
-      fill: colors.primary,
-      align: 'center'
-    });
-
-    title.offsetX(title.width() / 2);
-    title.x(icon.width() / 2);
-    node._titleNode = title;
-    group.add(bg, icon, title);
-
-    this.handleNodeInteraction(group, node);
-    this.attachNodeInteractions(group, node);
-
-    group.on('dblclick', () => {
-      this.ngZone.run(() => {
-        this.openDocument(node);
-      });
-    });
-
-    return group;
+    this.safeDraw();
   }
 
-  private bindCommonNodeEvents(group: Konva.Group, node: any) {
+  showInsertLine(y: number, width: number, x: number) {
 
-    // SELECT
-    group.on('mousedown', (e) => {
-
-      if (this.isDragging || this.isResizing || e.evt.button !== 0) return;
-
-      const multi = e.evt.ctrlKey || e.evt.metaKey;
-      const selected = group.getAttr('selected');
-
-      if (!multi && !selected) {
-        this.clearAllSelections();
-      }
-
-      if (!selected) {
-        group.setAttr('selected', true);
-        this.selectedGroups.push(group);
-      }
-
-      this.selectedNodeId = node.id;
-
-      this.ngZone.run(() => {
-        this.selectionService.select(node);
+    if (!this.insertionLine) {
+      this.insertionLine = new Konva.Line({
+        points: [0, 0, width, 0],
+        stroke: '#3b82f6',
+        strokeWidth: 2
       });
 
-      this.updateSelectionStyles();
-    });
-
-    // DRAG
-    group.on('dragend', () => {
-
-      node.positionX = group.x();
-      node.positionY = group.y();
-
-      this.nodeService.updateLayout({
-        id: node.id,
-        positionX: node.positionX,
-        positionY: node.positionY
-      }).subscribe();
-    });
-
-    // DOCUMENT OPEN
-    if (node.type === NodeType.Document) {
-      group.on('dblclick', () => {
-        this.ngZone.run(() => this.openDocument(node));
-      });
+      this.layer.add(this.insertionLine);
     }
+
+    this.insertionLine.points([x, y, x + width, y]);
   }
-  private clearAllSelections() {
+  findIntersectingColumn(group: Konva.Group): Konva.Group | null {
 
-    this.nodes.forEach(n => {
-      n._group?.setAttr('selected', false);
-    });
+    if (!group) return null;
 
-    this.selectedGroups = [];
-  }
+    const rect = group.getClientRect();
+    if (!rect) return null;
 
-  applyNodeColor(group: Konva.Group, node: any) {
+    for (const n of this.nodes) {
 
-    switch (node.type) {
+      if (n.type !== NodeType.Column) continue;
+      if (!n._group) continue;
 
-      case NodeType.Note: {
-        const bg = group.findOne('.node-bg') as Konva.Rect;
-        if (bg) bg.fill(node.color);
-        break;
-      }
+      const colRect = n._group.getClientRect();
+      if (!colRect) continue;
 
-      case NodeType.Todo: {
-        const bg = group.findOne('.node-bg') as Konva.Rect;
-        const checkbox = group.findOne('.todo-checkbox') as Konva.Rect;
+      const hit =
+        rect.x < colRect.x + colRect.width &&
+        rect.x + rect.width > colRect.x &&
+        rect.y < colRect.y + colRect.height &&
+        rect.y + rect.height > colRect.y;
 
-        if (bg) bg.stroke(node.color);
-
-        if (checkbox) {
-          checkbox.stroke(node.color);
-          checkbox.fill(node.isCompleted ? node.color : '#1f2937');
-        }
-
-        break;
-      }
-
-      case NodeType.Column: {
-        const header = group.findOne('.column-header') as Konva.Rect;
-        if (header) header.fill(node.color);
-        break;
-      }
-
-
-      case NodeType.Document: {
-        const texts = group.find('Text');
-        const title = texts[1] as Konva.Text;
-
-        if (title) {
-          title.fill(node.color);
-        }
-
-        break;
-      }
+      if (hit) return n._group;
     }
+
+    return null;
   }
-  attachNodeInteractions(group: Konva.Group, node: any) {
+  layoutColumns() {
 
-    group.on('dragstart', () => {
+    const columns = this.nodes.filter(n => n.type === NodeType.Column);
 
-      this.isDragging = true;
+    columns.forEach(col => {
 
-      (group as any)._lastX = group.x();
-      (group as any)._lastY = group.y();
+      const colGroup = col._group;
+      if (!colGroup) return;
 
-      // 🔥 multi mi?
-      (group as any)._isMulti = this.selectedGroups.includes(group);
+      const colWidth = col.width;
 
-      this.trashEl.nativeElement.classList.add('show');
-    });
+      const children = this.nodes
+        .filter(n => n.parentId === col.id)
+        .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
 
-    group.on('dragmove', () => {
+      let y = 70;
 
-      const dx = group.x() - (group as any)._lastX;
-      const dy = group.y() - (group as any)._lastY;
+      children.forEach(child => {
 
-      if ((group as any)._isMulti) {
-        this.selectedGroups.forEach(g => {
-          if (g !== group) {
-            g.x(g.x() + dx);
-            g.y(g.y() + dy);
-          }
-        });
-      }
+        const g = child._group;
+        if (!g) return;
 
-      (group as any)._lastX = group.x();
-      (group as any)._lastY = group.y();
-
-      const trashRect = this.trashEl.nativeElement.getBoundingClientRect();
-      const nodeRect = group.getClientRect();
-      const containerRect = this.stage.container().getBoundingClientRect();
-
-      const nodeScreen = {
-        left: containerRect.left + nodeRect.x,
-        top: containerRect.top + nodeRect.y,
-        right: containerRect.left + nodeRect.x + nodeRect.width,
-        bottom: containerRect.top + nodeRect.y + nodeRect.height
-      };
-
-      const isInside =
-        nodeScreen.right > trashRect.left &&
-        nodeScreen.left < trashRect.right &&
-        nodeScreen.bottom > trashRect.top &&
-        nodeScreen.top < trashRect.bottom;
-
-      this.isOverTrash = isInside;
-      this.trashEl.nativeElement.classList.toggle('active', isInside);
-    });
-
-    group.on('dragend', () => {
-
-      setTimeout(() => {
-        this.isDragging = false;
-      }, 0);
-
-      this.trashEl.nativeElement.classList.remove('show');
-      this.trashEl.nativeElement.classList.remove('active');
-
-      if (this.isOverTrash) {
-
-        const targets = (group as any)._isMulti
-          ? this.selectedGroups
-          : [group];
-
-        targets.forEach(g => {
-          const n = this.nodes.find(x => x._group === g);
-          if (!n) return;
-
-          this.nodeService.delete(n).subscribe();
-
-          g.destroy();
-          this.nodes = this.nodes.filter(x => x.id !== n.id);
+        g.position({
+          x: colGroup.x() + 10,
+          y: colGroup.y() + y
         });
 
-        this.layer.draw();
-        this.selectedGroups = [];
+        const bg = g.findOne('.node-bg') as Konva.Rect;
 
-        return;
-      }
+        if (bg) {
+          bg.width(colWidth - 20);
+          child.width = colWidth - 20;
+        }
 
-      const targets = (group as any)._isMulti
-        ? this.selectedGroups
-        : [group];
-
-      targets.forEach(g => {
-
-        const n = this.nodes.find(x => x._group === g);
-        if (!n) return;
-
-        n.positionX = g.x();
-        n.positionY = g.y();
-
-        this.nodeService.updateLayout({
-          id: n.id,
-          positionX: n.positionX,
-          positionY: n.positionY
-        }).subscribe();
+        y += (child.height || 60) + 10;
       });
 
-      this.isOverTrash = false;
+      col.height = Math.max(120, y + 10);
     });
   }
-
   updateGrid() {
     const scale = this.stage.scaleX();
 
@@ -1260,112 +941,7 @@ export class BoardComponent implements AfterViewInit {
 
     this.container.nativeElement.style.backgroundSize = `${size}px ${size}px`;
   }
-  addResizeHandle(group: Konva.Group, background: Konva.Rect, node: any) {
 
-    const resizeHandle = new Konva.Circle({
-      x: background.width(),
-      y: background.height(),
-      radius: 6,
-      fill: '#3b82f6',
-      stroke: '#fff',
-      strokeWidth: 2,
-      draggable: true,
-      name: 'resize-handle'
-    });
-
-    resizeHandle.hide();
-
-    group.on('mouseenter', () => {
-      background.stroke('#3b82f6');
-      background.strokeWidth(2);
-      this.stage.container().style.cursor = 'grab';
-      resizeHandle.show();
-      this.layer.batchDraw();
-    });
-
-    group.on('mouseleave', () => {
-      background.strokeWidth(0);
-      this.stage.container().style.cursor = 'default';
-      resizeHandle.hide();
-      this.layer.batchDraw();
-    });
-
-    resizeHandle.on('mouseenter', () => {
-      this.stage.container().style.cursor = 'nwse-resize';
-    });
-
-    resizeHandle.on('mouseleave', () => {
-      this.stage.container().style.cursor = 'grab';
-    });
-
-    resizeHandle.on('dragstart', () => {
-
-      this.isResizing = true;
-      this.stage.container().style.cursor = 'nwse-resize';
-      this.stage.draggable(false);
-    });
-
-    resizeHandle.on('dragmove', () => {
-
-      const newWidth = resizeHandle.x();
-      const newHeight = resizeHandle.y();
-
-      if (newWidth < 120 || newHeight < 60) return;
-
-      background.width(newWidth);
-      background.height(newHeight);
-
-      resizeHandle.position({
-        x: newWidth,
-        y: newHeight
-      });
-
-      const header = group.findOne('.column-header') as Konva.Rect;
-      if (header) {
-        header.width(newWidth);
-      }
-
-      const texts = group.find('Text');
-      texts.forEach((t: any) => {
-        if (t !== texts[0]) {
-          t.width(newWidth - 28);
-        }
-      });
-
-      this.layer.batchDraw();
-    });
-
-    resizeHandle.on('dragend', () => {
-
-      this.stage.container().style.cursor = 'default';
-      this.stage.draggable(true);
-
-      this.isResizing = true; // 👈 hala true bırak
-
-      setTimeout(() => {
-        this.isResizing = false;
-      }, 50);
-
-      this.isDragging = false;
-      this.isSelecting = false;
-
-      const width = background.width();
-      const height = background.height();
-
-      node.width = width;
-      node.height = height;
-
-      this.nodeService.updateLayout({
-        id: node.id,
-        width,
-        height,
-        positionX: group.x(),
-        positionY: group.y()
-      }).subscribe();
-    });
-
-    group.add(resizeHandle);
-  }
   toggleTodo(node: any) {
 
     node.isCompleted = !node.isCompleted;
@@ -1383,7 +959,7 @@ export class BoardComponent implements AfterViewInit {
       label.fill(node.isCompleted ? '#9ca3af' : '#ffffff');
     }
 
-    this.layer.batchDraw();
+    this.safeDraw();
 
     this.nodeService.updateContent({
       id: node.id,
@@ -1452,7 +1028,7 @@ export class BoardComponent implements AfterViewInit {
       bg.strokeWidth(2);
     }
 
-    this.layer.batchDraw();
+    this.safeDraw();
   }
 
   createTrash() {

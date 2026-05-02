@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Todo.Backend.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+47704da40b1667782422f3ef671868ece4095a4e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+22fe11f34de6097994e295868cf81e3924313a36")]
 [assembly: System.Reflection.AssemblyProductAttribute("Todo.Backend.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Todo.Backend.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -73,3 +73,14 @@ public class UpdateNodeContentDto
     public bool? IsCompleted { get; set; }
 
 }
+
+public class MoveNodeDto
+{
+    public Guid NodeId { get; set; }
+    public Guid? NewParentId { get; set; }
+
+    public int NewOrderIndex { get; set; }
+
+    public double PositionX { get; set; }
+    public double PositionY { get; set; }
+}

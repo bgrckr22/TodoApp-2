@@ -1,0 +1,76 @@
+﻿using GenericRepository;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Domain.Repositories;
+using TS.Result;
+
+namespace Todo.Backend.Application.Features.Node.Command.Move
+{
+    public sealed record MoveNodeCommand(
+        Guid NodeId,
+        Guid? NewParentId,
+        int NewOrderIndex,
+        double PositionX,
+        double PositionY
+    ) : IRequest<Result<string>>;
+
+
+namespace Todo.Backend.Application.Features.Node.Command.Move
+    {
+        public sealed class MoveNodeCommandHandler(
+            INodeRepository nodeRepository,
+            IUnitOfWork unitOfWork
+        ) : IRequestHandler<MoveNodeCommand, Result<string>>
+        {
+            public async Task<Result<string>> Handle(MoveNodeCommand request, CancellationToken cancellationToken)
+            {
+                var node = await nodeRepository
+                    .WhereWithTracking(x => x.Id == request.NodeId)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (node is null)
+                    return Result<string>.Failure("Node not found");
+
+                var oldParentId = node.ParentId;
+
+                node.ParentId = request.NewParentId;
+
+                node.PositionX = request.PositionX;
+                node.PositionY = request.PositionY;
+
+                var oldSiblings = await nodeRepository
+                    .WhereWithTracking(x => x.ParentId == oldParentId && x.Id != node.Id)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var s in oldSiblings
+                    .Where(x => x.OrderIndex > node.OrderIndex))
+                {
+                    s.OrderIndex--;
+                }
+
+                var newSiblings = await nodeRepository
+                    .WhereWithTracking(x => x.ParentId == request.NewParentId && x.Id != node.Id)
+                    .OrderBy(x => x.OrderIndex)
+                    .ToListAsync(cancellationToken);
+
+                var newIndex = Math.Max(0, request.NewOrderIndex);
+                if (newIndex > newSiblings.Count)
+                    newIndex = newSiblings.Count;
+
+                // 🔥 yer aç
+                foreach (var s in newSiblings
+                    .Where(x => x.OrderIndex >= newIndex))
+                {
+                    s.OrderIndex++;
+                }
+
+                node.OrderIndex = newIndex;
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                return Result<string>.Succeed(node.Id.ToString());
+            }
+        }
+    }
+
+}

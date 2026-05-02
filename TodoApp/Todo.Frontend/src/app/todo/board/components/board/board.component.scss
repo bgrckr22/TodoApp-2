@@ -159,3 +159,49 @@
   line-height: 1.7;
   color: #333;
 }
+
+
+.column-node {
+  background: #1e1e1e;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 280px;
+
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+}
+
+.column-header {
+  font-weight: 600;
+  font-size: 16px;
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.column-subtitle {
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 12px;
+}
+
+.column-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+
+.column-item {
+  background: #2a2a2a;
+  border-radius: 8px;
+  padding: 10px;
+
+  display: flex;
+  gap: 10px;
+  align-items: center;
+
+  transition: 0.2s;
+}
+
+.column-item:hover {
+  background: #333;
+}

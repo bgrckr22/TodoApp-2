@@ -234,6 +234,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "Move",
+    "RelativePath": "api/Node/Move",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Node.Command.Move.MoveNodeCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
     "Method": "UpdateContent",
     "RelativePath": "api/Node/UpdateContent",
     "HttpMethod": "POST",
