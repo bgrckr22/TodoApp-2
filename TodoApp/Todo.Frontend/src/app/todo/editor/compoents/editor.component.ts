@@ -18,9 +18,7 @@ import TextAlign from '@tiptap/extension-text-align';
   selector: 'app-editor',
   templateUrl: './editor.component.html',
   styleUrls: ['./editor.component.scss'],
-  encapsulation: ViewEncapsulation.None  // 🔥 bunu ekle
-
-
+  encapsulation: ViewEncapsulation.None
 })
 export class EditorComponent implements AfterViewInit, OnDestroy {
 
@@ -121,7 +119,6 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     this.run(e => e.chain().focus().redo().run());
   }
 
-  // DATA
   autoSave() {
     if (!this.editor) return;
     this.doc.content = this.editor.getHTML();
