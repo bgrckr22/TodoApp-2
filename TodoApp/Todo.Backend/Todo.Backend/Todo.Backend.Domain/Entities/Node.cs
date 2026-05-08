@@ -19,7 +19,7 @@ namespace Todo.Backend.Domain.Entities
         public double Height { get; set; }
         public double Rotation { get; set; }
         public int ZIndex { get; set; }
-
+        public ICollection<TodoItem>? TodoItems { get; set; }
         public Guid? ParentId { get; set; }
         public Node? Parent { get; set; }
         public ICollection<Node>? Children { get; set; }

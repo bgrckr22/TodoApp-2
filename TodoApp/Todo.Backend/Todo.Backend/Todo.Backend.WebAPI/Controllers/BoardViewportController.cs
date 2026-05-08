@@ -23,5 +23,12 @@ namespace Todo.Backend.WebAPI.Controllers
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
+        [HttpGet]
+        public async Task<IActionResult> GetVisibleNodes([FromQuery] GetVisibleNodesQuery request, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+
+        }
     }
 }

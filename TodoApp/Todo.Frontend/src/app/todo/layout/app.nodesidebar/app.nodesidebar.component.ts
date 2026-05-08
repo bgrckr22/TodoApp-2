@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { NodeType } from '../../board/model/nodeType';
 import { ToolService } from './tool.service';
-import { NodeService } from '../../board/service/node.service';
+import { NodeService } from '../../node/service/node.service';
 import { SelectionService } from '../../board/service/selection.service';
 import { SidebarService } from '../../board/service/sidebar.service';
 

@@ -183,6 +183,12 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<double>("OffsetY")
                         .HasColumnType("float");
 
+                    b.Property<double>("ScreenHeight")
+                        .HasColumnType("float");
+
+                    b.Property<double>("ScreenWidth")
+                        .HasColumnType("float");
+
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uniqueidentifier");
 
@@ -473,6 +479,53 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.ToTable("Todos");
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NodeId");
+
+                    b.ToTable("TodoItems");
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoTag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -576,6 +629,17 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoItem", b =>
+                {
+                    b.HasOne("Todo.Backend.Domain.Entities.Node", "Node")
+                        .WithMany("TodoItems")
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Node");
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoTag", b =>
                 {
                     b.HasOne("Todo.Backend.Domain.Entities.Tag", "Tag")
@@ -607,6 +671,8 @@ namespace Todo.Backend.Infrastructure.Migrations
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Node", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("TodoItems");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Project", b =>

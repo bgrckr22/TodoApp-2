@@ -8,7 +8,7 @@ import { NodeType } from '../board/model/nodeType';
 import { ToolService } from './app.nodesidebar/tool.service';
 import { SidebarService } from '../board/service/sidebar.service';
 import { SelectionService } from '../board/service/selection.service';
-import { NodeService } from '../board/service/node.service';
+import { NodeService } from '../node/service/node.service';
 
 @Component({
     selector: 'app-layout',

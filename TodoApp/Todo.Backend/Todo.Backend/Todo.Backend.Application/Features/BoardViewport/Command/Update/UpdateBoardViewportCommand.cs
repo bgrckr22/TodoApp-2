@@ -12,6 +12,8 @@ namespace Todo.Backend.Application.Features.BoardViewport.Command.Update
         Guid BoardId,
         double OffsetX,
         double OffsetY,
+        double ScreenWidth,
+        double ScreenHeight,
         double ZoomLevel
     ) : IRequest<Result<string>>;
 
@@ -49,6 +51,8 @@ namespace Todo.Backend.Application.Features.BoardViewport.Command.Update
 
             viewport.OffsetX = request.OffsetX;
             viewport.OffsetY = request.OffsetY;
+            viewport.ScreenWidth = request.ScreenWidth;
+            viewport.ScreenHeight = request.ScreenHeight;
             viewport.ZoomLevel = request.ZoomLevel;
 
             try

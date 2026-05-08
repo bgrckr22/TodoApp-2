@@ -138,6 +138,47 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
+    "Method": "GetVisibleNodes",
+    "RelativePath": "api/BoardViewport/GetVisibleNodes",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "BoardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      },
+      {
+        "Name": "OffsetX",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "OffsetY",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "Zoom",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "Width",
+        "Type": "System.Double",
+        "IsRequired": false
+      },
+      {
+        "Name": "Height",
+        "Type": "System.Double",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
     "Method": "UpdateViewport",
     "RelativePath": "api/BoardViewport/UpdateViewport",
     "HttpMethod": "POST",
@@ -488,6 +529,102 @@
       {
         "Name": "request",
         "Type": "Todo.Backend.Application.Features.Todo.Command.Udate.UpdateTodoCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "Create",
+    "RelativePath": "api/TodoItem/Create",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.TodoItem.Command.Create.CreateTodoItemCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "Delete",
+    "RelativePath": "api/TodoItem/Delete",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.TodoItem.Command.Delete.DeleteTodoItemCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "GetByBoard",
+    "RelativePath": "api/TodoItem/GetByBoard",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "GetByNode",
+    "RelativePath": "api/TodoItem/GetByNode",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "nodeId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "Reorder",
+    "RelativePath": "api/TodoItem/Reorder",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.TodoItem.Command.Update.ReorderTodoItemsCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.TodoItemController",
+    "Method": "Update",
+    "RelativePath": "api/TodoItem/Update",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.TodoItem.Command.Update.UpdateTodoItemCommand",
         "IsRequired": true
       }
     ],

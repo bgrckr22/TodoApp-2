@@ -6,6 +6,8 @@
         public Guid UserId { get; set; }
         public double OffsetX { get; set; }
         public double OffsetY { get; set; }
+        public double ScreenWidth { get; set; }
+        public double ScreenHeight { get; set; }
         public double ZoomLevel { get; set; }
     }
     public sealed class BoardSpaceDto

@@ -1,8 +1,7 @@
 // node.service.ts
 import { HttpClient } from '@angular/common/http';
 import { Inject, Injectable } from '@angular/core';
-import { Node } from '../model/node';
-import { Tag } from '../../tag/model/tag';
+import { Node } from '../../board/model/node';
 import { Observable, Subject } from 'rxjs';
 
 @Injectable({

@@ -7,6 +7,8 @@ using Todo.Backend.Application.Features.Tag.Command.Create;
 using Todo.Backend.Application.Features.Tag.Command.Update;
 using Todo.Backend.Application.Features.Todo.Command.Create;
 using Todo.Backend.Application.Features.Todo.Command.Udate;
+using Todo.Backend.Application.Features.TodoItem.Command.Create;
+using Todo.Backend.Application.Features.TodoItem.Command.Update;
 using Todo.Backend.Application.Features.TodoTag.Command.Create;
 using Todo.Backend.Application.Features.TodoTag.Command.Delete;
 using Todo.Backend.Application.Features.TodoTag.Command.Update;
@@ -50,13 +52,22 @@ public sealed class MappingProfile : Profile
         //    opt => opt.MapFrom(src => src.Memberships != null ? src.Memberships.Count : 0));
 
         CreateMap<Board, BoardDto>();
+        CreateMap<Board, BoardDto>();
 
         CreateMap<Node, NodeDto>().ReverseMap();
         CreateMap<Edge, EdgeDto>().ReverseMap();
         CreateMap<UpdateNodeContentCommand, Node>()
-      .ForAllMembers(opt => opt.Condition((src, dest, srcMember) => srcMember != null));
+        .ForAllMembers(opt => opt.Condition((src, dest, srcMember) => srcMember != null));
         //burası geliştirilecek daha.
+        CreateMap<CreateTodoItemCommand, TodoItem>();
 
+        CreateMap<UpdateTodoItemCommand, TodoItem>()
+            .ForAllMembers(opt =>
+                opt.Condition((src, dest, srcMember) => srcMember != null));
+
+        CreateMap<TodoItem, TodoItemDto>().ReverseMap();
+
+        CreateMap<Project, ProjectDto>();
 
     }
 }
