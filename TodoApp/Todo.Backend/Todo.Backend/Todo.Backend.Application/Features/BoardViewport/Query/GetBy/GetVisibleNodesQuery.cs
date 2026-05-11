@@ -1,86 +1,116 @@
 ﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
 namespace Todo.Backend.Application.Features.BoardViewport.Query.GetBy
 {
-    public sealed record GetVisibleNodesQuery(
-        Guid BoardId,
-        double OffsetX,
-        double OffsetY,
-        double Zoom,
-        double Width,
-        double Height
-    ) : IRequest<Result<List<NodeDto>>>;
+    // 🚀 POST BODY İÇİN CLASS KULLAN
+    public sealed class GetVisibleNodesQuery
+        : IRequest<Result<List<NodeDto>>>
+    {
+        public Guid BoardId { get; set; }
 
+        public double OffsetX { get; set; }
+
+        public double OffsetY { get; set; }
+
+        public double Zoom { get; set; }
+
+        public double Width { get; set; }
+
+        public double Height { get; set; }
+    }
 
     internal sealed class GetVisibleNodesQueryHandler
-    (
-        INodeRepository nodeRepository,
-        IBoardViewportRepository viewportRepository,
-        IUserContext userContext
-    )
         : IRequestHandler<GetVisibleNodesQuery, Result<List<NodeDto>>>
     {
-        public async Task<Result<List<NodeDto>>> Handle(
-            GetVisibleNodesQuery request,
-            CancellationToken cancellationToken)
+        private readonly INodeRepository _nodeRepository;
+
+        public GetVisibleNodesQueryHandler(
+            INodeRepository nodeRepository)
         {
-            var userId = userContext.UserId;
+            _nodeRepository = nodeRepository;
+        }
 
-            var viewport = await viewportRepository
-                .Where(x =>
-                    x.BoardId == request.BoardId &&
-                    x.UserId == userId &&
-                    x.IsActive)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (viewport == null)
-                return Result<List<NodeDto>>
-                    .Succeed([]);
+        public async Task<Result<List<NodeDto>>> Handle(
+     GetVisibleNodesQuery request,
+     CancellationToken cancellationToken)
+        {
+            if (request.Zoom <= 0)
+            {
+                request.Zoom = 1;
+            }
 
             const int PADDING = 1400;
 
-            var scale = viewport.ZoomLevel;
+            var scale = Math.Max(request.Zoom, 0.1);
 
             var left =
-                (-viewport.OffsetX / scale) - PADDING;
+                (-request.OffsetX / scale) - PADDING;
 
             var top =
-                (-viewport.OffsetY / scale) - PADDING;
+                (-request.OffsetY / scale) - PADDING;
 
             var right =
-                left + (viewport.ScreenWidth / scale) + PADDING * 2;
+                left + (request.Width / scale) + PADDING * 2;
 
             var bottom =
-                top + (viewport.ScreenHeight / scale) + PADDING * 2;
+                top + (request.Height / scale) + PADDING * 2;
 
-            // 1. Önce visible node'ları çek
-            var visibleNodes = await nodeRepository
+            // =========================
+            // VISIBLE NODES
+            // =========================
+
+            var visibleNodes = await _nodeRepository
                 .Where(x =>
                     x.IsActive &&
                     x.BoardId == request.BoardId &&
 
-                    x.PositionX < right &&
-                    x.PositionX + x.Width > left &&
+                    (
+                        x.Type == NodeType.Column ||
 
-                    x.PositionY < bottom &&
-                    x.PositionY + x.Height > top
+                        (
+                            x.PositionX <= right &&
+                            x.PositionX >= left - x.Width &&
+
+                            x.PositionY <= bottom &&
+                            x.PositionY >= top - x.Height
+                        )
+                    )
                 )
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
 
-            // 2. Visible column id'lerini bul
+            // =========================
+            // COLUMN IDS
+            // =========================
+
             var visibleColumnIds = visibleNodes
                 .Where(x => x.Type == NodeType.Column)
                 .Select(x => x.Id)
+                .Distinct()
                 .ToList();
 
-            // 3. Column child'larını getir
-            var columnChildren = await nodeRepository
+            // 🔥 CHILD → PARENT FIX
+            var parentIds = visibleNodes
+                .Where(x => x.ParentId != null)
+                .Select(x => x.ParentId!.Value)
+                .Distinct()
+                .ToList();
+
+            visibleColumnIds.AddRange(parentIds);
+
+            visibleColumnIds = visibleColumnIds
+                .Distinct()
+                .ToList();
+
+            // =========================
+            // COLUMN CHILDREN
+            // =========================
+
+            var columnChildren = await _nodeRepository
                 .Where(x =>
                     x.IsActive &&
                     x.ParentId != null &&
@@ -89,29 +119,39 @@ namespace Todo.Backend.Application.Features.BoardViewport.Query.GetBy
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
 
-            // 4. Merge et
+            // =========================
+            // MERGE
+            // =========================
+
             var nodes = visibleNodes
                 .Concat(columnChildren)
                 .GroupBy(x => x.Id)
                 .Select(x => x.First())
                 .ToList();
+
+            // =========================
+            // DTO
+            // =========================
+
+            var result = nodes
+                .Select(x => new NodeDto
+                {
+                    Id = x.Id,
+                    Title = x.Title,
+                    Content = x.Content,
+                    PositionX = x.PositionX,
+                    PositionY = x.PositionY,
+                    Width = x.Width,
+                    Height = x.Height,
+                    Color = x.Color,
+                    Type = x.Type,
+                    ParentId = x.ParentId,
+                    OrderIndex = x.OrderIndex
+                })
+                .ToList();
+
             return Result<List<NodeDto>>
-           .Succeed(
-               nodes.Select(x => new NodeDto
-               {
-                   Id = x.Id,
-                   Title = x.Title,
-                   Content = x.Content,
-                   PositionX = x.PositionX,
-                   PositionY = x.PositionY,
-                   Width = x.Width,
-                   Height = x.Height,
-                   Color = x.Color,
-                   Type = x.Type,
-                   ParentId = x.ParentId,
-                   OrderIndex = x.OrderIndex
-               }).ToList()
-           );
+                .Succeed(result);
         }
     }
 }

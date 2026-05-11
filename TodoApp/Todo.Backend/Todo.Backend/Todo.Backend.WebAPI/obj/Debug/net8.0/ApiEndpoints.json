@@ -140,39 +140,14 @@
     "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
     "Method": "GetVisibleNodes",
     "RelativePath": "api/BoardViewport/GetVisibleNodes",
-    "HttpMethod": "GET",
+    "HttpMethod": "POST",
     "IsController": true,
     "Order": 0,
     "Parameters": [
       {
-        "Name": "BoardId",
-        "Type": "System.Guid",
-        "IsRequired": false
-      },
-      {
-        "Name": "OffsetX",
-        "Type": "System.Double",
-        "IsRequired": false
-      },
-      {
-        "Name": "OffsetY",
-        "Type": "System.Double",
-        "IsRequired": false
-      },
-      {
-        "Name": "Zoom",
-        "Type": "System.Double",
-        "IsRequired": false
-      },
-      {
-        "Name": "Width",
-        "Type": "System.Double",
-        "IsRequired": false
-      },
-      {
-        "Name": "Height",
-        "Type": "System.Double",
-        "IsRequired": false
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.BoardViewport.Query.GetBy.GetVisibleNodesQuery",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []

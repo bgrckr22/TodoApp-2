@@ -20,14 +20,18 @@ export class BoardService {
       { params }
     );
   }
+  getVisibleNodes(request: {
+    boardId: string;
+    offsetX: number;
+    offsetY: number;
+    zoom: number;
+    width: number;
+    height: number;
+  }) {
 
-  getVisibleNodes(boardId: string) {
-    const params = new HttpParams()
-      .set('boardId', boardId);
-
-    return this.httpClient.get<any>(
-      this.apiUrl + 'BoardViewport/GetVisibleNodes',
-      { params }
+    return this.httpClient.post<any>(
+      this.apiUrl + "BoardViewport/GetVisibleNodes",
+      request
     );
   }
 
