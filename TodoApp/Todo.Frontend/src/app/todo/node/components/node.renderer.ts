@@ -22,6 +22,7 @@ export interface NodeRendererCallbacks {
   onDeleteNodes?: (nodes: any[]) => void;
   setCursor?: (cursor: string) => void;
   isSelected?: (nodeId: string) => boolean;
+  getSelectedNodes?: () => any[];
 }
 
 export class NodeRenderer {
@@ -232,11 +233,6 @@ export class NodeRenderer {
     return group;
   }
 
-  // ── Todo node ────────────────────────────────
-  // Click model:
-  //   Checkbox → toggle, no bubble
-  //   Label    → 1st click: select; 2nd click: inline edit at click position
-  //   BG       → 1st click: select; 2nd click: inline edit first label
   private createTodoNode(): Konva.Group {
     const ITEM_HEIGHT = 44;
     const PADDING = 10;
@@ -289,21 +285,17 @@ export class NodeRenderer {
         itemIndex: index,
       });
 
-      // Checkbox: toggle only, no bubble
       checkbox.on('click', (e) => {
         e.cancelBubble = true;
         this.toggleTodoItem(item, checkbox, group, index);
       });
 
-      // Label click: select or edit
       label.on('click', (e) => {
         e.cancelBubble = true;
-
         const alreadySelected = this.callbacks?.isSelected?.(this.node.id);
         if (!alreadySelected) {
           this.callbacks?.onSelect?.(this.node, group, e);
         } else {
-          // Pass the raw pointer so edit can place cursor at click position
           const stage = group.getStage();
           const pointer = stage?.getPointerPosition() ?? null;
           this.startTodoEditing(item, label, index, group, pointer);
@@ -313,7 +305,6 @@ export class NodeRenderer {
       group.add(checkbox, label);
     });
 
-    // Adjust width to parent column
     const parent = this.nodes.find(n => n.id === this.node.parentId);
     if (parent) {
       const pw = parent.width - 20;
@@ -365,7 +356,6 @@ export class NodeRenderer {
     return group;
   }
 
-  // Document: 1st click → select, 2nd click → open
   private createDocumentNode(): Konva.Group {
     const group = this.createBaseGroup(this.node);
     const colors = this.getNodeColors(this.node);
@@ -485,33 +475,25 @@ export class NodeRenderer {
     this.layer.batchDraw();
   }
 
-  // ─────────────────────────────────────────────
-  // Todo inline edit — cursor placed at click point
-  // ─────────────────────────────────────────────
-
   private startTodoEditing(
     item: TodoItem,
     textNode: Konva.Text,
     index: number,
     group: Konva.Group,
-    // raw stage pointer (screen px); null → place cursor at end
     stagePointer: { x: number; y: number } | null
   ): void {
     const stage = group.getStage();
     if (!stage) return;
 
-    // ── 1. Compute the character index at the click point ──────────────
-    let charIndex = item.text.length; // default: end of text
+    let charIndex = item.text.length;
 
     if (stagePointer) {
-      // Convert screen pointer → local coords inside the Konva.Text node
       const transform = textNode.getAbsoluteTransform().copy();
       transform.invert();
       const local = transform.point(stagePointer);
       charIndex = this.getCharIndexInText(textNode, local, item.text);
     }
 
-    // ── 2. Build the textarea ──────────────────────────────────────────
     const textarea = document.createElement('textarea');
     textarea.value = item.text;
 
@@ -544,11 +526,8 @@ export class NodeRenderer {
 
     document.body.appendChild(textarea);
     textarea.focus();
-
-    // ── 3. Place cursor at the computed character index ────────────────
     textarea.setSelectionRange(charIndex, charIndex);
 
-    // ── 4. Wire up events ──────────────────────────────────────────────
     let destroyed = false;
     const cleanup = () => {
       if (destroyed) return;
@@ -598,11 +577,6 @@ export class NodeRenderer {
     });
   }
 
-  // ─────────────────────────────────────────────
-  // Character-index helper for Konva.Text
-  // (same algorithm used by the board's inline edit)
-  // ─────────────────────────────────────────────
-
   private getCharIndexInText(
     textNode: Konva.Text,
     localPos: { x: number; y: number },
@@ -613,12 +587,10 @@ export class NodeRenderer {
     const maxWidth = textNode.width();
     const fontFamily = textNode.fontFamily?.() ?? 'Inter';
 
-    // Build a temporary canvas for measuring
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d')!;
     ctx.font = `${fontSize}px ${fontFamily}`;
 
-    // Word-wrap the text into lines (simple greedy wrap)
     const words = text.split('');
     const lines: { text: string; startIndex: number }[] = [];
     let currentLine = '';
@@ -643,14 +615,12 @@ export class NodeRenderer {
     }
     lines.push({ text: currentLine, startIndex: lineStart });
 
-    // Find which line was clicked
     const lineIndex = Math.min(
       Math.max(0, Math.floor(localPos.y / lineHeight)),
       lines.length - 1
     );
     const line = lines[lineIndex];
 
-    // Binary-search the character within that line
     let lo = 0, hi = line.text.length;
     while (lo < hi) {
       const mid = Math.floor((lo + hi) / 2);
@@ -659,10 +629,7 @@ export class NodeRenderer {
       else hi = mid;
     }
 
-    // Snap to nearest boundary (left or right of the char)
-    const wLeft = lo > 0
-      ? ctx.measureText(line.text.slice(0, lo - 1)).width
-      : 0;
+    const wLeft = lo > 0 ? ctx.measureText(line.text.slice(0, lo - 1)).width : 0;
     const wRight = ctx.measureText(line.text.slice(0, lo)).width;
     const snapped = (Math.abs(localPos.x - wLeft) < Math.abs(localPos.x - wRight))
       ? Math.max(0, lo - 1)
@@ -767,15 +734,12 @@ export class NodeRenderer {
       node.height = 75;
     }
     if (node.type === NodeType.Todo) {
-
       g.find('.todo-label').forEach((t: any) => {
         t.width(newWidth - 64);
       });
-
       g.find('Line').forEach((line: any) => {
         line.points([16, line.points()[1], newWidth - 16, line.points()[3]]);
       });
-
       const items = node.todoItems ?? [];
       node.height = 20 + items.length * 44;
     }
@@ -908,17 +872,10 @@ export class NodeRenderer {
 
   // ─────────────────────────────────────────────
   // Core interaction wiring
-  //
-  // Click model (Note / Column / Document / Todo-bg):
-  //   1st click  → select + sidebar
-  //   2nd click  → Note/Column: inline edit title
-  //             → Document: open document
-  //             → Todo bg: edit first label (rare, labels handle their own clicks)
   // ─────────────────────────────────────────────
 
   private attachNodeInteractions(group: Konva.Group): void {
 
-    // Hover
     group.on('mouseenter', () => {
       this.callbacks?.setCursor?.('grab');
       if (!this.node.parentId && !group.getAttr('selected')) {
@@ -935,9 +892,8 @@ export class NodeRenderer {
       }
     });
 
-    // Click
     group.on('click', (e) => {
-      if ((e as any).cancelBubble) return; // handled by child (checkbox / label)
+      if ((e as any).cancelBubble) return;
 
       const alreadySelected = this.callbacks?.isSelected?.(this.node.id);
 
@@ -946,13 +902,11 @@ export class NodeRenderer {
         return;
       }
 
-      // Second click
       if (this.node.type === NodeType.Document) {
         this.callbacks?.onOpenDocument?.(this.node);
         return;
       }
 
-      // Note / Column → inline edit title
       const textNode = this.node._titleNode as Konva.Text;
       if (textNode) {
         this.callbacks?.onStartEdit?.(
@@ -963,7 +917,6 @@ export class NodeRenderer {
       }
     });
 
-    // Drag
     group.on('dragstart', () => {
       this._dragStarted = true;
       this._lastDragX = group.x();
@@ -1007,71 +960,122 @@ export class NodeRenderer {
     });
 
     group.on('dragend', () => {
-      if (!this._dragStarted) return;
+
+      if (!this._dragStarted) {
+        return;
+      }
+
       this._dragStarted = false;
 
-      if (this._dragRaf !== null) { cancelAnimationFrame(this._dragRaf); this._dragRaf = null; }
-      if (this.node.type === NodeType.Column) this.releaseChildrenFromColumn();
+      if (this._dragRaf !== null) {
+        cancelAnimationFrame(this._dragRaf);
+        this._dragRaf = null;
+      }
+
+      if (this.node.type === NodeType.Column) {
+        this.releaseChildrenFromColumn();
+      }
 
       this.callbacks?.setCursor?.('default');
+
       this.callbacks?.onDragEnd?.();
-      (window as any).setTrashHover?.(false);
-      (window as any).hideTrash?.();
 
       group.x(Math.round(group.x()));
       group.y(Math.round(group.y()));
 
-      // Trash
-      if ((window as any).__isOverTrash) {
-        (window as any).__isOverTrash = false;
-        const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
-        const toDelete = selected.length > 0 ? selected : [this.node];
+      // 🔥 CACHE VALUE
+      const isOverTrash =
+        (window as any).__isOverTrash === true;
 
-        toDelete.forEach(n => {
-          const g = n._group as Konva.Group;
-          if (!g) return;
-          new Konva.Tween({
-            node: g, duration: 0.25,
-            easing: Konva.Easings.EaseIn,
-            scaleX: 0, scaleY: 0, opacity: 0,
-            onFinish: () => this.callbacks?.onDeleteNodes?.(toDelete),
-          }).play();
-        });
+      // cleanup UI
+      (window as any).__isOverTrash = false;
+
+      (window as any).setTrashHover?.(false);
+
+      (window as any).hideTrash?.();
+
+      // 🔥 DELETE
+      if (isOverTrash) {
+        const selected =
+          this.nodes.filter(
+            n => n._group?.getAttr('selected')
+          );
+
+        const toDelete =
+          selected.length > 0
+            ? selected
+            : [this.node];
+
+        this.callbacks?.onDeleteNodes?.(toDelete);
 
         this.callbacks?.showInsertLine?.(0, 0, 0);
+
         this.previewIndex = null;
         this.previewColumnId = null;
+
         return;
       }
 
-      // Persist position
+      // ─────────────────────────────
+      // NORMAL DRAG FLOW
+      // ─────────────────────────────
+
       const movedNodes = new Set<any>();
-      const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
-      const goingToCol = !!this.callbacks?.findColumn?.(group) && this.node.type !== NodeType.Column;
-      if (!goingToCol) movedNodes.add(this.node);
+
+      const selected =
+        this.nodes.filter(
+          n => n._group?.getAttr('selected')
+        );
+
+      const goingToCol =
+        !!this.callbacks?.findColumn?.(group) &&
+        this.node.type !== NodeType.Column;
+
+      if (!goingToCol) {
+        movedNodes.add(this.node);
+      }
+
       selected.forEach(n => {
-        if (n === this.node || !n._group || n.parentId) return;
+
+        if (
+          n === this.node ||
+          !n._group ||
+          n.parentId
+        ) {
+          return;
+        }
+
         movedNodes.add(n);
       });
+
       movedNodes.forEach(n => {
+
         const g = n._group as Konva.Group;
-        if (!g) return;
-        n.positionX = g.x(); n.positionY = g.y();
-        this.nodeService.updateLayout({ id: n.id, positionX: n.positionX, positionY: n.positionY }).subscribe();
+
+        if (!g) {
+          return;
+        }
+
+        n.positionX = g.x();
+        n.positionY = g.y();
+
+        this.nodeService.updateLayout({
+          id: n.id,
+          positionX: n.positionX,
+          positionY: n.positionY,
+        }).subscribe();
       });
 
       this.handleColumnDrop(group);
 
       this.callbacks?.showInsertLine?.(0, 0, 0);
+
       this.previewIndex = null;
       this.previewColumnId = null;
     });
   }
 
 
-  // ─────────────────────────────────────────────
-  // Drag-move
-  // ─────────────────────────────────────────────
 
   private _processDragMove(group: Konva.Group): void {
     const dx = group.x() - this._lastDragX;
@@ -1079,7 +1083,8 @@ export class NodeRenderer {
     this._lastDragX = group.x();
     this._lastDragY = group.y();
 
-    this.nodes.filter(n => n._group?.getAttr('selected')).forEach(n => {
+    // Co-move other selected nodes
+    (this.callbacks?.getSelectedNodes?.() ?? []).forEach(n => {
       if (n._group === group || n.parentId) return;
       const g = n._group as Konva.Group;
       if (!g) return;
@@ -1092,16 +1097,31 @@ export class NodeRenderer {
       }
     });
 
+    // ── Trash hit detection ──────────────────────────────────────────────
     const trashZone = (window as any).__trashZone;
     if (trashZone) {
-      const r = group.getClientRect();
-      const hit =
-        r.x < trashZone.x + trashZone.w && r.x + r.width > trashZone.x &&
-        r.y < trashZone.y + trashZone.h && r.y + r.height > trashZone.y;
+      // getClientRect() → canvas-element-relative screen pixels (includes stage transform)
+      // NO skipTransform, NO skipShadow needed for center calc — shadow doesn't affect center
+      const r = group.getClientRect({ skipShadow: true });
+
+      const nodeCX = r.x + r.width / 2;
+      const nodeCY = r.y + r.height / 2;
+
+      const trashCX = trashZone.x + trashZone.w / 2;
+      const trashCY = trashZone.y + trashZone.h / 2;
+
+      const dist = Math.sqrt(
+        (nodeCX - trashCX) * (nodeCX - trashCX) +
+        (nodeCY - trashCY) * (nodeCY - trashCY)
+      );
+
+      // Fixed 90px hit radius — both values are already in screen pixels, no scale division
+      const hit = dist < 90;
       (window as any).__isOverTrash = hit;
       (window as any).setTrashHover?.(hit);
     }
 
+    // ── Column insert-line preview ───────────────────────────────────────
     const pointer = this.callbacks?.getPointer?.();
     if (!pointer) { this.layer.batchDraw(); return; }
 

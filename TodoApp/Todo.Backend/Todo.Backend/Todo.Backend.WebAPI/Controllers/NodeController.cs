@@ -39,7 +39,7 @@ namespace Todo.Backend.WebAPI.Controllers
         {
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
-        }   
+        }
 
         [HttpPost]
         public async Task<IActionResult> UpdateContent(
@@ -56,12 +56,13 @@ namespace Todo.Backend.WebAPI.Controllers
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
-
         [HttpPost]
-        public async Task<IActionResult> Delete(DeleteNodeCommand request, CancellationToken cancellationToken)
-        {
-            var response = await _mediator.Send(request, cancellationToken);
-            return StatusCode(response.StatusCode, response);
-        }
+        public async Task<IActionResult> Delete(
+         [FromBody] DeleteNodeCommand request,
+         CancellationToken cancellationToken)
+            {
+                var response = await _mediator.Send(request, cancellationToken);
+                return StatusCode(response.StatusCode, response);
+            }
     }
 }

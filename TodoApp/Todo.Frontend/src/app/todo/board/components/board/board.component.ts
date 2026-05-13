@@ -30,9 +30,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   @ViewChild('trashEl') trashEl!: ElementRef;
 
   // ── UI state ──────────────────────────────────
-  showTrash   = false;
+  showTrash = false;
   isOverTrash = false;
-  isLoading   = true;
+  isLoading = true;
 
   zoomToastEl: HTMLDivElement | null = null;
   zoomToastTimeout: any = null;
@@ -41,7 +41,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ── Board config ──────────────────────────────
   readonly boardId = '44b8a5e7-dd29-4755-9520-79b167da08ed';
-  private readonly CACHE_KEY    = `board_cache_${this.boardId}`;
+  private readonly CACHE_KEY = `board_cache_${this.boardId}`;
   private readonly CACHE_TTL_MS = 5 * 60 * 1000;
 
   // ── Lazy-loaded modules ───────────────────────
@@ -49,8 +49,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private NodeRendererClass!: typeof NodeRenderer;
 
   // ── Konva objects ─────────────────────────────
-  stage!:      Konva.Stage;
-  layer!:      Konva.Layer;
+  stage!: Konva.Stage;
+  layer!: Konva.Layer;
   trashLayer!: Konva.Layer;
 
   // ── Data ──────────────────────────────────────
@@ -61,46 +61,45 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private nodeMap = new Map<string, any>();
 
   // ── Selection ─────────────────────────────────
-  selectedNodeId: string | null    = null;
-  selectedGroups: Konva.Group[]    = [];
+  selectedNodeId: string | null = null;
+  selectedGroups: Konva.Group[] = [];
 
   // ── Interaction state ─────────────────────────
-  private isDragging  = false;
-  private isResizing  = false;
-  private isPanning   = false;
+  private isDragging = false;
+  private isResizing = false;
+  private isPanning = false;
   private panStart: { x: number; y: number } | null = null;
   private isSelecting = false;
-  private startPos:   { x: number; y: number } | null = null;
+  private startPos: { x: number; y: number } | null = null;
   private selectionBox: Konva.Rect | null = null;
   viewportRequestTimeout: any;
 
   // kept for template compatibility
   loadedNodeIds = new Set<string>();
-  nodeCache     = new Map<string, any>();
+  nodeCache = new Map<string, any>();
 
   // ── Editing ───────────────────────────────────
-  editingNodeId: string | null            = null;
-  activeInput:   HTMLTextAreaElement | null = null;
+  editingNodeId: string | null = null;
+  activeInput: HTMLTextAreaElement | null = null;
   private caretIndex = 0;
-  private caretNode: Konva.Line | null    = null;
+  private caretNode: Konva.Line | null = null;
 
   // ── Canvas objects ────────────────────────────
   private insertionLine: Konva.Line | null = null;
-  private ghost: Konva.Rect | null         = null;
-  draggingTool: NodeType | null            = null;
+  private ghost: Konva.Rect | null = null;
+  draggingTool: NodeType | null = null;
 
   // ── Performance ───────────────────────────────
   private rafHandle: number | null = null;
-  private viewportSave$  = new Subject<void>();
-  private draggedGroups  = new Set<Konva.Group>();
+  private viewportSave$ = new Subject<void>();
+  private draggedGroups = new Set<Konva.Group>();
 
   // ── Viewport fetch guards ─────────────────────
   private lastViewportFetch = 0;
-  private loadPending       = false;
+  private loadPending = false;
 
   // ── Zoom guards ───────────────────────────────
-  // Blocks loadVisibleNodes while wheel is spinning / animation running
-  private _isZooming       = false;
+  private _isZooming = false;
   private _zoomSettleTimer: any = null;
 
   // ── Viewport-change debounce ──────────────────
@@ -109,18 +108,18 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private subs = new Subscription();
 
   // ── Global listeners ──────────────────────────
-  private _globalMouseUpHandler:   (() => void)          | null = null;
+  private _globalMouseUpHandler: (() => void) | null = null;
   private _globalMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
 
 
   constructor(
-    private boardService:    BoardService,
-    private nodeService:     NodeService,
-    private toolService:     ToolService,
+    private boardService: BoardService,
+    private nodeService: NodeService,
+    private toolService: ToolService,
     private selectionService: SelectionService,
-    private sidebarService:  SidebarService,
-    private layoutService:   LayoutService,
-    private ngZone:          NgZone
+    private sidebarService: SidebarService,
+    private layoutService: LayoutService,
+    private ngZone: NgZone
   ) { }
 
 
@@ -153,7 +152,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.viewportSave$.pipe(debounceTime(100)).subscribe(() => this.saveViewport())
     );
 
-    // Fetch data only after zoom/pan activity has stopped (600 ms gap)
     this.subs.add(
       this.viewportChange$.pipe(debounceTime(600)).subscribe(() => {
         if (this._isZooming || this.isDragging) return;
@@ -191,7 +189,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.subs.unsubscribe();
     if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
     this.stage?.destroy();
-    if (this._globalMouseUpHandler)   window.removeEventListener('mouseup',   this._globalMouseUpHandler);
+    if (this._globalMouseUpHandler) window.removeEventListener('mouseup', this._globalMouseUpHandler);
     if (this._globalMouseMoveHandler) window.removeEventListener('mousemove', this._globalMouseMoveHandler);
   }
 
@@ -234,16 +232,24 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // Window helpers (trash zone)
+  //
+  // Koordinat sistemi notu:
+  //   Konva'nın group.getClientRect() metodu canvas-element-relative koordinat döner.
+  //   Biz de __trashZone'u canvas-element-relative olarak saklarız:
+  //     x = trashEl.getBoundingClientRect().left - canvas.getBoundingClientRect().left
+  //     y = trashEl.getBoundingClientRect().top  - canvas.getBoundingClientRect().top
+  //   Böylece renderer'daki getClientRect() değerleriyle doğrudan karşılaştırılabilir.
   // ─────────────────────────────────────────────
 
   private initWindowHelpers(): void {
     (window as any).showTrash = () => {
       this.ngZone.run(() => { this.showTrash = true; });
-      setTimeout(() => this.registerTrashZone(), 50);
+      // Angular CD'nin DOM'u render etmesi için iki frame bekle
+      requestAnimationFrame(() => requestAnimationFrame(() => this.registerTrashZone()));
     };
     (window as any).hideTrash = () => {
       this.ngZone.run(() => { this.showTrash = false; });
-      (window as any).__trashZone   = null;
+      (window as any).__trashZone = null;
       (window as any).__isOverTrash = false;
     };
     (window as any).setTrashHover = (v: boolean) => {
@@ -252,10 +258,20 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   private registerTrashZone(): void {
-    const el = this.trashEl?.nativeElement;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    (window as any).__trashZone = { x: r.left, y: r.top, w: r.width, h: r.height };
+    const trashEl = this.trashEl?.nativeElement;
+    const canvasEl = this.container?.nativeElement;
+    if (!trashEl || !canvasEl) return;
+
+    const trashRect = trashEl.getBoundingClientRect();
+    const canvasRect = canvasEl.getBoundingClientRect();
+
+    // Canvas-element-relative koordinatlar — Konva getClientRect() ile aynı sistem
+    (window as any).__trashZone = {
+      x: trashRect.left - canvasRect.left,
+      y: trashRect.top - canvasRect.top,
+      w: trashRect.width,
+      h: trashRect.height,
+    };
   }
 
 
@@ -264,18 +280,83 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   deleteNodes(toDelete: any[]): void {
-    toDelete.forEach(n => {
-      n._group?.destroy();
-      this.nodeMap.delete(n.id);
-      this.nodeCache.delete(n.id);
-      this.loadedNodeIds.delete(n.id);
-    });
-    this.nodes = this.nodes.filter(n => !toDelete.includes(n));
-    this.layer?.batchDraw();
-    toDelete.forEach(n => this.nodeService.delete(n).subscribe());
-    this.selectedGroups  = [];
-    this.selectedNodeId  = null;
+    console.log(toDelete)
+    if (!toDelete || toDelete.length === 0) {
+      return;
+    }
+
+    const ids = [...new Set(
+      toDelete
+        .filter(n => !!n?.id)
+        .map(n => n.id)
+    )];
+
+    // UI cleanup
+    this.selectedGroups = [];
+    this.selectedNodeId = null;
+
     this.selectionService.clear();
+
+    // animate + destroy
+    let finished = 0;
+
+    ids.forEach(id => {
+
+      const node = this.nodeMap.get(id);
+
+      if (!node) {
+        finished++;
+        return;
+      }
+
+      const g = node._group as Konva.Group;
+
+      if (!g) {
+        finished++;
+        return;
+      }
+
+      g.draggable(false);
+      g.listening(false);
+
+      new this.K.Tween({
+        node: g,
+        duration: 0.22,
+
+        easing: this.K.Easings.EaseIn,
+
+        scaleX: 0,
+        scaleY: 0,
+
+        opacity: 0,
+
+        y: g.y() + 20,
+
+        onFinish: () => {
+
+          g.destroy();
+
+          this.nodeMap.delete(id);
+          this.nodeCache.delete(id);
+          this.loadedNodeIds.delete(id);
+
+          finished++;
+
+          if (finished >= ids.length) {
+
+            this.nodes =
+              this.nodes.filter(n => !ids.includes(n.id));
+
+            this.layer.batchDraw();
+          }
+        }
+      }).play();
+
+      // 🔥 BACKEND DELETE
+      this.nodeService.delete(id).subscribe({
+        error: err => console.error(err)
+      });
+    });
   }
 
   createNodeFromDrag(x: number, y: number): void {
@@ -330,29 +411,28 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
     clearTimeout(this.viewportRequestTimeout);
     this.viewportRequestTimeout = setTimeout(() => {
-      const stagePos   = this.stage.position();
+      const stagePos = this.stage.position();
       const stageScale = this.stage.scaleX();
       const selectedIds = new Set<string>(this.selectedGroups.map(g => g.id()).filter(Boolean));
 
       this.boardService.getVisibleNodes({
         boardId: this.boardId,
         offsetX: this.stage.x(), offsetY: this.stage.y(),
-        zoom:    this.stage.scaleX(),
-        width:   this.stage.width(), height: this.stage.height(),
+        zoom: this.stage.scaleX(),
+        width: this.stage.width(), height: this.stage.height(),
       }).subscribe({
         next: (res: any) => {
           this.loadPending = false;
-          if (this.isDragging || this._isZooming) return; // discard stale response
+          if (this.isDragging || this._isZooming) return;
 
-          const incoming: any[]     = res.data || [];
+          const incoming: any[] = res.data || [];
           const incomingIds = new Set<string>(incoming.map((n: any) => n.id));
 
-          // Patch existing / mount new
           incoming.forEach((serverNode: any) => {
             if (this.nodeMap.has(serverNode.id)) {
               const ex = this.nodeMap.get(serverNode.id)!;
               ex.title = serverNode.title; ex.content = serverNode.content;
-              ex.color = serverNode.color; ex.width   = serverNode.width;
+              ex.color = serverNode.color; ex.width = serverNode.width;
               ex.height = serverNode.height;
               ex.parentId = serverNode.parentId; ex.orderIndex = serverNode.orderIndex;
               ex._renderer?.patch({ title: serverNode.title, content: serverNode.content, color: serverNode.color });
@@ -361,7 +441,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             }
           });
 
-          // Remove stale
           for (const [id, node] of this.nodeMap.entries()) {
             if (!incomingIds.has(id)) {
               node._group?.destroy();
@@ -372,11 +451,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           }
           this.nodes = Array.from(this.nodeMap.values());
 
-          // Restore stage position (HTTP must never drift viewport)
           this.stage.position(stagePos);
           this.stage.scale({ x: stageScale, y: stageScale });
 
-          // Restore selection visuals
           this.selectedGroups = [];
           this.nodes.forEach(n => {
             const g = n._group as Konva.Group;
@@ -420,10 +497,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
         layout: () => this.scheduleDraw(),
 
-        // ── isSelected: lets renderer know if this node is already selected ──
         isSelected: (nodeId: string) => this.selectedNodeId === nodeId,
 
-        // ── onSelect: called on FIRST click (or when node is not yet selected) ──
+        // ── getSelectedNodes: renderer'a güncel seçim listesini verir ──────
+        // nodes.filter ile her seferinde taze liste döndürür — stale reference yok
+        getSelectedNodes: () => this.nodes.filter(n => n._group?.getAttr('selected')),
+
         onSelect: (n: any, group: Konva.Group, e: any) => {
           const multi = e.evt?.ctrlKey || e.evt?.metaKey;
 
@@ -477,7 +556,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     group.id(node.id);
     group.setAttr('selected', false);
     group.setAttr('isPrimaryDrag', false);
-    node._group    = group;
+    node._group = group;
     node._renderer = renderer;
   }
 
@@ -495,15 +574,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       draggable: false,
     });
 
-    this.layer      = new this.K.Layer();
+    this.layer = new this.K.Layer();
     this.trashLayer = new this.K.Layer();
     this.stage.add(this.layer, this.trashLayer);
 
     this.stage.on('mousedown', (e: any) => this.onMouseDown(e));
     this.stage.on('mousemove', (e: any) => this.onMouseMove(e));
-    this.stage.on('mouseup',   (e: any) => this.onMouseUp(e));
+    this.stage.on('mouseup', (e: any) => this.onMouseUp(e));
 
-    // Cancel drag / selection if mouse releases outside canvas
     this._globalMouseUpHandler = () => {
       if (this.isDragging) {
         this.isDragging = false;
@@ -511,17 +589,16 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }
       if (this.isSelecting) this.resetSelectionBox();
       this.isPanning = false;
-      this.panStart  = null;
+      this.panStart = null;
       this.stage.container().style.cursor = 'default';
     };
     window.addEventListener('mouseup', this._globalMouseUpHandler);
 
-    // Cancel selection if mouse leaves canvas while drawing rubber-band
     this._globalMouseMoveHandler = (e: MouseEvent) => {
       if (!this.isSelecting) return;
       const rect = (this.container.nativeElement as HTMLElement).getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right ||
-          e.clientY < rect.top  || e.clientY > rect.bottom) {
+        e.clientY < rect.top || e.clientY > rect.bottom) {
         this.resetSelectionBox();
       }
     };
@@ -532,7 +609,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ── Mouse handlers ────────────────────────────
 
   private onMouseDown(e: any): void {
-    // Finish any active inline edit
     if (this.editingNodeId) {
       const node = this.nodeMap.get(this.editingNodeId);
       if (node?._group) {
@@ -551,10 +627,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.sidebarService.close();
     }
 
-    // Middle-button pan
     if (e.evt.button === 1) {
       this.isPanning = true;
-      this.panStart  = { x: e.evt.clientX, y: e.evt.clientY };
+      this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
       return;
     }
@@ -565,7 +640,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (!pos) return;
 
     this.isSelecting = true;
-    this.startPos    = pos;
+    this.startPos = pos;
 
     this.selectionBox = new this.K.Rect({
       x: pos.x, y: pos.y, width: 0, height: 0,
@@ -575,19 +650,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   private onMouseMove(e: any): void {
-    // Update rubber-band box
     if (this.isSelecting && this.selectionBox && this.startPos) {
       const pos = this.getWorldPointer();
       if (!pos) return;
       this.selectionBox.setAttrs({
         x: Math.min(this.startPos.x, pos.x),
         y: Math.min(this.startPos.y, pos.y),
-        width:  Math.abs(pos.x - this.startPos.x),
+        width: Math.abs(pos.x - this.startPos.x),
         height: Math.abs(pos.y - this.startPos.y),
       });
     }
 
-    // Cursor
     const target = e.target;
     if (target?.name() === 'resize-handle' || target?.name() === 'resize-handle-x') {
       this.stage.container().style.cursor = 'nwse-resize';
@@ -597,14 +670,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.stage.container().style.cursor = 'default';
     }
 
-    // Tool ghost
     if (this.draggingTool !== null) {
       const pos = this.getWorldPointer();
       if (!pos) return;
       if (!this.ghost) {
         const colorMap: Record<any, string> = {
-          [NodeType.Note]:   '#facc15',
-          [NodeType.Todo]:   '#1f2937',
+          [NodeType.Note]: '#facc15',
+          [NodeType.Todo]: '#1f2937',
           [NodeType.Column]: '#111827',
         };
         this.ghost = new this.K.Rect({
@@ -621,7 +693,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   private onMouseUp(e: any): void {
-    // Tool drop
     if (this.draggingTool !== null) {
       const pos = this.getWorldPointer();
       if (pos) this.createNodeFromDrag(pos.x, pos.y);
@@ -645,7 +716,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    // Rubber-band multi-select
     const selRect = this.selectionBox.getClientRect();
     const newly: Konva.Group[] = [];
 
@@ -654,8 +724,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (!g) return;
       const nr = g.getClientRect();
       const hit =
-        nr.x < selRect.x + selRect.width  && nr.x + nr.width  > selRect.x &&
-        nr.y < selRect.y + selRect.height  && nr.y + nr.height > selRect.y;
+        nr.x < selRect.x + selRect.width && nr.x + nr.width > selRect.x &&
+        nr.y < selRect.y + selRect.height && nr.y + nr.height > selRect.y;
       if (hit) { g.setAttr('selected', true); newly.push(g); }
     });
 
@@ -677,7 +747,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private initZoom(): void {
     const MIN_ZOOM = 0.2;
     const MAX_ZOOM = 3;
-    const STEP     = 0.15;
+    const STEP = 0.15;
 
     this.stage.on('wheel', (e) => {
       e.evt.preventDefault();
@@ -685,20 +755,18 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (!pointer) return;
 
       const currentScale = this.stage.scaleX();
-      const rawTarget    = e.evt.deltaY > 0 ? currentScale - STEP : currentScale + STEP;
-      const newTarget    = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawTarget));
+      const rawTarget = e.evt.deltaY > 0 ? currentScale - STEP : currentScale + STEP;
+      const newTarget = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawTarget));
 
-      // ── Boundary guard: if already clamped in this direction, do NOTHING ──
       const atMin = currentScale <= MIN_ZOOM && e.evt.deltaY > 0;
       const atMax = currentScale >= MAX_ZOOM && e.evt.deltaY < 0;
-      if (atMin || atMax) return;                      // ← no viewport update, no flash
+      if (atMin || atMax) return;
 
-      // If target didn't actually change (e.g. floating-point clamp), bail
       if (Math.abs(newTarget - this.targetScale) < 0.0001 &&
-          Math.abs(newTarget - currentScale) < 0.0001) return;
+        Math.abs(newTarget - currentScale) < 0.0001) return;
 
       this.targetScale = newTarget;
-      this._isZooming  = true;
+      this._isZooming = true;
       clearTimeout(this._zoomSettleTimer);
 
       const anchorX = (pointer.x - this.stage.x()) / currentScale;
@@ -707,8 +775,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (this.zoomAnimationFrame) cancelAnimationFrame(this.zoomAnimationFrame);
 
       const animate = () => {
-        const old   = this.stage.scaleX();
-        const diff  = this.targetScale - old;
+        const old = this.stage.scaleX();
+        const diff = this.targetScale - old;
         const converged = Math.abs(diff) < 0.0008;
         const scale = converged ? this.targetScale : old + diff * 0.25;
 
@@ -723,7 +791,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         if (converged) {
           this.zoomAnimationFrame = null;
           this.viewportSave$.next();
-          // Release zoom-lock 800 ms after animation, then allow data fetch
           this._zoomSettleTimer = setTimeout(() => {
             this._isZooming = false;
             this.viewportChange$.next();
@@ -747,7 +814,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.stage.on('mousedown', (e) => {
       if (e.evt.button !== 1) return;
       this.isPanning = true;
-      this.panStart  = { x: e.evt.clientX, y: e.evt.clientY };
+      this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
     });
 
@@ -772,6 +839,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // Keyboard
+  //
+  // Delete / Backspace:
+  //   - Seçili tüm node'ları toplar (getSelectedNodes ile aynı mantık)
+  //   - Her biri için shrink animasyonu çalıştırır
+  //   - Tüm animasyonlar bitince deleteNodes'u ngZone içinde çağırır
   // ─────────────────────────────────────────────
 
   private initKeyboard(): void {
@@ -782,20 +854,32 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         if (tag === 'input' || tag === 'textarea') return;
         if (this.editingNodeId) return;
 
+        // Seçili node'ları Konva attr'dan taze oku — selectedGroups stale olabilir
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
         if (selected.length === 0) return;
 
         const total = selected.length;
-        let done    = 0;
+        let done = 0;
+
+        const onAllDone = () => {
+          this.ngZone.run(() => this.deleteNodes(selected));
+        };
 
         selected.forEach(n => {
           const g = n._group as Konva.Group;
-          if (!g) { done++; return; }
+          if (!g) {
+            done++;
+            if (done >= total) onAllDone();
+            return;
+          }
           new (this.K as any).Tween({
             node: g, duration: 0.2,
             easing: (this.K as any).Easings?.EaseIn,
             scaleX: 0, scaleY: 0, opacity: 0,
-            onFinish: () => { done++; if (done >= total) this.ngZone.run(() => this.deleteNodes(selected)); },
+            onFinish: () => {
+              done++;
+              if (done >= total) onAllDone();
+            },
           }).play();
         });
       }
@@ -858,8 +942,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private resetSelectionBox(): void {
     this.selectionBox?.destroy();
     this.selectionBox = null;
-    this.isSelecting  = false;
-    this.startPos     = null;
+    this.isSelecting = false;
+    this.startPos = null;
   }
 
 
@@ -896,7 +980,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (n.type !== NodeType.Column || !n._group) continue;
       const cr = n._group.getClientRect();
       if (rect.x < cr.x + cr.width && rect.x + rect.width > cr.x &&
-          rect.y < cr.y + cr.height && rect.y + rect.height > cr.y) return n._group;
+        rect.y < cr.y + cr.height && rect.y + rect.height > cr.y) return n._group;
     }
     return null;
   }
@@ -939,7 +1023,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const newH = Math.max(140, currentY - col.positionY + GAP);
       if (Math.abs(col.height - newH) > 1) {
         col.height = newH;
-        (colGroup.findOne('.node-bg')       as Konva.Rect)?.height(newH);
+        (colGroup.findOne('.node-bg') as Konva.Rect)?.height(newH);
         (colGroup.findOne('.column-content') as Konva.Rect)?.height(newH - 68);
       }
     });
@@ -966,19 +1050,19 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.editingNodeId = node.id;
 
     const textarea = document.createElement('textarea');
-    textarea.value  = textNode.text();
+    textarea.value = textNode.text();
 
-    const textPos  = textNode.getAbsolutePosition();
+    const textPos = textNode.getAbsolutePosition();
     const stageBox = this.stage.container().getBoundingClientRect();
-    const scale    = this.stage.scaleX();
+    const scale = this.stage.scaleX();
 
     Object.assign(textarea.style, {
       position: 'absolute',
       left: `${stageBox.left + this.stage.x() + textPos.x * scale}px`,
-      top:  `${stageBox.top  + this.stage.y() + textPos.y * scale}px`,
-      width:      `${textNode.width()    * scale}px`,
-      height:     `${textNode.height()   * scale}px`,
-      fontSize:   `${textNode.fontSize() * scale}px`,
+      top: `${stageBox.top + this.stage.y() + textPos.y * scale}px`,
+      width: `${textNode.width() * scale}px`,
+      height: `${textNode.height() * scale}px`,
+      fontSize: `${textNode.fontSize() * scale}px`,
       lineHeight: textNode.lineHeight().toString(),
       fontFamily: textNode.fontFamily(),
       padding: '0', margin: '0', border: 'none', outline: 'none',
@@ -1008,9 +1092,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (!node || !textNode) { this.editingNodeId = null; return; }
     node.title = textNode.text();
     this.activeInput?.remove();
-    this.activeInput  = null;
+    this.activeInput = null;
     this.caretNode?.destroy();
-    this.caretNode    = null;
+    this.caretNode = null;
     textNode.show();
     this.editingNodeId = null;
     this.nodeService.updateContent({ id: node.id, title: node.title }).subscribe();
@@ -1020,7 +1104,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   private drawCaret(textNode: Konva.Text): void {
     this.caretNode?.destroy();
-    const text       = textNode.text();
+    const text = textNode.text();
     const lineHeight = textNode.fontSize() * textNode.lineHeight();
     let cx = textNode.align() === 'center'
       ? (textNode.width() - textNode.measureSize(text).width) / 2 : 0;
@@ -1049,7 +1133,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   private getCharIndex(textNode: Konva.Text, pos: { x: number; y: number }): number {
-    const lines      = (textNode as any).textArr;
+    const lines = (textNode as any).textArr;
     const lineHeight = textNode.fontSize() * textNode.lineHeight();
     let index = 0, currentY = 0;
 
@@ -1057,7 +1141,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const lineText = line.text;
       let startX = 0;
       if (textNode.align() === 'center') startX = (textNode.width() - textNode.measureSize(lineText).width) / 2;
-      if (textNode.align() === 'right')  startX = textNode.width() - textNode.measureSize(lineText).width;
+      if (textNode.align() === 'right') startX = textNode.width() - textNode.measureSize(lineText).width;
 
       if (pos.y >= currentY && pos.y <= currentY + lineHeight) {
         let l = 0, r = lineText.length;

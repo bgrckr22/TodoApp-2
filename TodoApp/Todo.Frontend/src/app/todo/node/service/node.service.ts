@@ -31,11 +31,8 @@ export class NodeService {
   moveNode(data: any) {
     return this.http.post<Node>(this.apiUrl + 'Node/Move', data);
   }
-
   delete(nodeId: string): Observable<any> {
-    return this.http.post(
-      this.apiUrl + "Node/Delete/",
-      { id: nodeId }
+    return this.http.post<any>(this.apiUrl + "Node/Delete", { id: nodeId }
     );
   }
 
