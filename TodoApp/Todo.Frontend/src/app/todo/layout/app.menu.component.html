@@ -1,6 +1,71 @@
-<ul class="layout-menu">
-    <ng-container *ngFor="let item of model; let i = index;">
-        <li app-menuitem *ngIf="!item.separator" [item]="item" [index]="i" [root]="true"></li>
-        <li *ngIf="item.separator" class="menu-separator"></li>
-    </ng-container>
-</ul>
+<div class="menu-wrapper">
+  <div class="menu-top">
+    <div class="menu-home" routerLink="/home">
+      <i class="pi pi-home"></i>
+      <span>Home</span>
+    </div>
+  </div>
+
+  <div class="project-section">
+    <div class="section-header">
+      <div class="section-title">
+        <i class="pi pi-folder"></i>
+        <span>Projects</span>
+      </div>
+
+      <button class="header-action-btn" (click)="createProject()">
+        <i class="pi pi-plus"></i>
+      </button>
+    </div>
+
+    <div class="loading-block" *ngIf="loading">
+      <div class="loading-line"></div>
+      <div class="loading-line short"></div>
+    </div>
+
+    <div class="project-list">
+      <div class="project-card" *ngFor="let project of projects" (click)="$event.stopPropagation()">
+        <div class="project-header" (click)="toggleProject(project.id)">
+          <div class="project-left">
+            <i class="pi pi-briefcase"></i>
+            <span class="project-name">
+              {{ project.name }}
+            </span>
+          </div>
+          <div class="project-right">
+            <button class="icon-btn" (click)="toggleProjectMenu(project.id, $event)">
+              <i class="pi pi-ellipsis-v"></i>
+            </button>
+            <i class="pi pi-chevron-down arrow" [class.expanded]="isExpanded(project.id)">
+            </i>
+          </div>
+        </div>
+        <div class="context-menu" *ngIf="openedMenuId === project.id">
+          <button class="new" (click)="createBoard(project.id)">
+            <i class="pi pi-plus"></i>
+            <span>New Board</span>
+          </button>
+          <button class="edit" (click)="editProject(project)">
+            <i class="pi pi-pencil"></i>
+            <span>Edit</span>
+          </button>
+          <button class="danger" (click)="deleteProject(project.id)">
+            <i class="pi pi-trash"></i>
+            <span>Delete</span>
+          </button>
+        </div>
+        <div class="board-wrapper" [class.expanded]="isExpanded(project.id)">
+          <div class="board-list">
+            <div class="board-item" *ngFor="let board of project.boards" [class.active]="activeBoardId === board.id"
+              (click)="openBoard(board)">
+              <i class="pi pi-table"></i>
+              <span>
+                {{ board.name }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

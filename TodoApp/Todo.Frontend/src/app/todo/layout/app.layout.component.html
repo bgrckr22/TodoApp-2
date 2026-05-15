@@ -25,7 +25,6 @@
 
     <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
 
-    <!-- 🔥 TEK COMPONENT -->
     <app-node-sidebar *ngIf="activeSidebar === 'tools' || activeSidebar === 'nodes'">
     </app-node-sidebar>
 
@@ -34,8 +33,13 @@
   <div class="main-content">
     <router-outlet></router-outlet>
   </div>
-  <div  class="global-modal-host">
+  <div class="global-modal-host">
+
     <app-editor *ngIf="layoutService.editorDoc" [doc]="layoutService.editorDoc" (onClose)="handleEditorClose($event)">
     </app-editor>
+
+    <app-project-modal *ngIf="layoutService.projectModal" [config]="layoutService.projectModal">
+    </app-project-modal>
+
   </div>
 </div>

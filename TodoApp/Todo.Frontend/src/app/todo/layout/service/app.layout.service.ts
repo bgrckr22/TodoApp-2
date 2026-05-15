@@ -71,8 +71,53 @@ export class LayoutService {
             }
         }
     }
+    projectModal: {
+        type: 'project' | 'board';
+        mode: 'create' | 'edit';
 
-    // 🔥 EDITOR STATE
+        projectId?: string;
+        boardId?: string;
+
+        data?: any;
+    } | null = null;
+
+    openCreateProjectModal() {
+        this.projectModal = {
+            type: 'project',
+            mode: 'create'
+        };
+    }
+
+    openEditProjectModal(project: any) {
+        this.projectModal = {
+            type: 'project',
+            mode: 'edit',
+            projectId: project.id,
+            data: project
+        };
+    }
+
+    openCreateBoardModal(projectId: string) {
+        this.projectModal = {
+            type: 'board',
+            mode: 'create',
+            projectId
+        };
+    }
+
+    openEditBoardModal(board: any, projectId: string) {
+        this.projectModal = {
+            type: 'board',
+            mode: 'edit',
+            projectId,
+            boardId: board.id,
+            data: board
+        };
+    }
+
+    closeProjectModal() {
+        this.projectModal = null;
+    }
 
     // sync erişim (template için)
     get editorDoc() {

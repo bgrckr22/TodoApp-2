@@ -102,13 +102,10 @@ export class AppLayoutComponent implements OnDestroy {
 
         const target = event.target as HTMLElement;
 
-        // sidebar içi mi?
         if (sidebarEl.contains(target)) return;
 
-        // mini sidebar (butonlar) mı?
         if (target.closest('.sidebar-mini')) return;
 
-        // 🔥 kapat
         this.activeSidebar = null;
     }
 

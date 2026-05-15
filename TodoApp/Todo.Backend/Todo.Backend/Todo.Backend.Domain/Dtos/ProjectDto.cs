@@ -12,6 +12,8 @@
     public DateTime CreatedDate { get; set; }
     public int BoardCount { get; set; }
     public int MemberCount { get; set; }
+    public List<BoardDto> Boards { get; set; } = new();
+
 }
 public sealed class ProjectDetailDto
 {

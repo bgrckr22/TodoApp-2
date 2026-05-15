@@ -15,6 +15,7 @@ import { ToolService } from '../../../layout/app.nodesidebar/tool.service';
 import { SelectionService } from '../../service/selection.service';
 import { SidebarService } from '../../service/sidebar.service';
 import { LayoutService } from '../../../layout/service/app.layout.service';
+import { ProjectService } from '../../service/project.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
@@ -39,9 +40,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private zoomAnimationFrame: number | null = null;
   private targetScale = 1;
 
-  // ── Board config ──────────────────────────────
-  readonly boardId = '44b8a5e7-dd29-4755-9520-79b167da08ed';
-  private readonly CACHE_KEY = `board_cache_${this.boardId}`;
+  // ── Board config — null iken henüz board seçilmemiş ──
+  private boardId: string | null = null;
+
+  private get CACHE_KEY(): string {
+    return `board_cache_${this.boardId ?? 'none'}`;
+  }
   private readonly CACHE_TTL_MS = 5 * 60 * 1000;
 
   // ── Lazy-loaded modules ───────────────────────
@@ -56,8 +60,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ── Data ──────────────────────────────────────
   nodes: any[] = [];
   edges: any[] = [];
-
-  /** Single source of truth for rendered nodes. */
   private nodeMap = new Map<string, any>();
 
   // ── Selection ─────────────────────────────────
@@ -74,7 +76,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private selectionBox: Konva.Rect | null = null;
   viewportRequestTimeout: any;
 
-  // kept for template compatibility
   loadedNodeIds = new Set<string>();
   nodeCache = new Map<string, any>();
 
@@ -107,10 +108,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   private subs = new Subscription();
 
-  // ── Global listeners ──────────────────────────
   private _globalMouseUpHandler: (() => void) | null = null;
   private _globalMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
-
 
   constructor(
     private boardService: BoardService,
@@ -119,6 +118,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     private selectionService: SelectionService,
     private sidebarService: SidebarService,
     private layoutService: LayoutService,
+    private projectService: ProjectService,
     private ngZone: NgZone
   ) { }
 
@@ -128,8 +128,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   async ngAfterViewInit(): Promise<void> {
-    this.tryLoadFromCache();
-
     const [KonvaModule, RendererModule] = await Promise.all([
       import('konva'),
       import('../../../node/components/node.renderer'),
@@ -144,31 +142,25 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.initKeyboard();
     });
 
-    this.loadViewport();
     this.initWindowHelpers();
 
-    // ── Subscriptions ─────────────────────────────
     this.subs.add(
       this.viewportSave$.pipe(debounceTime(100)).subscribe(() => this.saveViewport())
     );
-
     this.subs.add(
       this.viewportChange$.pipe(debounceTime(600)).subscribe(() => {
         if (this._isZooming || this.isDragging) return;
         this.loadVisibleNodes();
       })
     );
-
     this.subs.add(
       this.nodeService.update$.subscribe(updated =>
         this.ngZone.runOutsideAngular(() => this.patchNode(updated))
       )
     );
-
     this.subs.add(
       this.toolService.draggingTool$.subscribe(tool => { this.draggingTool = tool; })
     );
-
     this.subs.add(
       this.selectionService.selectedNode$.subscribe(node => {
         if (!node) return;
@@ -182,7 +174,23 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       })
     );
 
-    this.loadVisibleNodes();
+    this.subs.add(
+      this.projectService.activeBoard$.subscribe(active => {
+        if (!active?.boardId) return;
+
+        const changed = this.boardId !== active.boardId;
+        this.boardId = active.boardId;
+
+        if (changed) {
+          this.resetBoard();
+          this.tryLoadFromCache();
+          this.loadViewport();
+          this.loadVisibleNodes();
+        }
+      })
+    );
+
+    this.projectService.loadProjects().subscribe();
   }
 
   ngOnDestroy(): void {
@@ -195,10 +203,42 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
+  // Board reset — proje/board değişince canvas temizle
+  // ─────────────────────────────────────────────
+
+  private resetBoard(): void {
+    // Timeout'ları iptal et — eski board isteği gelmesin
+    clearTimeout(this.viewportRequestTimeout);
+    this.loadPending = false;
+    this.lastViewportFetch = 0;
+
+    // Konva nesnelerini temizle
+    this.layer?.destroyChildren();
+
+    // State sıfırla
+    this.nodeMap.clear();
+    this.nodeCache.clear();
+    this.loadedNodeIds.clear();
+    this.nodes = [];
+    this.edges = [];
+    this.selectedGroups = [];
+    this.selectedNodeId = null;
+    this.insertionLine = null;
+
+    this.selectionService.clear();
+    this.layer?.batchDraw();
+
+    // Loading göster
+    this.ngZone.run(() => { this.isLoading = true; });
+  }
+
+
+  // ─────────────────────────────────────────────
   // Cache helpers
   // ─────────────────────────────────────────────
 
   private tryLoadFromCache(): void {
+    if (!this.boardId) return;
     try {
       const raw = localStorage.getItem(this.CACHE_KEY);
       if (!raw) return;
@@ -206,11 +246,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (Date.now() - ts > this.CACHE_TTL_MS) { localStorage.removeItem(this.CACHE_KEY); return; }
       this.nodes = [...new Map((data.nodes ?? []).map((n: any) => [n.id, n])).values()];
       this.edges = data.edges ?? [];
-      this.isLoading = false;
+      this.ngZone.run(() => { this.isLoading = false; });
     } catch { localStorage.removeItem(this.CACHE_KEY); }
   }
 
   private saveToCache(data: any): void {
+    if (!this.boardId) return;
     try { localStorage.setItem(this.CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch { }
   }
 
@@ -232,19 +273,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // Window helpers (trash zone)
-  //
-  // Koordinat sistemi notu:
-  //   Konva'nın group.getClientRect() metodu canvas-element-relative koordinat döner.
-  //   Biz de __trashZone'u canvas-element-relative olarak saklarız:
-  //     x = trashEl.getBoundingClientRect().left - canvas.getBoundingClientRect().left
-  //     y = trashEl.getBoundingClientRect().top  - canvas.getBoundingClientRect().top
-  //   Böylece renderer'daki getClientRect() değerleriyle doğrudan karşılaştırılabilir.
   // ─────────────────────────────────────────────
 
   private initWindowHelpers(): void {
     (window as any).showTrash = () => {
       this.ngZone.run(() => { this.showTrash = true; });
-      // Angular CD'nin DOM'u render etmesi için iki frame bekle
       requestAnimationFrame(() => requestAnimationFrame(() => this.registerTrashZone()));
     };
     (window as any).hideTrash = () => {
@@ -261,16 +294,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const trashEl = this.trashEl?.nativeElement;
     const canvasEl = this.container?.nativeElement;
     if (!trashEl || !canvasEl) return;
-
-    const trashRect = trashEl.getBoundingClientRect();
-    const canvasRect = canvasEl.getBoundingClientRect();
-
-    // Canvas-element-relative koordinatlar — Konva getClientRect() ile aynı sistem
+    const tr = trashEl.getBoundingClientRect();
+    const cr = canvasEl.getBoundingClientRect();
     (window as any).__trashZone = {
-      x: trashRect.left - canvasRect.left,
-      y: trashRect.top - canvasRect.top,
-      w: trashRect.width,
-      h: trashRect.height,
+      x: tr.left - cr.left, y: tr.top - cr.top,
+      w: tr.width, h: tr.height,
     };
   }
 
@@ -280,86 +308,46 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   deleteNodes(toDelete: any[]): void {
-    console.log(toDelete)
-    if (!toDelete || toDelete.length === 0) {
-      return;
-    }
+    if (!toDelete?.length) return;
 
-    const ids = [...new Set(
-      toDelete
-        .filter(n => !!n?.id)
-        .map(n => n.id)
-    )];
-
-    // UI cleanup
+    const ids = [...new Set(toDelete.filter(n => !!n?.id).map(n => n.id))];
     this.selectedGroups = [];
     this.selectedNodeId = null;
-
     this.selectionService.clear();
 
-    // animate + destroy
     let finished = 0;
-
     ids.forEach(id => {
-
       const node = this.nodeMap.get(id);
-
-      if (!node) {
-        finished++;
-        return;
-      }
+      if (!node) { finished++; return; }
 
       const g = node._group as Konva.Group;
-
-      if (!g) {
-        finished++;
-        return;
-      }
+      if (!g) { finished++; return; }
 
       g.draggable(false);
       g.listening(false);
 
       new this.K.Tween({
-        node: g,
-        duration: 0.22,
-
-        easing: this.K.Easings.EaseIn,
-
-        scaleX: 0,
-        scaleY: 0,
-
-        opacity: 0,
-
-        y: g.y() + 20,
-
+        node: g, duration: 0.22, easing: this.K.Easings.EaseIn,
+        scaleX: 0, scaleY: 0, opacity: 0, y: g.y() + 20,
         onFinish: () => {
-
           g.destroy();
-
           this.nodeMap.delete(id);
           this.nodeCache.delete(id);
           this.loadedNodeIds.delete(id);
-
           finished++;
-
           if (finished >= ids.length) {
-
-            this.nodes =
-              this.nodes.filter(n => !ids.includes(n.id));
-
+            this.nodes = this.nodes.filter(n => !ids.includes(n.id));
             this.layer.batchDraw();
           }
-        }
+        },
       }).play();
 
-      // 🔥 BACKEND DELETE
-      this.nodeService.delete(id).subscribe({
-        error: err => console.error(err)
-      });
+      this.nodeService.delete(id).subscribe({ error: err => console.error(err) });
     });
   }
 
   createNodeFromDrag(x: number, y: number): void {
+    if (!this.boardId) return;
     const payload = {
       boardId: this.boardId, type: this.draggingTool,
       title: 'New Node', content: '', color: '#ffffff',
@@ -376,6 +364,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   loadViewport(): void {
+    if (!this.boardId) return;
     this.boardService.getViewport(this.boardId).subscribe(res => {
       const v = res.data;
       this.stage?.position({ x: v.offsetX, y: v.offsetY });
@@ -386,6 +375,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   saveViewport(): void {
+    if (!this.boardId) return;
     this.boardService.updateViewport({
       boardId: this.boardId,
       offsetX: this.stage.x(), offsetY: this.stage.y(),
@@ -400,6 +390,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   loadVisibleNodes(): void {
+    if (!this.boardId) return;                          // ← guard
     if (this.isDragging || this._isZooming) return;
 
     const now = performance.now();
@@ -409,6 +400,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (this.loadPending) return;
     this.loadPending = true;
 
+    // Snapshot: hangi boardId için istek atıldı
+    const requestedBoardId = this.boardId;
+
     clearTimeout(this.viewportRequestTimeout);
     this.viewportRequestTimeout = setTimeout(() => {
       const stagePos = this.stage.position();
@@ -416,13 +410,16 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const selectedIds = new Set<string>(this.selectedGroups.map(g => g.id()).filter(Boolean));
 
       this.boardService.getVisibleNodes({
-        boardId: this.boardId,
+        boardId: requestedBoardId,
         offsetX: this.stage.x(), offsetY: this.stage.y(),
         zoom: this.stage.scaleX(),
         width: this.stage.width(), height: this.stage.height(),
       }).subscribe({
         next: (res: any) => {
           this.loadPending = false;
+
+          // Board değiştiyse gelen yanıtı çöpe at
+          if (this.boardId !== requestedBoardId) return;
           if (this.isDragging || this._isZooming) return;
 
           const incoming: any[] = res.data || [];
@@ -431,11 +428,18 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           incoming.forEach((serverNode: any) => {
             if (this.nodeMap.has(serverNode.id)) {
               const ex = this.nodeMap.get(serverNode.id)!;
-              ex.title = serverNode.title; ex.content = serverNode.content;
-              ex.color = serverNode.color; ex.width = serverNode.width;
+              ex.title = serverNode.title;
+              ex.content = serverNode.content;
+              ex.color = serverNode.color;
+              ex.width = serverNode.width;
               ex.height = serverNode.height;
-              ex.parentId = serverNode.parentId; ex.orderIndex = serverNode.orderIndex;
-              ex._renderer?.patch({ title: serverNode.title, content: serverNode.content, color: serverNode.color });
+              ex.parentId = serverNode.parentId;
+              ex.orderIndex = serverNode.orderIndex;
+              ex._renderer?.patch({
+                title: serverNode.title,
+                content: serverNode.content,
+                color: serverNode.color,
+              });
             } else {
               this.mountNode(serverNode);
             }
@@ -451,14 +455,19 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           }
           this.nodes = Array.from(this.nodeMap.values());
 
+          // Stage pozisyonunu geri yaz (HTTP sürüklemeyecek)
           this.stage.position(stagePos);
           this.stage.scale({ x: stageScale, y: stageScale });
 
+          // Seçimleri geri yükle
           this.selectedGroups = [];
           this.nodes.forEach(n => {
             const g = n._group as Konva.Group;
             if (!g) return;
-            if (selectedIds.has(n.id)) { g.setAttr('selected', true); this.selectedGroups.push(g); }
+            if (selectedIds.has(n.id)) {
+              g.setAttr('selected', true);
+              this.selectedGroups.push(g);
+            }
           });
           this.updateSelectionStyles();
 
@@ -486,36 +495,22 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       node, this.layer, this.nodeService, this.selectionService, this.nodes,
       {
         onOpenDocument: (n: any) => this.openDocument(n),
-
         findColumn: (g: Konva.Group) => this.findIntersectingColumn(g),
-
         showInsertLine: (y: number, w: number, x: number) => {
           w === 0 ? this.hideInsertLine() : this.showInsertLine(y, w, x);
         },
-
         getPointer: () => this.getWorldPointer(),
-
         layout: () => this.scheduleDraw(),
-
         isSelected: (nodeId: string) => this.selectedNodeId === nodeId,
-
-        // ── getSelectedNodes: renderer'a güncel seçim listesini verir ──────
-        // nodes.filter ile her seferinde taze liste döndürür — stale reference yok
         getSelectedNodes: () => this.nodes.filter(n => n._group?.getAttr('selected')),
 
         onSelect: (n: any, group: Konva.Group, e: any) => {
           const multi = e.evt?.ctrlKey || e.evt?.metaKey;
-
-          if (!multi) {
-            this.clearSelectionVisuals();
-            this.selectedGroups = [];
-          }
-
+          if (!multi) { this.clearSelectionVisuals(); this.selectedGroups = []; }
           if (!group.getAttr('selected')) {
             group.setAttr('selected', true);
             this.selectedGroups.push(group);
           }
-
           this.selectedNodeId = n.id;
           this.selectionService.select(n);
           this.sidebarService.close();
@@ -588,8 +583,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         this.nodes.forEach(n => { if (n._group?.isDragging?.()) n._group.stopDrag(); });
       }
       if (this.isSelecting) this.resetSelectionBox();
-      this.isPanning = false;
-      this.panStart = null;
+      this.isPanning = false; this.panStart = null;
       this.stage.container().style.cursor = 'default';
     };
     window.addEventListener('mouseup', this._globalMouseUpHandler);
@@ -688,7 +682,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }
       this.ghost.position({ x: pos.x, y: pos.y });
     }
-
     this.scheduleDraw();
   }
 
@@ -745,9 +738,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
 
   private initZoom(): void {
-    const MIN_ZOOM = 0.2;
-    const MAX_ZOOM = 3;
-    const STEP = 0.15;
+    const MIN_ZOOM = 0.2, MAX_ZOOM = 3, STEP = 0.15;
 
     this.stage.on('wheel', (e) => {
       e.evt.preventDefault();
@@ -781,10 +772,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         const scale = converged ? this.targetScale : old + diff * 0.25;
 
         this.stage.scale({ x: scale, y: scale });
-        this.stage.position({
-          x: pointer.x - anchorX * scale,
-          y: pointer.y - anchorY * scale,
-        });
+        this.stage.position({ x: pointer.x - anchorX * scale, y: pointer.y - anchorY * scale });
         this.stage.batchDraw();
         this.updateGrid();
 
@@ -817,7 +805,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
     });
-
     this.stage.on('mousemove', (e) => {
       if (!this.isPanning || !this.panStart) return;
       const dx = e.evt.clientX - this.panStart.x;
@@ -826,7 +813,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
       this.layer.batchDraw();
     });
-
     this.stage.on('mouseup', () => {
       if (!this.isPanning) return;
       this.isPanning = false; this.panStart = null;
@@ -839,47 +825,30 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // Keyboard
-  //
-  // Delete / Backspace:
-  //   - Seçili tüm node'ları toplar (getSelectedNodes ile aynı mantık)
-  //   - Her biri için shrink animasyonu çalıştırır
-  //   - Tüm animasyonlar bitince deleteNodes'u ngZone içinde çağırır
   // ─────────────────────────────────────────────
 
   private initKeyboard(): void {
     window.addEventListener('keydown', (e) => {
-
       if (e.key === 'Delete' || e.key === 'Backspace') {
         const tag = document.activeElement?.tagName?.toLowerCase();
         if (tag === 'input' || tag === 'textarea') return;
         if (this.editingNodeId) return;
 
-        // Seçili node'ları Konva attr'dan taze oku — selectedGroups stale olabilir
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
         if (selected.length === 0) return;
 
         const total = selected.length;
         let done = 0;
-
-        const onAllDone = () => {
-          this.ngZone.run(() => this.deleteNodes(selected));
-        };
+        const onAllDone = () => this.ngZone.run(() => this.deleteNodes(selected));
 
         selected.forEach(n => {
           const g = n._group as Konva.Group;
-          if (!g) {
-            done++;
-            if (done >= total) onAllDone();
-            return;
-          }
+          if (!g) { done++; if (done >= total) onAllDone(); return; }
           new (this.K as any).Tween({
             node: g, duration: 0.2,
             easing: (this.K as any).Easings?.EaseIn,
             scaleX: 0, scaleY: 0, opacity: 0,
-            onFinish: () => {
-              done++;
-              if (done >= total) onAllDone();
-            },
+            onFinish: () => { done++; if (done >= total) onAllDone(); },
           }).play();
         });
       }
@@ -919,9 +888,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         if (!icon) return;
         if (group.getAttr('selected')) {
           icon.shadowColor('#3b82f6'); icon.shadowBlur(50); icon.shadowOpacity(0.9);
-        } else {
-          icon.shadowBlur(0); icon.shadowOpacity(0);
-        }
+        } else { icon.shadowBlur(0); icon.shadowOpacity(0); }
         return;
       }
 
@@ -1163,7 +1130,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
-  // draw() — full reset (cache load only)
+  // draw() — full reset
   // ─────────────────────────────────────────────
 
   draw(): void {
@@ -1193,10 +1160,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const pos = this.stage?.getPointerPosition();
     if (!pos) return null;
     const scale = this.stage.scaleX();
-    return {
-      x: (pos.x - this.stage.x()) / scale,
-      y: (pos.y - this.stage.y()) / scale,
-    };
+    return { x: (pos.x - this.stage.x()) / scale, y: (pos.y - this.stage.y()) / scale };
   }
 
   updateGrid(): void {

@@ -1,0 +1,50 @@
+<div class="overlay" (click)="close()">
+
+  <div class="project-modal" (click)="$event.stopPropagation()">
+
+    <div class="header">
+
+      <span>
+
+        {{
+      isEditMode
+        ? 'Edit Project'
+        : (isBoardMode ? 'Create Board' : 'Create Project')
+    }}
+
+      </span>
+
+      <button class="close-btn" (click)="close()">
+        ✕
+      </button>
+
+    </div>
+
+    <div class="body">
+      <input [(ngModel)]="form.name" placeholder="Name..." />
+      <textarea [(ngModel)]="form.description" placeholder="Description...">
+            </textarea>
+
+    </div>
+
+    <div class="footer">
+
+      <button class="cancel-btn" (click)="close()">
+        Cancel
+      </button>
+
+      <button class="create-btn" (click)="submit()">
+
+        {{
+      isEditMode
+        ? 'Save'
+        : (isBoardMode ? 'Create Board' : 'Create Project')
+    }}
+
+      </button>
+
+    </div>
+
+  </div>
+
+</div>

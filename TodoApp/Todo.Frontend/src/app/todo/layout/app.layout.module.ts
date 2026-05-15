@@ -20,6 +20,7 @@ import { CommonModule } from '@angular/common';
 import { AppTopBarComponent } from './app.topbar.component';
 import { AppNodesidebarComponent } from './app.nodesidebar/app.nodesidebar.component';
 import { EditorModule } from '../editor/editor.module';
+import { ProjectModalComponent } from './shared/project-modal.component';
 
 @NgModule({
     declarations: [
@@ -30,6 +31,7 @@ import { EditorModule } from '../editor/editor.module';
         AppSidebarComponent,
         AppLayoutComponent,
         AppNodesidebarComponent,
+        ProjectModalComponent,
     ],
     imports: [
         CommonModule,

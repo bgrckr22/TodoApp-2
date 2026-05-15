@@ -43,10 +43,27 @@ export class BoardService {
       { params }
     );
   }
+  updateBoard(data: any) {
+    return this.httpClient.put(
+      this.apiUrl + "Board/Update",
+      data
+    );
+  }
 
+  deleteBoard(id: string) {
+    return this.httpClient.delete(
+      this.apiUrl + "Board/Delete?id=" + id
+    );
+  }
   updateViewport(data: any) {
     return this.httpClient.post(
       this.apiUrl + "BoardViewport/UpdateViewport",
+      data
+    );
+  }
+  createBoard(data: any) {
+    return this.httpClient.post(
+      this.apiUrl + "Board/Create",
       data
     );
   }

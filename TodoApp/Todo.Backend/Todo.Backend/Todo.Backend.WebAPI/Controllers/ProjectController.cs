@@ -1,6 +1,10 @@
 ﻿using MediatR;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Mvc;
+using Todo.Backend.Application.Features.Node.Command.Delete;
 using Todo.Backend.Application.Features.Project.Command.Create;
+using Todo.Backend.Application.Features.Project.Command.Delete;
+using Todo.Backend.Application.Features.Project.Command.Update;
 using Todo.Backend.Application.Features.Project.Query.List;
 using Todo.Backend.WebAPI.Abstractions;
 
@@ -13,10 +17,10 @@ namespace Todo.Backend.WebAPI.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetList(Guid userId, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetList(CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(
-                new ListProjectQuery(userId),
+                new ListProjectQuery(),
                 cancellationToken);
 
             return StatusCode(response.StatusCode, response);
@@ -28,5 +32,19 @@ namespace Todo.Backend.WebAPI.Controllers
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
+
+        [HttpPost]
+        public async Task<IActionResult> Update(UpdateProjectCommand request, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request,cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+        [HttpPost]
+        public async Task<IActionResult> Delete([FromBody] DeleteProjectCommand request,CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+      
     }
 }

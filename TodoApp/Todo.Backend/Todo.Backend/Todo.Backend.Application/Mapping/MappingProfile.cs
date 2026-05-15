@@ -68,6 +68,13 @@ public sealed class MappingProfile : Profile
         CreateMap<TodoItem, TodoItemDto>().ReverseMap();
 
         CreateMap<Project, ProjectDto>();
+        CreateMap<Board, BoardDto>()
+            .ForMember(d => d.Id, o => o.MapFrom(s => s.Id))
+            .ForMember(d => d.Name, o => o.MapFrom(s => s.Name));
 
+        CreateMap<Project, ProjectDto>()
+            .ForMember(d => d.BoardCount, o => o.MapFrom(s => s.Boards != null ? s.Boards.Count : 0))
+            .ForMember(d => d.MemberCount, o => o.Ignore())
+            .ForMember(d => d.Boards, o => o.MapFrom(s => s.Boards));
     }
 }

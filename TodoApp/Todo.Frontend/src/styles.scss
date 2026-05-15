@@ -17,7 +17,14 @@ $gutter: 1rem; //for primeflex grid system
   height: 100vh;
   overflow: hidden;
 }
+.global-modal-host {
+    position: fixed;
+    inset: 0;
 
+    z-index: 999999;
+
+    pointer-events: none;
+}
 .header input {
   font-size: 20px;
   font-weight: 600;

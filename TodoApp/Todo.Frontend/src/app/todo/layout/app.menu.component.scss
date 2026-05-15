@@ -1,0 +1,443 @@
+.menu-wrapper {
+    padding: 14px;
+    color: #e5e7eb;
+}
+
+/* =========================
+   HOME
+========================= */
+
+.menu-top {
+    margin-bottom: 18px;
+}
+
+.menu-home {
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 0 14px;
+
+    border-radius: 14px;
+
+    color: #d1d5db;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        transform .18s ease,
+        color .18s ease;
+}
+
+.menu-home:hover {
+    background: rgba(255,255,255,.05);
+    color: white;
+
+    transform: translateX(2px);
+}
+
+/* =========================
+   SECTION
+========================= */
+
+.project-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.section-header {
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 6px 0 10px;
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    letter-spacing: .3px;
+
+    color: #9ca3af;
+
+    text-transform: uppercase;
+}
+
+/* =========================
+   BUTTONS
+========================= */
+
+.header-action-btn,
+.icon-btn {
+    width: 28px;
+    height: 28px;
+
+    border: none;
+    background: transparent;
+
+    border-radius: 8px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #9ca3af;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        color .18s ease,
+        transform .18s ease;
+}
+
+.header-action-btn:hover,
+.icon-btn:hover {
+    background: rgba(255,255,255,.06);
+    color: white;
+
+    transform: scale(1.05);
+}
+
+/* =========================
+   PROJECT LIST
+========================= */
+
+.project-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    margin-top: 8px;
+}
+
+.project-card {
+    position: relative;
+}
+
+/* =========================
+   PROJECT HEADER
+========================= */
+
+.project-header {
+    min-height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 10px 0 12px;
+
+    border-radius: 14px;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        transform .18s ease;
+}
+
+.project-header:hover {
+    background: rgba(255,255,255,.05);
+
+    transform: translateX(2px);
+}
+
+.project-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-width: 0;
+}
+
+.project-name {
+    font-size: 14px;
+    font-weight: 500;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    color: #d1d5db;
+}
+
+.project-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* =========================
+   ARROW
+========================= */
+
+.arrow {
+    font-size: 11px;
+
+    color: #6b7280;
+
+    transition:
+        transform .25s ease,
+        color .18s ease;
+}
+
+.arrow.expanded {
+    transform: rotate(180deg);
+    color: #d1d5db;
+}
+
+/* =========================
+   ACCORDION
+========================= */
+
+.board-wrapper {
+    display: grid;
+    grid-template-rows: 0fr;
+
+    transition:
+        grid-template-rows .28s ease,
+        opacity .22s ease;
+
+    opacity: 0;
+}
+
+.board-wrapper.expanded {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.board-list {
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 4px;
+
+    padding:
+        6px 0 0 18px;
+}
+
+/* =========================
+   BOARD ITEM
+========================= */
+
+.board-item {
+    height: 36px;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 0 12px;
+
+    border-radius: 12px;
+
+    color: #9ca3af;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        color .18s ease,
+        transform .18s ease;
+}
+
+.board-item:hover {
+    background: rgba(255,255,255,.05);
+
+    color: white;
+
+    transform: translateX(2px);
+}
+
+.board-item.active {
+    background: rgba(255,255,255,.08);
+
+    color: white;
+
+    box-shadow:
+        inset 0 0 0 1px rgba(255,255,255,.04);
+}
+
+/* =========================
+   CONTEXT MENU
+========================= */
+
+.context-menu {
+    position: absolute;
+
+    top: 48px;
+    right: 8px;
+
+    width: 190px;
+
+    background: rgba(24,24,27,.98);
+
+    border: 1px solid rgba(255,255,255,.06);
+
+    border-radius: 14px;
+
+    overflow: hidden;
+
+    z-index: 999;
+
+    backdrop-filter: blur(14px);
+
+    animation: menuIn .16s ease;
+
+    padding: 6px;
+}
+
+.context-menu button {
+    width: 100%;
+    height: 40px;
+
+    border: none;
+    background: transparent;
+
+    border-radius: 10px;
+
+    color: #d1d5db;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 0 12px;
+
+    cursor: pointer;
+
+    transition:
+        background .16s ease,
+        color .16s ease,
+        transform .16s ease;
+}
+
+.context-menu button i {
+    width: 16px;
+
+    font-size: 14px;
+
+    color: #9ca3af;
+}
+
+.context-menu button span {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.context-menu button:hover {
+    background: rgba(255,255,255,.05);
+
+    color: white;
+
+    transform: translateX(2px);
+}
+
+.context-menu button:hover i {
+    color: white;
+}
+
+.context-menu .danger:hover {
+    background: rgba(248,113,113,.08);
+}
+
+
+.context-menu .new:hover {
+    background: rgba(113,248,140,.08);
+}
+
+.context-menu .new:hover,
+.context-menu .new:hover i {
+    color: #71f88c;
+}
+
+.context-menu .edit:hover {
+    background: rgba(248,237,113,.08);
+}
+
+.context-menu .edit:hover,
+.context-menu .edit:hover i {
+    color: #f8ed71;
+}
+
+.context-menu .danger:hover {
+    background: rgba(248,113,113,.08);
+}
+
+.context-menu .danger:hover,
+.context-menu .danger:hover i {
+    color: #f87171;
+}
+
+/* =========================
+   LOADING
+========================= */
+
+.loading-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    margin-top: 14px;
+}
+
+.loading-line {
+    height: 38px;
+
+    border-radius: 12px;
+
+    background:
+        linear-gradient(
+            90deg,
+            rgba(255,255,255,.03),
+            rgba(255,255,255,.08),
+            rgba(255,255,255,.03)
+        );
+
+    background-size: 200% 100%;
+
+    animation: shimmer 1.4s infinite linear;
+}
+
+.loading-line.short {
+    width: 72%;
+}
+
+/* =========================
+   ANIMATIONS
+========================= */
+
+@keyframes shimmer {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
+}
+
+@keyframes menuIn {
+    from {
+        opacity: 0;
+        transform: scale(.96) translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}

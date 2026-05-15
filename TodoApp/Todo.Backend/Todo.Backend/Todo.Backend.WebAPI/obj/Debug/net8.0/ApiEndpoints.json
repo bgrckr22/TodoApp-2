@@ -314,16 +314,42 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectController",
+    "Method": "Delete",
+    "RelativePath": "api/Project/Delete",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Project.Command.Delete.DeleteProjectCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectController",
     "Method": "GetList",
     "RelativePath": "api/Project/GetList",
     "HttpMethod": "GET",
     "IsController": true,
     "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectController",
+    "Method": "Update",
+    "RelativePath": "api/Project/Update",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
     "Parameters": [
       {
-        "Name": "userId",
-        "Type": "System.Guid",
-        "IsRequired": false
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Project.Command.Update.UpdateProjectCommand",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []
