@@ -138,6 +138,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
+    "Method": "GetVisibleCanvas",
+    "RelativePath": "api/BoardViewport/GetVisibleCanvas",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.BoardViewport.Query.GetBy.GetVisibleCanvasQuery",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardViewportController",
     "Method": "GetVisibleNodes",
     "RelativePath": "api/BoardViewport/GetVisibleNodes",
     "HttpMethod": "POST",
@@ -186,6 +202,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.EdgeController",
+    "Method": "Delete",
+    "RelativePath": "api/Edge/Delete",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Edge.Command.Delete.DeleteEdgeCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.EdgeController",
     "Method": "GetList",
     "RelativePath": "api/Edge/GetList",
     "HttpMethod": "GET",
@@ -196,6 +228,22 @@
         "Name": "boardId",
         "Type": "System.Guid",
         "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.EdgeController",
+    "Method": "Update",
+    "RelativePath": "api/Edge/Update",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Edge.Command.Update.UpdateEdgeCommand",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []

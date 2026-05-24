@@ -1,41 +1,34 @@
 ﻿using AutoMapper;
 using GenericRepository;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
 namespace Todo.Backend.Application.Features.Edge.Command.Create
 {
     public sealed record CreateEdgeCommand(
-          Guid BoardId,
-          Guid SourceNodeId,
-          Guid TargetNodeId,
-          string? Label,
-          string? Color,
-          string? PathData,
-          DateTime CreatedDate,
-          bool IsActive = true
-      ) : IRequest<Result<string>>;
+         Guid BoardId,
+         Guid? SourceNodeId,
+         Guid? TargetNodeId,
+         string? Color,
+         string? Label,
+         bool ArrowStart,
+         bool ArrowEnd,
+         int Style,
+         double Thickness
+     ) : IRequest<Result<Domain.Entities.Edge>>;
 
     internal sealed class CreateEdgeCommandHandler(
         IEdgeRepository edgeRepository,
         INodeRepository nodeRepository,
-        IUnitOfWork unitOfWork,
-        IMapper mapper)
-        : IRequestHandler<CreateEdgeCommand, Result<string>>
+        IUnitOfWork unitOfWork)
+      : IRequestHandler<CreateEdgeCommand, Result<Domain.Entities.Edge>>
     {
-        public async Task<Result<string>> Handle(CreateEdgeCommand request, CancellationToken cancellationToken)
+        public async Task<Result<Domain.Entities.Edge>> Handle(
+            CreateEdgeCommand request,
+            CancellationToken cancellationToken)
         {
-            if (request == null)
-            {
-                return Result<string>.Failure("Request is null");
-            }
-
             bool sourceExists = await nodeRepository.AnyAsync(
                 n => n.Id == request.SourceNodeId && n.IsActive,
                 cancellationToken);
@@ -46,15 +39,33 @@ namespace Todo.Backend.Application.Features.Edge.Command.Create
 
             if (!sourceExists || !targetExists)
             {
-                return Result<string>.Failure("Source or Target node not found.");
+                return Result<Domain.Entities.Edge>.Failure(
+                    "Source or Target node not found.");
             }
 
-            Domain.Entities.Edge edge = mapper.Map<Domain.Entities.Edge>(request);
+            var edge = new Domain.Entities.Edge
+            {
+                BoardId = request.BoardId,
+
+                SourceNodeId = request.SourceNodeId,
+                TargetNodeId = request.TargetNodeId,
+
+                Color = request.Color,
+                Label = request.Label,
+
+                ArrowStart = request.ArrowStart,
+                ArrowEnd = request.ArrowEnd,
+
+                Thickness = request.Thickness,
+
+                Style = (EdgeStyle)request.Style
+            };
 
             await edgeRepository.AddAsync(edge, cancellationToken);
+
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return Result<string>.Succeed(edge.Id.ToString());
+            return Result<Domain.Entities.Edge>.Succeed(edge);
         }
     }
 }

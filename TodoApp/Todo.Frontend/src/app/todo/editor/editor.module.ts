@@ -1,18 +1,19 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
-import { routes } from '../../app.routes';
-import { EditorComponent } from './compoents/editor.component';
+import { DocumentModalComponent } from './compoents/document-modal.component';
+import { ProjectModalComponent } from './compoents/project-modal.component';
 
 
 @NgModule({
   declarations: [
-    EditorComponent
+    DocumentModalComponent,
+    ProjectModalComponent,
+
   ],
   imports: [
     CommonModule,
@@ -23,7 +24,8 @@ import { EditorComponent } from './compoents/editor.component';
     TableModule
   ],
   exports: [
-    EditorComponent 
+    DocumentModalComponent,
+    ProjectModalComponent
   ]
 })
 export class EditorModule { }

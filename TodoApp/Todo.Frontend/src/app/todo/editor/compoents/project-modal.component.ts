@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 
 import { BoardService } from '../../board/service/board.service';
 import { ProjectService } from '../../board/service/project.service';
-import { LayoutService } from '../service/app.layout.service';
+import { LayoutService } from '../../layout/service/app.layout.service';
 
 @Component({
   selector: 'app-project-modal',

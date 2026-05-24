@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { NodeType } from '../../board/model/nodeType';
+import { NodeType } from '../../node/model/nodeType';
 
 @Injectable({ providedIn: 'root' })
-export class ToolService {
+export class MenuItemService {
 
   private selectedTool = new BehaviorSubject<NodeType | null>(null);
   selectedTool$ = this.selectedTool.asObservable();

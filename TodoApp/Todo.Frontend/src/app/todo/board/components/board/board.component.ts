@@ -10,15 +10,18 @@ import { Subject, Subscription } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { BoardService } from '../../service/board.service';
 import { NodeService } from '../../../node/service/node.service';
-import { NodeType } from '../../model/nodeType';
-import { ToolService } from '../../../layout/app.nodesidebar/tool.service';
-import { SelectionService } from '../../service/selection.service';
-import { SidebarService } from '../../service/sidebar.service';
+import { NodeType } from '../../../node/model/nodeType';
+import { MenuItemService } from '../../../layout/service/app.menuitem.service';
+import { SelectionService } from '../../../node/service/selection.service';
+import { SidebarService } from '../../../layout/service/app.sidebar.service';
 import { LayoutService } from '../../../layout/service/app.layout.service';
 import { ProjectService } from '../../service/project.service';
+import { EdgeService } from '../../../edge/services/edge.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
+import { EdgeRenderer } from '../../../edge/components/edge.renderer';
+import { Edge } from '../../../edge/model/edge';
 
 @Component({
   selector: 'app-board',
@@ -40,7 +43,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private zoomAnimationFrame: number | null = null;
   private targetScale = 1;
 
-  // ── Board config — null iken henüz board seçilmemiş ──
+  // ── Board config ──────────────────────────────
   private boardId: string | null = null;
 
   private get CACHE_KEY(): string {
@@ -59,8 +62,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ── Data ──────────────────────────────────────
   nodes: any[] = [];
-  edges: any[] = [];
+  edges: Edge[] = [];
   private nodeMap = new Map<string, any>();
+
+  // ── Edge renderer ─────────────────────────────
+  private edgeRenderer: EdgeRenderer | null = null;
+  private edgesLoaded = false;   // load edges only once per board
 
   // ── Selection ─────────────────────────────────
   selectedNodeId: string | null = null;
@@ -114,7 +121,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   constructor(
     private boardService: BoardService,
     private nodeService: NodeService,
-    private toolService: ToolService,
+    private edgeService: EdgeService,
+    private menuItemService: MenuItemService,
     private selectionService: SelectionService,
     private sidebarService: SidebarService,
     private layoutService: LayoutService,
@@ -159,7 +167,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       )
     );
     this.subs.add(
-      this.toolService.draggingTool$.subscribe(tool => { this.draggingTool = tool; })
+      this.menuItemService.draggingTool$.subscribe(tool => { this.draggingTool = tool; })
     );
     this.subs.add(
       this.selectionService.selectedNode$.subscribe(node => {
@@ -173,14 +181,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         });
       })
     );
-
     this.subs.add(
       this.projectService.activeBoard$.subscribe(active => {
         if (!active?.boardId) return;
-
         const changed = this.boardId !== active.boardId;
         this.boardId = active.boardId;
-
         if (changed) {
           this.resetBoard();
           this.tryLoadFromCache();
@@ -196,6 +201,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
+    this.edgeRenderer?.destroy();
     this.stage?.destroy();
     if (this._globalMouseUpHandler) window.removeEventListener('mouseup', this._globalMouseUpHandler);
     if (this._globalMouseMoveHandler) window.removeEventListener('mousemove', this._globalMouseMoveHandler);
@@ -203,19 +209,21 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
-  // Board reset — proje/board değişince canvas temizle
+  // Board reset
   // ─────────────────────────────────────────────
 
   private resetBoard(): void {
-    // Timeout'ları iptal et — eski board isteği gelmesin
     clearTimeout(this.viewportRequestTimeout);
     this.loadPending = false;
     this.lastViewportFetch = 0;
 
-    // Konva nesnelerini temizle
+    // Destroy edge renderer so it re-wires cleanly for new board
+    this.edgeRenderer?.destroy();
+    this.edgeRenderer = null;
+    this.edgesLoaded = false;
+
     this.layer?.destroyChildren();
 
-    // State sıfırla
     this.nodeMap.clear();
     this.nodeCache.clear();
     this.loadedNodeIds.clear();
@@ -228,7 +236,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.selectionService.clear();
     this.layer?.batchDraw();
 
-    // Loading göster
     this.ngZone.run(() => { this.isLoading = true; });
   }
 
@@ -304,6 +311,57 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
+  // Edge renderer bootstrap
+  // ─────────────────────────────────────────────
+
+  /**
+   * Called after each loadVisibleNodes() success.
+   * First call: fetch edges from server, create EdgeRenderer, initialize.
+   * Subsequent calls: just wire any newly mounted nodes.
+   */
+
+  private bootstrapEdgeRenderer(): void {
+    if (!this.boardId) return;
+
+    if (!this.edgesLoaded) {
+      this.edgesLoaded = true;
+
+      this.edgeService.getList(this.boardId).subscribe({
+        next: (res: any) => {
+          this.edges = res.data ?? res ?? [];
+
+          this.edgeRenderer = new EdgeRenderer(
+            this.edges,  // EdgeRenderer bunu kopyalar, sonra kendi yönetir
+            this.edgeService,
+            {
+              getNodeMap: () => this.nodeMap,
+              getLayer: () => this.layer,
+              scheduleDraw: () => this.scheduleDraw(),
+              getBoardId: () => this.boardId,
+            }
+          );
+          this.edgeRenderer.initialize();
+          this.scheduleDraw();
+        },
+        error: (err: any) => {
+          console.error('Edge list failed', err);
+          this.edgesLoaded = false;
+        }
+      });
+
+    } else if (this.edgeRenderer) {
+      // Sadece yeni mount edilen node'ları wire et.
+      // refreshEdge ÇAĞIRMA — EdgeRenderer kendi edges array'ini yönetiyor,
+      // board.component'in edges array'i ile senkron olmayabilir.
+      this.nodeMap.forEach(node => this.edgeRenderer!.wireNode(node));
+      this.scheduleDraw();
+    }
+  }
+
+
+
+
+  // ─────────────────────────────────────────────
   // Node CRUD
   // ─────────────────────────────────────────────
 
@@ -314,6 +372,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.selectedGroups = [];
     this.selectedNodeId = null;
     this.selectionService.clear();
+
+    // Remove edges connected to deleted nodes
+    ids.forEach(id => {
+      const connected = this.edges.filter(e => e.sourceNodeId === id || e.targetNodeId === id);
+      connected.forEach(e => this.edgeRenderer?.removeEdge(e.id));
+    });
 
     let finished = 0;
     ids.forEach(id => {
@@ -386,11 +450,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
-  // loadVisibleNodes
+  // loadVisibleNodes  (uses GetVisibleCanvas → returns nodes + edges)
   // ─────────────────────────────────────────────
 
   loadVisibleNodes(): void {
-    if (!this.boardId) return;                          // ← guard
+    if (!this.boardId) return;
     if (this.isDragging || this._isZooming) return;
 
     const now = performance.now();
@@ -400,7 +464,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (this.loadPending) return;
     this.loadPending = true;
 
-    // Snapshot: hangi boardId için istek atıldı
     const requestedBoardId = this.boardId;
 
     clearTimeout(this.viewportRequestTimeout);
@@ -409,7 +472,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const stageScale = this.stage.scaleX();
       const selectedIds = new Set<string>(this.selectedGroups.map(g => g.id()).filter(Boolean));
 
-      this.boardService.getVisibleNodes({
+      // ── Use GetVisibleCanvas which returns { nodes, edges } ──
+      this.boardService.getVisibleCanvas({
         boardId: requestedBoardId,
         offsetX: this.stage.x(), offsetY: this.stage.y(),
         zoom: this.stage.scaleX(),
@@ -417,14 +481,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }).subscribe({
         next: (res: any) => {
           this.loadPending = false;
-
-          // Board değiştiyse gelen yanıtı çöpe at
           if (this.boardId !== requestedBoardId) return;
           if (this.isDragging || this._isZooming) return;
 
-          const incoming: any[] = res.data || [];
+          const payload = res.data ?? res;
+          const incoming: any[] = payload.nodes ?? payload ?? [];
+          const incomingEdges: Edge[] = payload.edges ?? [];
           const incomingIds = new Set<string>(incoming.map((n: any) => n.id));
 
+          // ── Merge nodes ──────────────────────────────────────
           incoming.forEach((serverNode: any) => {
             if (this.nodeMap.has(serverNode.id)) {
               const ex = this.nodeMap.get(serverNode.id)!;
@@ -447,6 +512,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
           for (const [id, node] of this.nodeMap.entries()) {
             if (!incomingIds.has(id)) {
+              // Remove edges connected to departing node
+              this.edges
+                .filter(e => e.sourceNodeId === id || e.targetNodeId === id)
+                .forEach(e => this.edgeRenderer?.removeEdge(e.id));
+
               node._group?.destroy();
               this.nodeMap.delete(id);
               this.nodeCache.delete(id);
@@ -455,11 +525,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           }
           this.nodes = Array.from(this.nodeMap.values());
 
-          // Stage pozisyonunu geri yaz (HTTP sürüklemeyecek)
+          // ── Merge edges ──────────────────────────────────────
+          // Only update edges if server returned them (avoids overwrite on node-only calls)
+          // if (incomingEdges.length > 0 || !this.edgesLoaded) {
+          //   this.edges = incomingEdges;
+          // }
+
           this.stage.position(stagePos);
           this.stage.scale({ x: stageScale, y: stageScale });
 
-          // Seçimleri geri yükle
           this.selectedGroups = [];
           this.nodes.forEach(n => {
             const g = n._group as Konva.Group;
@@ -472,6 +546,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.updateSelectionStyles();
 
           this.ngZone.run(() => { this.isLoading = false; });
+
+          // ── Bootstrap edge renderer after nodes are mounted ──
+          this.bootstrapEdgeRenderer();
         },
         error: () => { this.loadPending = false; },
       });
@@ -480,7 +557,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
-  // mountNode — builds renderer + group once
+  // mountNode
   // ─────────────────────────────────────────────
 
   private mountNode(node: any): void {
@@ -515,6 +592,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.selectionService.select(n);
           this.sidebarService.close();
           this.updateSelectionStyles();
+          // Deselect any selected edge
+          this.edgeRenderer?.deselectAll();
         },
 
         onDragStart: () => {
@@ -529,6 +608,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             if (!g) return;
             n.positionX = g.x(); n.positionY = g.y();
           });
+          const draggedNodeIds = this.nodes
+            .filter(n => n._group?.getAttr('selected'))
+            .map(n => n.id);
+          draggedNodeIds.forEach(id => this.edgeRenderer?.refreshEdgesForNode(id));
+          this.edgeRenderer?.refreshEdgesForNode(node.id);
+
           this.scheduleDraw();
           this.viewportChange$.next();
         },
@@ -553,6 +638,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     group.setAttr('isPrimaryDrag', false);
     node._group = group;
     node._renderer = renderer;
+
+    // Wire edge anchor dot for this node immediately if renderer is ready
+    this.edgeRenderer?.wireNode(node);
   }
 
 
@@ -619,6 +707,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.selectedNodeId = null;
       this.selectionService.clear();
       this.sidebarService.close();
+      // Deselect edges too
+      this.edgeRenderer?.deselectAll();
     }
 
     if (e.evt.button === 1) {
@@ -658,6 +748,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const target = e.target;
     if (target?.name() === 'resize-handle' || target?.name() === 'resize-handle-x') {
       this.stage.container().style.cursor = 'nwse-resize';
+    } else if (target?.name() === 'edge-trigger') {
+      // cursor is set by the dot's own handler
     } else if (!this.isDragging && target?.getParent()?.className === 'Group') {
       this.stage.container().style.cursor = 'grab';
     } else if (!this.isDragging) {
@@ -690,7 +782,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const pos = this.getWorldPointer();
       if (pos) this.createNodeFromDrag(pos.x, pos.y);
       if (this.ghost) { this.ghost.destroy(); this.ghost = null; }
-      this.toolService.stopDrag();
+      this.menuItemService.stopDrag();
       this.draggingTool = null;
       return;
     }
@@ -709,10 +801,33 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // const selRect = this.selectionBox.getClientRect();
+    // const newly: Konva.Group[] = [];
+
+    // this.nodes.forEach(n => {
+    //   const g = n._group as Konva.Group;
+    //   if (!g) return;
+    //   const nr = g.getClientRect();
+    //   const hit =
+    //     nr.x < selRect.x + selRect.width && nr.x + nr.width > selRect.x &&
+    //     nr.y < selRect.y + selRect.height && nr.y + nr.height > selRect.y;
+    //   if (hit) { g.setAttr('selected', true); newly.push(g); }
+    // });
     const selRect = this.selectionBox.getClientRect();
     const newly: Konva.Group[] = [];
 
+    // Önce column içindeki child node ID'lerini topla
+    const columnChildIds = new Set<string>();
     this.nodes.forEach(n => {
+      if (n.type === NodeType.Column) {
+        this.nodes.filter(c => c.parentId === n.id).forEach(c => columnChildIds.add(c.id));
+      }
+    });
+
+    this.nodes.forEach(n => {
+      // Column'un içindeki child'ları multi-select'e EKLEME
+      if (columnChildIds.has(n.id)) return;
+
       const g = n._group as Konva.Group;
       if (!g) return;
       const nr = g.getClientRect();
@@ -721,7 +836,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         nr.y < selRect.y + selRect.height && nr.y + nr.height > selRect.y;
       if (hit) { g.setAttr('selected', true); newly.push(g); }
     });
-
     if (newly.length > 0) {
       this.selectedGroups = newly;
       const first = this.nodes.find(n => n._group === newly[0]);
@@ -1209,4 +1323,48 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (this.zoomToastEl) this.zoomToastEl.style.opacity = '0';
     }, 700);
   }
+
+
+  // ─── 2. loadVisibleNodes içindeki edges merge — BU SATIRI DEĞİŞTİR ───
+  //
+  // Şu anki kod (YANLIŞ):
+  //   if (incomingEdges.length > 0 || !this.edgesLoaded) {
+  //     this.edges = incomingEdges;   ← EdgeRenderer'ın haberdar olmadığı yeni array
+  //   }
+  //
+  // Yeni kod: board.component.ts this.edges'i sadece referans amaçlı tutar.
+  // EdgeRenderer'ı direkt GÜNCELLEME — o kendi array'ini yönetir.
+  // Sadece board.component'in local edges'ini güncelle, renderer'ı tetikleme.
+
+  // loadVisibleNodes içindeki şu bloğu:
+  //
+  //   if (incomingEdges.length > 0 || !this.edgesLoaded) {
+  //     this.edges = incomingEdges;
+  //   }
+  //
+  // Şununla değiştir:
+  //
+  //   // board.component local reference — EdgeRenderer bağımsız yönetir
+  //   if (incomingEdges.length > 0) {
+  //     this.edges = incomingEdges;
+  //   }
+  //
+  // VEYA tamamen sil — board.component'in this.edges'i artık
+  // sadece deleteNodes() içinde kullanılıyor (connected edge'leri bulmak için).
+  // Onu da EdgeRenderer'dan alacak şekilde refactor edebilirsin ama
+  // şimdilik yukarıdaki basit değişiklik yeterli.
+
+
+  // ─── 3. onDragEnd callback — BUNU GÜNCELLE ───────────────────────
+  //
+  // Şu anki (sorunlu):
+  //   const draggedNodeIds = this.nodes
+  //     .filter(n => n._group?.getAttr('selected'))
+  //     .map(n => n.id);
+  //   draggedNodeIds.forEach(id => this.edgeRenderer?.refreshEdgesForNode(id));
+  //   this.edgeRenderer?.refreshEdgesForNode(node.id);
+  //
+  // Bu doğru. Sadece emin ol ki viewportChange$.next() çağrısından ÖNCE
+  // refreshEdgesForNode tamamlanıyor. Mevcut sıralama zaten doğru.
+
 }

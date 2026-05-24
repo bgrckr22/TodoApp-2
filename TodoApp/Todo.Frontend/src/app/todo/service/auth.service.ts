@@ -25,7 +25,7 @@ export class AuthService {
   ) { }
 
   isAuthenticate() {
-    if (localStorage.getItem("todoToken")) {
+    if (localStorage.getItem("sbToken")) {
       return true;
     }
     return false;
@@ -36,8 +36,7 @@ export class AuthService {
       let api = this.apiUrl + "Auth/Login";
       this.httpClient.post(api, adminLogin).subscribe((res: any) => {
         this.adminToken = res.data;
-        console.log(this.adminToken);
-        localStorage.setItem("todoToken", this.adminToken.token);
+        localStorage.setItem("sbToken", this.adminToken.token);
         this.messageService.add({ severity: 'info', summary: 'Bilgi', detail: "Loing is Succeed" });
         setTimeout(() => {
           this.router.navigate(["/home"]);
@@ -55,8 +54,7 @@ export class AuthService {
       let api = this.apiUrl + "Auth/Register";
       this.httpClient.post(api, data).subscribe((res: any) => {
         this.adminToken = res.data;
-        console.log(this.adminToken);
-        localStorage.setItem("todoToken", this.adminToken.token);
+        localStorage.setItem("sbToken", this.adminToken.token);
         this.messageService.add({ severity: 'info', summary: 'Bilgi', detail: "Register is Succeed" });
         setTimeout(() => {
           this.router.navigate(["/home"]);
@@ -72,7 +70,7 @@ export class AuthService {
   }
 
   logout() {
-    localStorage.removeItem("todoToken");
+    localStorage.removeItem("sbToken");
     setTimeout(() => {
       this.router.navigate(["/login"]);
     }, 750);
@@ -88,7 +86,7 @@ export class AuthService {
   // }
 
   identityCheck() {
-    const token = localStorage.getItem("todoToken");
+    const token = localStorage.getItem("sbToken");
     let expired: boolean;
 
     try {

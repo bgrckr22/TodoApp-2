@@ -1,5 +1,5 @@
-import { Edge } from "./edge";
-import { Node } from "./node";
+import { Edge } from "../../edge/model/edge";
+import { Node } from "../../node/model/node";
 
 export class Board {
   id: string;

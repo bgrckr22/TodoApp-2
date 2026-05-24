@@ -19,10 +19,7 @@ namespace Todo.Backend.WebAPI.Controllers
         [HttpGet]
         public async Task<IActionResult> GetList(CancellationToken cancellationToken)
         {
-            var response = await _mediator.Send(
-                new ListProjectQuery(),
-                cancellationToken);
-
+            var response = await _mediator.Send(new ListProjectQuery(),cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
 
@@ -32,7 +29,7 @@ namespace Todo.Backend.WebAPI.Controllers
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
-
+            
         [HttpPost]
         public async Task<IActionResult> Update(UpdateProjectCommand request, CancellationToken cancellationToken)
         {

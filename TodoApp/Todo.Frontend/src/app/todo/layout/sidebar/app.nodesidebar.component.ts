@@ -1,9 +1,9 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { NodeType } from '../../board/model/nodeType';
-import { ToolService } from './tool.service';
+import { NodeType } from '../../node/model/nodeType';
 import { NodeService } from '../../node/service/node.service';
-import { SelectionService } from '../../board/service/selection.service';
-import { SidebarService } from '../../board/service/sidebar.service';
+import { SelectionService } from '../../node/service/selection.service';
+import { SidebarService } from '../service/app.sidebar.service';
+import { MenuItemService } from '../service/app.menuitem.service';
 
 @Component({
   selector: 'app-node-sidebar',
@@ -24,7 +24,7 @@ import { SidebarService } from '../../board/service/sidebar.service';
     private selectionService: SelectionService,
     private nodeService: NodeService,
     private sidebarService: SidebarService,
-    private toolService: ToolService
+    private menuItemService: MenuItemService
   ) {
 
     // 🔥 node değişince mode değiş
@@ -41,10 +41,10 @@ import { SidebarService } from '../../board/service/sidebar.service';
   }
 
   startDrag(type: NodeType) {
-    this.toolService.startDrag(type);
+    this.menuItemService.startDrag(type);
   }
   stopDrag() {
-    this.toolService.stopDrag();
+    this.menuItemService.stopDrag();
   }
   setColor(color: string) {
     if (!this.selectedNode) return;

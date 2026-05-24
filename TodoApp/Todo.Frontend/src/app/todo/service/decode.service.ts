@@ -14,19 +14,19 @@ export class DecodeService {
     constructor() { }
 
     getUserId(): string | null {
-        return this.jwtHelperService.decodeToken(localStorage.getItem("todoToken") || '')?.Id || null;
+        return this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.Id || null;
     }
     
     getName(): string | null {
-        return this.jwtHelperService.decodeToken(localStorage.getItem("todoToken") || '')?.Name || null;
+        return this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.Name || null;
     }
     
     getUserName(): string | null {
-        return this.jwtHelperService.decodeToken(localStorage.getItem("todoToken") || '')?.UserName || null;
+        return this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.UserName || null;
     }
     
     getUserEmail(): string | null {
-        return this.jwtHelperService.decodeToken(localStorage.getItem("todoToken") || '')?.Email || null;
+        return this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.Email || null;
     }
     
     

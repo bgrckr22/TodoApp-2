@@ -24,11 +24,27 @@ export class RegisterComponent implements OnInit {
       this.router.navigate(["/home"]);
     }
   }
-
   async registerFunc() {
-    await this.authService.register(this.register).then((res:any)=>{
-      this.loading=true;
-    })
+
+    this.loading = true;
+
+    try {
+      await this.authService.register(this.register);
+      const loginData = new Login();
+      loginData.emailOrUserName = this.register.email.trim();
+      loginData.password = this.register.password.trim();
+      await this.authService.login(loginData);
+      const isAuth = this.authService.isAuthenticate();
+
+      if (!isAuth) {
+        throw new Error("Authentication failed");
+      }
+      await this.router.navigate(['/home']);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      this.loading = false;
+    }
   }
   async login() {
     await this.authService.login(this.data).then((res) => {

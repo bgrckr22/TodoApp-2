@@ -24,12 +24,15 @@ namespace Todo.Backend.WebAPI.Controllers
             return StatusCode(response.StatusCode, response);
         }
         [HttpPost]
-        public async Task<IActionResult> GetVisibleNodes(
-       [FromBody] GetVisibleNodesQuery request,
-       CancellationToken cancellationToken)
+        public async Task<IActionResult> GetVisibleNodes([FromBody] GetVisibleNodesQuery request,CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(request, cancellationToken);
-
+            return StatusCode(response.StatusCode, response);
+        }
+        [HttpPost]
+        public async Task<IActionResult> GetVisibleCanvas([FromBody] GetVisibleCanvasQuery request,CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
     }

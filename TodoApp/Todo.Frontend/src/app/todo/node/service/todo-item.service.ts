@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Inject, Injectable } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import { TodoItem } from '../../board/model/todo-item';
+import { TodoItem } from '../model/todoItem';
 
 @Injectable({
   providedIn: 'root'

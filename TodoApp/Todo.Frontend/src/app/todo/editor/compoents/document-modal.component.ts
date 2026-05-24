@@ -15,12 +15,12 @@ import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
 
 @Component({
-  selector: 'app-editor',
-  templateUrl: './editor.component.html',
-  styleUrls: ['./editor.component.scss'],
+  selector: 'app-document-modal',
+  templateUrl: './document-modal.component.html',
+  styleUrls: ['./document-modal.component.scss'],
   encapsulation: ViewEncapsulation.None
 })
-export class EditorComponent implements AfterViewInit, OnDestroy {
+export class DocumentModalComponent implements AfterViewInit, OnDestroy {
 
   @Input() doc!: any;
   @Output() onClose = new EventEmitter<any>();

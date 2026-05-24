@@ -19,7 +19,7 @@ namespace Todo.Backend.Domain.Entities
         public bool ArrowStart { get; set; } = false;
         public bool ArrowEnd { get; set; } = true;
 
-        public EdgeStyle Style { get; set; } = EdgeStyle.Solid;
+        public EdgeStyle Style { get; set; } = EdgeStyle.Bezier;
         public double Thickness { get; set; } = 2;
     }
 }

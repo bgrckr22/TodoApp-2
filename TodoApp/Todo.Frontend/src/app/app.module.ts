@@ -30,7 +30,7 @@ import { RegisterModule } from './todo/register/register.module';
     TodoModule,
     JwtModule.forRoot({
       config: {
-        tokenGetter: () => localStorage.getItem("todoToken"),
+        tokenGetter: () => localStorage.getItem("sbToken"),
       },
     }),
   ],

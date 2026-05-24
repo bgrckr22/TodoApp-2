@@ -1,7 +1,7 @@
 import { Component, HostListener, OnInit } from '@angular/core'; import { Router } from '@angular/router';
 
-import { LayoutService } from './service/app.layout.service';
-import { ProjectService } from '../board/service/project.service';
+import { LayoutService } from '../service/app.layout.service';
+import { ProjectService } from '../../board/service/project.service';
 
 @Component({
     selector: 'app-menu',

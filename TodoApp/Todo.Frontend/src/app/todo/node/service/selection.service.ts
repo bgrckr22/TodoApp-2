@@ -8,11 +8,11 @@ export class SelectionService {
   selectedNode$ = this.selectedNode.asObservable();
 
   select(node: any) {
-    this.selectedNode.next({ ...node }); // clone
+    this.selectedNode.next({ ...node });
   }
 
   update(node: any) {
-    this.selectedNode.next({ ...node }); // color update vs
+    this.selectedNode.next({ ...node });
   }
 
   clear() {

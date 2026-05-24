@@ -2,12 +2,12 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, Renderer2, View
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { LayoutService } from "./service/app.layout.service";
-import { AppSidebarComponent } from "./app.sidebar.component";
+import { AppSidebarComponent } from "./sidebar/app.sidebar.component";
 import { AppTopBarComponent } from './app.topbar.component';
-import { NodeType } from '../board/model/nodeType';
-import { ToolService } from './app.nodesidebar/tool.service';
-import { SidebarService } from '../board/service/sidebar.service';
-import { SelectionService } from '../board/service/selection.service';
+import { NodeType } from '../node/model/nodeType';
+import { MenuItemService } from './service/app.menuitem.service';
+import { SidebarService } from './service/app.sidebar.service';
+import { SelectionService } from '../node/service/selection.service';
 import { NodeService } from '../node/service/node.service';
 
 @Component({
@@ -30,7 +30,7 @@ export class AppLayoutComponent implements OnDestroy {
 
     constructor(
         public layoutService: LayoutService,
-        private toolService: ToolService,
+        private menuItemService: MenuItemService,
         private nodeService: NodeService,
         private sidebarService: SidebarService,
         private selectionService: SelectionService,
@@ -110,7 +110,7 @@ export class AppLayoutComponent implements OnDestroy {
     }
 
     select(type: NodeType) {
-        this.toolService.setTool(type);
+        this.menuItemService.setTool(type);
     }
     handleEditorClose(updatedDoc: any) {
 

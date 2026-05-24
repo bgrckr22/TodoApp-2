@@ -17,4 +17,10 @@
         public List<NodeDto> Nodes { get; set; } = new();
         public List<EdgeDto> Edges { get; set; } = new();
     }
+
+    public sealed class VisibleCanvasDto
+    {
+        public List<NodeDto> Nodes { get; set; } = [];
+        public List<EdgeDto> Edges { get; set; } = [];
+    }
 }
