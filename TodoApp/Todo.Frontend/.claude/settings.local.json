@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls \"c:/Users/Emre/Desktop/FlyingDonkey/FliingDonkey/TodoApp/Todo.Backend/Todo.Backend/Todo.Backend.Infrastructure/Migrations/\" | tail -5)",
+      "Read(//c/Users/Emre/Desktop/FlyingDonkey/FliingDonkey/TodoApp/Todo.Backend/Todo.Backend/Todo.Backend.Infrastructure/Migrations/**)",
+      "Bash(npx tsc *)"
+    ]
+  }
+}

@@ -249,11 +249,23 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<Guid?>("SourceNodeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<double?>("SourceX")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("SourceY")
+                        .HasColumnType("float");
+
                     b.Property<int>("Style")
                         .HasColumnType("int");
 
                     b.Property<Guid?>("TargetNodeId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("TargetX")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("TargetY")
+                        .HasColumnType("float");
 
                     b.Property<double>("Thickness")
                         .HasColumnType("float");

@@ -1,12 +1,14 @@
 import Konva from "konva";
 import { AnchorSide, Edge, EdgeStyle } from "../model/edge";
 import { EdgeService } from "../services/edge.service";
+import { EdgeSelectionService } from "../services/edge-selection.service";
 
 export interface EdgeRendererCallbacks {
   getNodeMap: () => Map<string, any>;
   getLayer: () => Konva.Layer;
   scheduleDraw: () => void;
   getBoardId: () => string | null;
+  onEdgeSelect: (edge: Edge | null) => void;
 }
 
 interface DraftEdge {
@@ -18,10 +20,11 @@ interface DraftEdge {
 const DOT_RADIUS = 5;
 const DOT_HIT_RADIUS = 14;
 const SNAP_DIST = 60;
-const EDGE_COLOR = '#6366f1';
+export const EDGE_COLOR = '#6366f1';
 const EDGE_SEL_COLOR = '#3b82f6';
 const EDGE_HOVER_COLOR = '#818cf8';
 const STROKE_W = 2;
+const EP_HANDLE_RADIUS = 7;
 
 export class EdgeRenderer {
 
@@ -33,21 +36,16 @@ export class EdgeRenderer {
   private selectedEdgeId: string | null = null;
   private stageWired = false;
 
-  // EdgeRenderer owns its own authoritative edges array.
-  // board.component should NOT replace this array — use addEdge/removeEdge.
   private edges: Edge[];
+  private edgeUpdateSub: any;
 
   constructor(
     edges: Edge[],
     private edgeService: EdgeService,
+    private edgeSelectionService: EdgeSelectionService,
     private cb: EdgeRendererCallbacks
   ) {
-    this.edges = edges.map(e => ({
-      ...e,
-      style: (e.style as any) === 0 ? 'bezier' :
-             (e.style as any) === 1 ? 'straight' :
-             (e.style ?? 'bezier'),
-    })) as Edge[];
+    this.edges = edges.map(e => this.normalizeEdge(e));
   }
 
   // ─── Public API ───────────────────────────────
@@ -56,6 +54,10 @@ export class EdgeRenderer {
     this.renderAll();
     this.wireAllNodes();
     this.wireStageEvents();
+
+    this.edgeUpdateSub = this.edgeSelectionService.edgeUpdate$.subscribe(({ id, props }) => {
+      this.applyEdgeUpdate(id, props);
+    });
   }
 
   wireNode(node: any): void {
@@ -69,63 +71,38 @@ export class EdgeRenderer {
       .forEach(e => this.refreshEdge(e.id));
   }
 
-  /**
-   * Called when a new edge is created via the UI.
-   * Immediately mounts it — nodes are guaranteed to exist at this point.
-   */
   addEdge(edge: Edge | string | null | undefined): void {
-
-    // 🚨 invalid payload guard
     if (!edge || typeof edge === 'string') {
       console.error('Invalid edge payload:', edge);
       return;
     }
 
-    // normalize style
-    edge.style =
-      (edge.style as any) === 0 ? 'bezier' :
-        (edge.style as any) === 1 ? 'straight' :
-          (edge.style ?? 'bezier');
+    const normalized = this.normalizeEdge(edge);
 
-    // upsert
-    const idx = this.edges.findIndex(e => e.id === edge.id);
-
+    const idx = this.edges.findIndex(e => e.id === normalized.id);
     if (idx >= 0) {
-      this.edges[idx] = {
-        ...this.edges[idx],
-        ...edge
-      };
+      this.edges[idx] = { ...this.edges[idx], ...normalized };
     } else {
-      this.edges.push(edge);
+      this.edges.push(normalized);
     }
 
-    // remove stale group
-    this.removeEdgeGroup(edge.id);
+    this.removeEdgeGroup(normalized.id);
 
-    // wire nodes
     const nodeMap = this.cb.getNodeMap();
-
-    const srcNode = nodeMap.get(edge.sourceNodeId);
-    const tgtNode = nodeMap.get(edge.targetNodeId);
-
+    const srcNode = nodeMap.get(normalized.sourceNodeId ?? '');
+    const tgtNode = nodeMap.get(normalized.targetNodeId ?? '');
     if (srcNode) this.wireNode(srcNode);
     if (tgtNode) this.wireNode(tgtNode);
 
-    // mount
-    const mounted = this.mountEdge(edge);
+    const mounted = this.mountEdge(normalized);
 
     if (!mounted) {
       requestAnimationFrame(() => {
-
-        // edge silinmiş olabilir
-        const latest = this.edges.find(e => e.id === edge.id);
-
+        const latest = this.edges.find(e => e.id === normalized.id);
         if (!latest) return;
-
         this.mountEdge(latest);
         this.cb.getLayer().batchDraw();
       });
-
       return;
     }
 
@@ -135,8 +112,28 @@ export class EdgeRenderer {
   removeEdge(edgeId: string): void {
     this.edges = this.edges.filter(e => e.id !== edgeId);
     this.removeEdgeGroup(edgeId);
-    if (this.selectedEdgeId === edgeId) this.selectedEdgeId = null;
+    if (this.selectedEdgeId === edgeId) {
+      this.selectedEdgeId = null;
+      this.cb.onEdgeSelect(null);
+    }
     this.cb.scheduleDraw();
+  }
+
+  // Removes only the visual group, keeps edge data — used when a node leaves viewport.
+  removeEdgeVisual(edgeId: string): void {
+    this.removeEdgeGroup(edgeId);
+    if (this.selectedEdgeId === edgeId) {
+      this.selectedEdgeId = null;
+      this.cb.onEdgeSelect(null);
+    }
+    this.cb.scheduleDraw();
+  }
+
+  // Re-mounts edges connected to nodeId if both endpoints are now in the nodeMap.
+  remountEdgesForNode(nodeId: string): void {
+    this.edges
+      .filter(e => (e.sourceNodeId === nodeId || e.targetNodeId === nodeId) && !this.edgeGroups.has(e.id))
+      .forEach(e => this.mountEdge(e));
   }
 
   refreshEdge(edgeId: string): void {
@@ -144,6 +141,29 @@ export class EdgeRenderer {
     if (!edge) return;
     this.removeEdgeGroup(edgeId);
     this.mountEdge(edge);
+
+    // Re-apply selection if this edge was selected
+    if (this.selectedEdgeId === edgeId) {
+      const group = this.edgeGroups.get(edgeId);
+      const arrow = group?.findOne<Konva.Arrow>('.edge-arrow');
+      const edge = this.edges.find(e => e.id === edgeId);
+      if (group && arrow && edge) {
+        arrow.stroke(EDGE_SEL_COLOR); arrow.fill(EDGE_SEL_COLOR); arrow.strokeWidth(2.5);
+        if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
+        if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
+        group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
+        group.add(this.buildStylePill(edge, arrow));
+        this.positionDeleteBtn(edgeId);
+        this.positionStylePill(edgeId);
+        this.positionEndpointHandles(edgeId);
+        this.positionLabel(edgeId);
+        group.findOne<Konva.Group>('.edge-del-btn')?.show();
+        group.findOne<Konva.Group>('.edge-style-pill')?.show();
+        group.findOne<Konva.Group>('.ep-handles')?.show();
+        group.findOne<Konva.Group>('.edge-label')?.show();
+      }
+    }
+
     this.cb.scheduleDraw();
   }
 
@@ -152,11 +172,56 @@ export class EdgeRenderer {
       this.styleEdge(this.selectedEdgeId, false);
       this.hideEdgeUI(this.selectedEdgeId);
       this.selectedEdgeId = null;
+      this.cb.onEdgeSelect(null);
     }
     this.cancelDraft();
   }
 
+  applyEdgeUpdate(edgeId: string, props: Partial<Edge>): void {
+    const edge = this.edges.find(e => e.id === edgeId);
+    if (!edge) return;
+    Object.assign(edge, props);
+
+    const group = this.edgeGroups.get(edgeId);
+    if (!group) return;
+
+    const arrow = group.findOne<Konva.Arrow>('.edge-arrow');
+    if (!arrow) return;
+
+    if (props.color !== undefined) {
+      const isSelected = this.selectedEdgeId === edgeId;
+      arrow.stroke(isSelected ? EDGE_SEL_COLOR : edge.color);
+      arrow.fill(isSelected ? EDGE_SEL_COLOR : edge.color);
+    }
+    if (props.thickness !== undefined) {
+      arrow.strokeWidth(edge.thickness || STROKE_W);
+    }
+    if (props.arrowStart !== undefined) {
+      (arrow as any).pointerAtBeginning(!!edge.arrowStart);
+    }
+    if (props.arrowEnd !== undefined) {
+      (arrow as any).pointerAtEnding(edge.arrowEnd !== false);
+    }
+    if (props.style !== undefined) {
+      const nodeMap = this.cb.getNodeMap();
+      const srcNode = nodeMap.get(edge.sourceNodeId ?? '') ?? null;
+      const tgtNode = nodeMap.get(edge.targetNodeId ?? '') ?? null;
+      arrow.points(this.computePoints(edge, srcNode, tgtNode));
+    }
+    if (props.label !== undefined) {
+      const labelGrp = group?.findOne<Konva.Group>('.edge-label');
+      if (labelGrp) {
+        this.renderLabelContent(labelGrp, edge);
+        if (edge.label?.trim()) { labelGrp.show(); this.positionLabel(edgeId); }
+        else if (this.selectedEdgeId !== edgeId) labelGrp.hide();
+      }
+    }
+
+    this.cb.scheduleDraw();
+  }
+
   destroy(): void {
+    this.edgeUpdateSub?.unsubscribe();
     this.edgeGroups.forEach(g => g.destroy());
     this.triggerDots.forEach(d => d.destroy());
     this.snapDots.forEach(d => d.destroy());
@@ -171,6 +236,22 @@ export class EdgeRenderer {
       stage.off('mousemove.edgedraft');
       stage.off('mouseup.edgedraft');
     }
+  }
+
+  // ─── Normalize ────────────────────────────────
+
+  private normalizeEdge(edge: Edge): Edge {
+    const style: EdgeStyle =
+      (edge.style as any) === 0 ? 'bezier' :
+      (edge.style as any) === 1 ? 'straight' :
+      (edge.style ?? 'bezier');
+
+    return {
+      ...edge,
+      style,
+      sourceNodeId: edge.sourceNodeId || undefined,
+      targetNodeId: edge.targetNodeId || undefined,
+    };
   }
 
   // ─── Render all ───────────────────────────────
@@ -314,16 +395,43 @@ export class EdgeRenderer {
 
     this.edgeService.create(payload).subscribe({
       next: (res: any) => {
-        console.log('EDGE CREATE RESPONSE', res);
-        if (!res || typeof res === 'string') {
-          console.error('Backend returned invalid edge object:', res);
-          return;
-        }
         const edge: Edge = res.data ?? res;
-        if (!edge || typeof edge !== 'object') {
-          console.error('Edge parse failed:',  edge);
-          return;
-        }
+        if (!edge || typeof edge !== 'object') return;
+        this.addEdge(edge);
+      },
+      error: (err: any) => console.error('Edge create failed', err),
+    });
+
+    this.cb.scheduleDraw();
+  }
+
+  private commitDraftFloat(wx: number, wy: number): void {
+    if (!this.draft) return;
+    const boardId = this.cb.getBoardId();
+    if (!boardId) { this.cancelDraft(); return; }
+
+    const payload: Partial<Edge> = {
+      boardId,
+      sourceNodeId: this.draft.sourceNodeId,
+      sourceAnchor: 'right',
+      targetX: wx,
+      targetY: wy,
+      style: 'bezier',
+      color: EDGE_COLOR,
+      thickness: 2,
+      arrowStart: false,
+      arrowEnd: true,
+    };
+
+    this.draft.line.destroy(); this.draft = null;
+    this.hideAllSnapDots();
+    this.triggerDots.forEach(d => d.visible(false));
+    this.cb.getNodeMap().forEach(n => n._group?.draggable(true));
+
+    this.edgeService.create(payload).subscribe({
+      next: (res: any) => {
+        const edge: Edge = res.data ?? res;
+        if (!edge || typeof edge !== 'object') return;
         this.addEdge(edge);
       },
       error: (err: any) => console.error('Edge create failed', err),
@@ -393,29 +501,28 @@ export class EdgeRenderer {
       });
 
       if (targetNodeId) this.commitDraft(targetNodeId);
-      else this.cancelDraft();
+      else this.commitDraftFloat(wx, wy);
       this.cb.getNodeMap().forEach(n => n._group?.draggable(true));
     });
   }
 
   // ─── EDGE MOUNTING ────────────────────────────
-  // Returns true if successfully mounted, false if nodes not ready.
 
   private mountEdge(edge: Edge): boolean {
     const layer = this.cb.getLayer();
     const nodeMap = this.cb.getNodeMap();
-    const srcNode = nodeMap.get(edge.sourceNodeId);
-    const tgtNode = nodeMap.get(edge.targetNodeId);
+    const srcNode = nodeMap.get(edge.sourceNodeId ?? '') ?? null;
+    const tgtNode = nodeMap.get(edge.targetNodeId ?? '') ?? null;
 
-    if (!srcNode?._group || !tgtNode?._group) return false;
+    const hasSource = srcNode?._group || (edge.sourceX != null && edge.sourceY != null);
+    const hasTarget = tgtNode?._group || (edge.targetX != null && edge.targetY != null);
+    if (!hasSource || !hasTarget) return false;
 
     const group = new Konva.Group({ listening: true, name: 'edge-group' });
     const arrow = this.buildArrow(edge, srcNode, tgtNode);
     group.add(arrow);
 
-    if (edge.label) group.add(this.buildLabel(edge, arrow));
-    group.add(this.buildDeleteBtn(edge));
-    group.add(this.buildStylePill(edge, arrow));
+    group.add(this.buildLabel(edge));
 
     arrow.on('click', (e) => { e.cancelBubble = true; this.selectEdge(edge.id, arrow); });
     arrow.on('mouseenter', () => {
@@ -428,9 +535,15 @@ export class EdgeRenderer {
     });
 
     layer.add(group);
-    // Move to bottom so edges render under nodes
     group.moveToBottom();
     this.edgeGroups.set(edge.id, group);
+
+    // Show label immediately if edge already has content
+    if (edge.label?.trim()) {
+      const labelGrp = group.findOne<Konva.Group>('.edge-label');
+      if (labelGrp) { labelGrp.show(); this.positionLabel(edge.id); }
+    }
+
     return true;
   }
 
@@ -440,17 +553,36 @@ export class EdgeRenderer {
     const pts = this.computePoints(edge, srcNode, tgtNode);
     const color = edge.color || EDGE_COLOR;
     return new Konva.Arrow({
-      points: pts, stroke: color, strokeWidth: edge.thickness || STROKE_W, fill: color,
-      tension: 0, pointerLength: 10, pointerWidth: 8,
-      lineCap: 'round', lineJoin: 'round', hitStrokeWidth: 14, name: 'edge-arrow',
+      points: pts,
+      stroke: color,
+      strokeWidth: edge.thickness || STROKE_W,
+      fill: color,
+      tension: 0,
+      pointerLength: 10,
+      pointerWidth: 8,
+      pointerAtBeginning: !!edge.arrowStart,
+      pointerAtEnding: edge.arrowEnd !== false,
+      lineCap: 'round',
+      lineJoin: 'round',
+      hitStrokeWidth: 14,
+      perfectDrawEnabled: false,
+      name: 'edge-arrow',
     });
   }
 
-  private computePoints(edge: Edge, srcNode: any, tgtNode: any): number[] {
-    const src = this.anchorWorldPos(srcNode, edge.sourceAnchor || 'right');
-    const tgt = this.anchorWorldPos(tgtNode, edge.targetAnchor || 'left');
+  private computePoints(edge: Edge, srcNode: any | null, tgtNode: any | null): number[] {
+    const src = srcNode?._group
+      ? this.anchorWorldPos(srcNode, edge.sourceAnchor || 'right')
+      : { x: edge.sourceX ?? 0, y: edge.sourceY ?? 0 };
+    const tgt = tgtNode?._group
+      ? this.anchorWorldPos(tgtNode, edge.targetAnchor || 'left')
+      : { x: edge.targetX ?? 0, y: edge.targetY ?? 0 };
+
+    const srcSide = edge.sourceAnchor || (srcNode?._group ? 'right' : 'right');
+    const tgtSide = edge.targetAnchor || (tgtNode?._group ? 'left' : 'left');
+
     if ((edge.style ?? 'bezier') === 'straight') return [src.x, src.y, tgt.x, tgt.y];
-    return this.buildBezierPoints(src, edge.sourceAnchor || 'right', tgt, edge.targetAnchor || 'left');
+    return this.buildBezierPoints(src, srcSide, tgt, tgtSide);
   }
 
   private buildBezierPoints(
@@ -480,6 +612,20 @@ export class EdgeRenderer {
     return map[side];
   }
 
+  private getEndpointWorldPos(edge: Edge, side: 'source' | 'target'): { x: number; y: number } | null {
+    if (side === 'source') {
+      const node = this.cb.getNodeMap().get(edge.sourceNodeId ?? '');
+      if (node?._group) return this.anchorWorldPos(node, edge.sourceAnchor || 'right');
+      if (edge.sourceX != null && edge.sourceY != null) return { x: edge.sourceX, y: edge.sourceY };
+      return null;
+    } else {
+      const node = this.cb.getNodeMap().get(edge.targetNodeId ?? '');
+      if (node?._group) return this.anchorWorldPos(node, edge.targetAnchor || 'left');
+      if (edge.targetX != null && edge.targetY != null) return { x: edge.targetX, y: edge.targetY };
+      return null;
+    }
+  }
+
   private guessTargetSide(start: { x: number; y: number }, end: { x: number; y: number }): AnchorSide {
     const dx = end.x - start.x, dy = end.y - start.y;
     if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'left' : 'right';
@@ -488,15 +634,125 @@ export class EdgeRenderer {
 
   // ─── LABEL ───────────────────────────────────
 
-  private buildLabel(edge: Edge, arrow: Konva.Arrow): Konva.Group {
-    const pts = arrow.points();
-    const mx = (pts[0] + pts[pts.length - 2]) / 2, my = (pts[1] + pts[pts.length - 1]) / 2;
-    const txt = new Konva.Text({ text: edge.label || '', fontSize: 12, fontFamily: 'Inter, sans-serif', fill: '#1f2937', padding: 4 });
-    const bg = new Konva.Rect({ width: txt.width() + 12, height: txt.height() + 4, fill: '#fff', stroke: '#e5e7eb', strokeWidth: 1, cornerRadius: 6, shadowColor: '#000', shadowBlur: 4, shadowOpacity: 0.08 });
-    txt.position({ x: 6, y: 2 });
-    const grp = new Konva.Group({ x: mx - bg.width() / 2, y: my - bg.height() / 2, name: 'edge-label' });
-    grp.add(bg, txt);
+  private buildLabel(edge: Edge): Konva.Group {
+    const grp = new Konva.Group({ name: 'edge-label', visible: false });
+    this.renderLabelContent(grp, edge);
+
+    grp.on('mouseenter', () => {
+      const stage = this.cb.getLayer().getStage();
+      if (stage) stage.container().style.cursor = 'text';
+      this.cb.scheduleDraw();
+    });
+    grp.on('mouseleave', () => {
+      const stage = this.cb.getLayer().getStage();
+      if (stage) stage.container().style.cursor = '';
+      this.cb.scheduleDraw();
+    });
+    grp.on('click', (e) => { e.cancelBubble = true; this.openLabelEditor(edge, grp); });
+
     return grp;
+  }
+
+  private renderLabelContent(grp: Konva.Group, edge: Edge): void {
+    grp.destroyChildren();
+    const hasLabel = !!(edge.label?.trim());
+    const displayText = hasLabel ? edge.label! : '+ label';
+    const txt = new Konva.Text({
+      x: 6, y: 3, text: displayText, fontSize: 12,
+      fontFamily: 'Inter, sans-serif',
+      fill: hasLabel ? '#1f2937' : '#94a3b8',
+      name: 'edge-label-text',
+    });
+    const w = Math.max(56, txt.width() + 12);
+    const h = txt.height() + 6;
+    const bg = new Konva.Rect({
+      width: w, height: h, fill: '#fff',
+      stroke: hasLabel ? '#e5e7eb' : '#d1d5db', strokeWidth: 1,
+      cornerRadius: 6, shadowColor: '#000', shadowBlur: 4, shadowOpacity: 0.08,
+      dash: hasLabel ? [] : [4, 3], name: 'edge-label-bg',
+    });
+    grp.add(bg, txt);
+  }
+
+  private positionLabel(edgeId: string): void {
+    const group = this.edgeGroups.get(edgeId);
+    if (!group) return;
+    const arrow = group.findOne<Konva.Arrow>('.edge-arrow');
+    const labelGrp = group.findOne<Konva.Group>('.edge-label');
+    if (!arrow || !labelGrp) return;
+    const pts = arrow.points();
+    const mx = (pts[0] + pts[pts.length - 2]) / 2;
+    const my = (pts[1] + pts[pts.length - 1]) / 2;
+    const bg = labelGrp.findOne<Konva.Rect>('.edge-label-bg');
+    labelGrp.position({ x: mx - (bg?.width() ?? 56) / 2, y: my - (bg?.height() ?? 20) / 2 });
+  }
+
+  private openLabelEditor(edge: Edge, grp: Konva.Group): void {
+    const stage = this.cb.getLayer().getStage();
+    if (!stage) return;
+    const bg = grp.findOne<Konva.Rect>('.edge-label-bg');
+
+    const ta = document.createElement('textarea');
+    ta.value = edge.label || '';
+    ta.rows = 1;
+    Object.assign(ta.style, {
+      position: 'fixed',
+      fontFamily: 'Inter, sans-serif',
+      lineHeight: '1.5',
+      color: '#1f2937', caretColor: '#1f2937',
+      background: '#fff',
+      border: '2px solid #6366f1', borderRadius: '6px',
+      outline: 'none', resize: 'none',
+      padding: '2px 6px', margin: '0', overflow: 'hidden',
+      zIndex: '9999', boxShadow: '0 2px 10px rgba(99,102,241,0.18)',
+      minWidth: '80px', maxWidth: '200px',
+    });
+
+    const reposition = () => {
+      const box = stage.container().getBoundingClientRect();
+      const sc = stage.scaleX();
+      const pos = grp.getAbsolutePosition();
+      ta.style.left = `${box.left + pos.x}px`;
+      ta.style.top = `${box.top + pos.y}px`;
+      ta.style.width = `${Math.min(Math.max((bg?.width() ?? 56) * sc, 80), 200)}px`;
+      ta.style.fontSize = `${12 * sc}px`;
+    };
+    reposition();
+
+    const autoResize = () => {
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight}px`;
+    };
+
+    document.body.appendChild(ta);
+    autoResize();
+    ta.focus(); ta.select();
+
+    stage.on('xChange.labelEdit yChange.labelEdit scaleXChange.labelEdit', reposition);
+
+    let done = false;
+    const cleanup = () => {
+      stage.off('xChange.labelEdit yChange.labelEdit scaleXChange.labelEdit');
+      ta.remove();
+    };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      const newLabel = ta.value.trim();
+      edge.label = newLabel || undefined;
+      cleanup();
+      this.renderLabelContent(grp, edge);
+      this.positionLabel(edge.id);
+      if (!newLabel && this.selectedEdgeId !== edge.id) grp.hide();
+      this.cb.scheduleDraw();
+      this.edgeService.update({ id: edge.id, label: newLabel }).subscribe();
+    };
+    ta.addEventListener('input', autoResize);
+    ta.addEventListener('blur', finish);
+    ta.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ta.blur(); }
+      if (ev.key === 'Escape') { done = true; cleanup(); }
+    });
   }
 
   // ─── DELETE BUTTON ───────────────────────────
@@ -525,7 +781,7 @@ export class EdgeRenderer {
 
   private buildStylePill(edge: Edge, arrow: Konva.Arrow): Konva.Group {
     const grp = new Konva.Group({ name: 'edge-style-pill', visible: false });
-    grp.add(new Konva.Rect({ width: 122, height: 30, fill: '#1e293b', cornerRadius: 15, shadowColor: '#000', shadowBlur: 10, shadowOpacity: 0.3 }));
+    grp.add(new Konva.Rect({ width: 130, height: 36, fill: '#1e293b', cornerRadius: 18, shadowColor: '#000', shadowBlur: 10, shadowOpacity: 0.3 }));
 
     const options: { label: string; val: EdgeStyle }[] = [
       { label: '⌒ Curve', val: 'bezier' },
@@ -540,27 +796,29 @@ export class EdgeRenderer {
       options.forEach((opt, i) => {
         const active = currentStyle === opt.val;
         const btn = new Konva.Rect({
-          x: 4 + i * 59, y: 5, width: 57, height: 20,
-          fill: active ? '#6366f1' : 'transparent', cornerRadius: 10, name: 'style-btn',
+          x: 4 + i * 63, y: 5, width: 61, height: 26,
+          fill: active ? '#6366f1' : 'rgba(255,255,255,0.06)',
+          cornerRadius: 13, name: 'style-btn', hitStrokeWidth: 6,
         });
         const lbl = new Konva.Text({
-          x: 4 + i * 59, y: 10, width: 57, align: 'center',
-          text: opt.label, fontSize: 10, fontFamily: 'Inter',
-          fill: active ? '#fff' : '#94a3b8', name: 'style-lbl',
+          x: 4 + i * 63, y: 13, width: 61, align: 'center',
+          text: opt.label, fontSize: 11, fontFamily: 'Inter',
+          fill: active ? '#fff' : '#94a3b8', name: 'style-lbl', listening: true,
         });
 
-        btn.on('click', (e) => {
+        const applyStyle = (e: any) => {
           e.cancelBubble = true;
           edge.style = opt.val;
           renderButtons();
-
-          const srcNode = this.cb.getNodeMap().get(edge.sourceNodeId);
-          const tgtNode = this.cb.getNodeMap().get(edge.targetNodeId);
-          if (srcNode && tgtNode) arrow.points(this.computePoints(edge, srcNode, tgtNode));
-
+          const srcNode = this.cb.getNodeMap().get(edge.sourceNodeId ?? '') ?? null;
+          const tgtNode = this.cb.getNodeMap().get(edge.targetNodeId ?? '') ?? null;
+          arrow.points(this.computePoints(edge, srcNode, tgtNode));
+          this.positionLabel(edge.id);
           this.edgeService.update({ id: edge.id, style: opt.val }).subscribe();
           this.cb.scheduleDraw();
-        });
+        };
+        btn.on('click', applyStyle);
+        lbl.on('click', applyStyle);
 
         grp.add(btn, lbl);
       });
@@ -576,7 +834,176 @@ export class EdgeRenderer {
     const pill = group.findOne<Konva.Group>('.edge-style-pill');
     if (!arrow || !pill) return;
     const pts = arrow.points();
-    pill.position({ x: (pts[0] + pts[pts.length - 2]) / 2 - 61, y: (pts[1] + pts[pts.length - 1]) / 2 + 8 });
+    pill.position({ x: (pts[0] + pts[pts.length - 2]) / 2 - 65, y: (pts[1] + pts[pts.length - 1]) / 2 + 20 });
+  }
+
+  // ─── ENDPOINT HANDLES ────────────────────────
+
+  private buildEndpointHandles(edge: Edge, arrow: Konva.Arrow): Konva.Group {
+    const grp = new Konva.Group({ name: 'ep-handles', visible: false });
+
+    const makeDot = (name: string, isSrc: boolean) => {
+      const dot = new Konva.Circle({
+        radius: EP_HANDLE_RADIUS,
+        fill: '#fff',
+        stroke: EDGE_SEL_COLOR,
+        strokeWidth: 2,
+        name,
+        draggable: true,
+        hitStrokeWidth: 14,
+      });
+
+      dot.on('dragstart', (e) => {
+        e.cancelBubble = true;
+        this.showAllSnapDots(isSrc ? (edge.targetNodeId ?? '') : (edge.sourceNodeId ?? ''));
+      });
+
+      dot.on('dragmove', () => {
+        const pos = dot.position();
+        this.liveUpdateEndpoint(edge, arrow, isSrc, pos);
+        this.cb.scheduleDraw();
+      });
+
+      dot.on('dragend', () => {
+        const pos = dot.position();
+        this.finalizeEndpointDrag(edge, arrow, dot, isSrc, pos);
+        this.hideAllSnapDots();
+      });
+
+      dot.on('mouseenter', () => {
+        dot.radius(EP_HANDLE_RADIUS + 2);
+        const stage = this.cb.getLayer().getStage();
+        if (stage) stage.container().style.cursor = 'crosshair';
+        this.cb.scheduleDraw();
+      });
+      dot.on('mouseleave', () => {
+        dot.radius(EP_HANDLE_RADIUS);
+        const stage = this.cb.getLayer().getStage();
+        if (stage) stage.container().style.cursor = '';
+        this.cb.scheduleDraw();
+      });
+
+      return dot;
+    };
+
+    grp.add(makeDot('ep-src', true));
+    grp.add(makeDot('ep-tgt', false));
+    return grp;
+  }
+
+  private positionEndpointHandles(edgeId: string): void {
+    const edge = this.edges.find(e => e.id === edgeId);
+    const group = this.edgeGroups.get(edgeId);
+    if (!edge || !group) return;
+
+    const handles = group.findOne<Konva.Group>('.ep-handles');
+    if (!handles) return;
+
+    const srcPos = this.getEndpointWorldPos(edge, 'source');
+    const tgtPos = this.getEndpointWorldPos(edge, 'target');
+
+    const srcDot = handles.findOne<Konva.Circle>('.ep-src');
+    const tgtDot = handles.findOne<Konva.Circle>('.ep-tgt');
+
+    if (srcPos && srcDot) srcDot.position(srcPos);
+    if (tgtPos && tgtDot) tgtDot.position(tgtPos);
+  }
+
+  private liveUpdateEndpoint(
+    edge: Edge, arrow: Konva.Arrow, isSrc: boolean,
+    worldPos: { x: number; y: number }
+  ): void {
+    const tempEdge: Edge = { ...edge };
+    if (isSrc) {
+      (tempEdge as any).sourceNodeId = undefined;
+      tempEdge.sourceX = worldPos.x;
+      tempEdge.sourceY = worldPos.y;
+    } else {
+      (tempEdge as any).targetNodeId = undefined;
+      tempEdge.targetX = worldPos.x;
+      tempEdge.targetY = worldPos.y;
+    }
+
+    const nodeMap = this.cb.getNodeMap();
+    const srcNode = tempEdge.sourceNodeId ? nodeMap.get(tempEdge.sourceNodeId) ?? null : null;
+    const tgtNode = tempEdge.targetNodeId ? nodeMap.get(tempEdge.targetNodeId) ?? null : null;
+    arrow.points(this.computePoints(tempEdge, srcNode, tgtNode));
+  }
+
+  private finalizeEndpointDrag(
+    edge: Edge, arrow: Konva.Arrow, dot: Konva.Circle,
+    isSrc: boolean, worldPos: { x: number; y: number }
+  ): void {
+    const nodeMap = this.cb.getNodeMap();
+    let snappedNodeId: string | null = null;
+    let snappedAnchor: AnchorSide = isSrc ? 'right' : 'left';
+
+    nodeMap.forEach((node, nid) => {
+      if (!node._group) return;
+      const anchors: AnchorSide[] = ['top', 'right', 'bottom', 'left'];
+      anchors.forEach(anchor => {
+        const ap = this.anchorWorldPos(node, anchor);
+        if (Math.hypot(ap.x - worldPos.x, ap.y - worldPos.y) < SNAP_DIST) {
+          snappedNodeId = nid;
+          snappedAnchor = anchor;
+        }
+      });
+    });
+
+    if (snappedNodeId) {
+      if (isSrc) {
+        edge.sourceNodeId = snappedNodeId;
+        edge.sourceAnchor = snappedAnchor;
+        edge.sourceX = undefined;
+        edge.sourceY = undefined;
+      } else {
+        edge.targetNodeId = snappedNodeId;
+        edge.targetAnchor = snappedAnchor;
+        edge.targetX = undefined;
+        edge.targetY = undefined;
+      }
+    } else {
+      if (isSrc) {
+        edge.sourceNodeId = undefined;
+        edge.sourceAnchor = undefined;
+        edge.sourceX = worldPos.x;
+        edge.sourceY = worldPos.y;
+      } else {
+        edge.targetNodeId = undefined;
+        edge.targetAnchor = undefined;
+        edge.targetX = worldPos.x;
+        edge.targetY = worldPos.y;
+      }
+    }
+
+    // Recompute final arrow points
+    const srcNode = edge.sourceNodeId ? nodeMap.get(edge.sourceNodeId) ?? null : null;
+    const tgtNode = edge.targetNodeId ? nodeMap.get(edge.targetNodeId) ?? null : null;
+    arrow.points(this.computePoints(edge, srcNode, tgtNode));
+
+    // Snap handle dot to final position
+    const finalPos = this.getEndpointWorldPos(edge, isSrc ? 'source' : 'target');
+    if (finalPos) dot.position(finalPos);
+
+    // Reposition all UI elements
+    this.positionDeleteBtn(edge.id);
+    this.positionStylePill(edge.id);
+
+    this.edgeService.update({
+      id: edge.id,
+      updateEndpoints: true,
+      sourceNodeId: edge.sourceNodeId ?? null,
+      targetNodeId: edge.targetNodeId ?? null,
+      sourceAnchor: edge.sourceAnchor,
+      targetAnchor: edge.targetAnchor,
+      sourceX: edge.sourceX ?? null,
+      sourceY: edge.sourceY ?? null,
+      targetX: edge.targetX ?? null,
+      targetY: edge.targetY ?? null,
+      style: edge.style,
+    }).subscribe();
+
+    this.cb.scheduleDraw();
   }
 
   // ─── SELECTION ───────────────────────────────
@@ -589,22 +1016,27 @@ export class EdgeRenderer {
     this.selectedEdgeId = edgeId;
     arrow.stroke(EDGE_SEL_COLOR); arrow.strokeWidth(2.5); arrow.fill(EDGE_SEL_COLOR);
 
+    const edge = this.edges.find(e => e.id === edgeId);
     const group = this.edgeGroups.get(edgeId);
-    if (group) {
-      this.positionDeleteBtn(edgeId);
 
-      // Rebuild pill fresh so active state is correct
-      const edge = this.edges.find(e => e.id === edgeId);
-      const oldPill = group.findOne<Konva.Group>('.edge-style-pill');
-      if (oldPill && edge) {
-        oldPill.destroy();
-        group.add(this.buildStylePill(edge, arrow));
-      }
+    if (group && edge) {
+      if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
+      if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
+      group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
+      group.add(this.buildStylePill(edge, arrow));
+
+      this.positionDeleteBtn(edgeId);
       this.positionStylePill(edgeId);
+      this.positionEndpointHandles(edgeId);
 
       group.findOne<Konva.Group>('.edge-del-btn')?.show();
       group.findOne<Konva.Group>('.edge-style-pill')?.show();
+      group.findOne<Konva.Group>('.ep-handles')?.show();
+      this.positionLabel(edgeId);
+      group.findOne<Konva.Group>('.edge-label')?.show();
     }
+
+    this.cb.onEdgeSelect(edge ?? null);
     this.cb.scheduleDraw();
   }
 
@@ -623,12 +1055,16 @@ export class EdgeRenderer {
     const group = this.edgeGroups.get(edgeId); if (!group) return;
     group.findOne<Konva.Group>('.edge-del-btn')?.hide();
     group.findOne<Konva.Group>('.edge-style-pill')?.hide();
+    group.findOne<Konva.Group>('.ep-handles')?.hide();
+    const edge = this.edges.find(e => e.id === edgeId);
+    if (!edge?.label?.trim()) group.findOne<Konva.Group>('.edge-label')?.hide();
   }
 
   private deleteEdge(edgeId: string): void {
     this.edgeService.delete(edgeId).subscribe();
     this.removeEdge(edgeId);
     this.selectedEdgeId = null;
+    this.cb.onEdgeSelect(null);
   }
 
   private removeEdgeGroup(edgeId: string): void {

@@ -9,25 +9,32 @@
       <span class="label">Menu</span>
     </button>
 
-    <button class="toggle-btn" [class.gear]="isNodeSelected" [class.plus]="!isNodeSelected"
-      (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'tools')">
+    <!-- Nothing selected: show both tool buttons -->
+    <ng-container *ngIf="!isNodeSelected && !isEdgeSelected">
+      <button (mousedown)="toggleSidebar('tools')">
+        <i class="pi pi-plus"></i>
+        <span class="label">Nodes</span>
+      </button>
+      <button (mousedown)="startEdgeDrag()">
+        <span style="font-size:18px;line-height:1">→</span>
+        <span class="label">Arrow</span>
+      </button>
+    </ng-container>
 
-
-      <i [class]="isNodeSelected ? 'pi pi-cog' : 'pi pi-plus'"></i>
-
-      <span class="label">
-        {{ isNodeSelected ? 'Edit' : 'Nodes' }}
-      </span>
+    <!-- Something selected: single animated gear -->
+    <button *ngIf="isNodeSelected || isEdgeSelected"
+      class="edit-gear-btn"
+      (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'edges')">
+      <i class="pi pi-cog"></i>
+      <span class="label">Edit</span>
     </button>
 
   </div>
+
   <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
-
     <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
-
-    <app-node-sidebar *ngIf="activeSidebar === 'tools' || activeSidebar === 'nodes'">
+    <app-node-sidebar *ngIf="activeSidebar === 'tools' || activeSidebar === 'nodes' || activeSidebar === 'edges'">
     </app-node-sidebar>
-
   </div>
 
   <div class="main-content">

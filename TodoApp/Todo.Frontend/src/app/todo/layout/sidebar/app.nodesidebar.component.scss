@@ -85,6 +85,16 @@
   transform: scale(1.1);
   border-color: #fff;
 }
+
+.color-item--active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #6366f1;
+}
+
+.tool-item--arrow {
+  letter-spacing: 0.5px;
+  font-size: 15px;
+}
 .overlay {
     position: fixed;
     inset: 0;

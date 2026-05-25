@@ -9,12 +9,21 @@ namespace Todo.Backend.Application.Features.Edge.Command.Update
 {
     public sealed record UpdateEdgeCommand(
          Guid Id,
+         Guid? SourceNodeId,
+         Guid? TargetNodeId,
+         string? SourceAnchor,
+         string? TargetAnchor,
+         double? SourceX,
+         double? SourceY,
+         double? TargetX,
+         double? TargetY,
          string? Color,
          string? Label,
          bool? ArrowStart,
          bool? ArrowEnd,
          int? Style,
-         double? Thickness
+         double? Thickness,
+         bool UpdateEndpoints = false
      ) : IRequest<Result<string>>;
 
     public sealed class UpdateEdgeCommandHandler(
@@ -32,6 +41,18 @@ namespace Todo.Backend.Application.Features.Edge.Command.Update
 
             if (edge is null)
                 return Result<string>.Failure("Edge not found");
+
+            // Endpoint data: only update when explicitly flagged
+            // (null can mean "not sent" or "intentionally floating" — flag disambiguates)
+            if (request.UpdateEndpoints)
+            {
+                edge.SourceNodeId = request.SourceNodeId;
+                edge.TargetNodeId = request.TargetNodeId;
+                edge.SourceX = request.SourceX;
+                edge.SourceY = request.SourceY;
+                edge.TargetX = request.TargetX;
+                edge.TargetY = request.TargetY;
+            }
 
             if (request.Color != null)
                 edge.Color = request.Color;

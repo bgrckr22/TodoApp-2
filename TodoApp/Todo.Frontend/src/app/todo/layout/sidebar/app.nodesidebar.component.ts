@@ -1,9 +1,12 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { NodeType } from '../../node/model/nodeType';
 import { NodeService } from '../../node/service/node.service';
 import { SelectionService } from '../../node/service/selection.service';
 import { SidebarService } from '../service/app.sidebar.service';
 import { MenuItemService } from '../service/app.menuitem.service';
+import { EdgeSelectionService } from '../../edge/services/edge-selection.service';
+import { EdgeService } from '../../edge/services/edge.service';
+import { Edge } from '../../edge/model/edge';
 
 @Component({
   selector: 'app-node-sidebar',
@@ -18,25 +21,35 @@ import { MenuItemService } from '../service/app.menuitem.service';
   ];
 
   selectedNode: any = null;
-  mode: 'tools' | 'settings' = 'tools';
+  selectedEdge: Edge | null = null;
+  mode: 'tools' | 'settings' | 'edge-settings' = 'tools';
   nodeType = NodeType;
+
   constructor(
     private selectionService: SelectionService,
     private nodeService: NodeService,
+    private edgeService: EdgeService,
     private sidebarService: SidebarService,
-    private menuItemService: MenuItemService
+    private menuItemService: MenuItemService,
+    private edgeSelectionService: EdgeSelectionService
   ) {
-
-    // 🔥 node değişince mode değiş
     this.selectionService.selectedNode$.subscribe(node => {
       this.selectedNode = node;
-      this.mode = node ? 'settings' : 'tools';
+      if (node) this.mode = 'settings';
+      else if (this.mode === 'settings') this.mode = 'tools';
     });
 
-    // 🔥 sidebar açılınca mode override
     this.sidebarService.sidebar$.subscribe(s => {
       if (s === 'tools') this.mode = 'tools';
       if (s === 'nodes') this.mode = 'settings';
+      if (s === 'edges') this.mode = 'edge-settings';
+      if (s === null) this.mode = 'tools';
+    });
+
+    this.edgeSelectionService.selectedEdge$.subscribe(edge => {
+      this.selectedEdge = edge;
+      if (edge) this.mode = 'edge-settings';
+      else if (this.mode === 'edge-settings') this.mode = 'tools';
     });
   }
 
@@ -46,17 +59,21 @@ import { MenuItemService } from '../service/app.menuitem.service';
   stopDrag() {
     this.menuItemService.stopDrag();
   }
+  startEdgeDrag() {
+    this.menuItemService.startEdgeDrag();
+  }
+
   setColor(color: string) {
     if (!this.selectedNode) return;
-
-    // 🔥 anlık UI update
     this.selectedNode.color = color;
     this.selectionService.update(this.selectedNode);
+    this.nodeService.updateContent({ id: this.selectedNode.id, color }).subscribe();
+  }
 
-    // 🔥 backend
-    this.nodeService.updateContent({
-      id: this.selectedNode.id,
-      color: color
-    }).subscribe();
+  setEdgeColor(color: string) {
+    if (!this.selectedEdge) return;
+    this.selectedEdge = { ...this.selectedEdge, color };
+    this.edgeSelectionService.update(this.selectedEdge.id, { color });
+    this.edgeService.update({ ...this.selectedEdge, color }).subscribe();
   }
 }

@@ -389,23 +389,60 @@ export class NodeRenderer {
       const transform = textNode.getAbsoluteTransform().copy(); transform.invert();
       charIndex = this.getCharIndexInText(textNode, transform.point(stagePointer), item.text);
     }
+    const textPos  = textNode.getAbsolutePosition();
+    const stageBox = stage.container().getBoundingClientRect();
+    const scale    = stage.scaleX();
+    const left     = stageBox.left + textPos.x;
+    const top      = stageBox.top  + textPos.y;
+
+    const originalText = item.text;
+    textNode.hide();
+    this.layer.batchDraw();
+
     const textarea = document.createElement('textarea');
     textarea.value = item.text;
-    const textPos = textNode.getAbsolutePosition();
-    const stageBox = stage.container().getBoundingClientRect();
-    const scale = stage.scaleX();
     Object.assign(textarea.style, {
-      position: 'absolute', left: `${stageBox.left + stage.x() + textPos.x * scale}px`, top: `${stageBox.top + stage.y() + textPos.y * scale}px`,
-      width: `${textNode.width() * scale}px`, minHeight: `${textNode.fontSize() * 1.4 * scale}px`, height: 'auto',
-      background: 'transparent', border: 'none', outline: 'none', resize: 'none', color: '#111827',
+      position: 'fixed', left: `${left}px`, top: `${top}px`,
+      width: `${textNode.width() * scale}px`,
+      height: `${Math.max(textNode.fontSize() * 1.5 * scale, textNode.height() * scale)}px`,
       fontSize: `${textNode.fontSize() * scale}px`, fontFamily: 'Inter, sans-serif', lineHeight: '1.4',
-      padding: '0', margin: '0', overflow: 'hidden', zIndex: '9999', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+      color: '#111827', caretColor: '#111827',
+      background: 'transparent', border: 'none', outline: 'none', resize: 'none',
+      padding: '0', margin: '0', overflow: 'hidden', zIndex: '9999',
+      whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     });
     document.body.appendChild(textarea);
     textarea.focus(); textarea.setSelectionRange(charIndex, charIndex);
+
+    const reposition = () => {
+      const b = stage.container().getBoundingClientRect();
+      const sc = stage.scaleX();
+      const p = textNode.getAbsolutePosition();
+      textarea.style.left = `${b.left + p.x}px`;
+      textarea.style.top = `${b.top + p.y}px`;
+      textarea.style.width = `${textNode.width() * sc}px`;
+      textarea.style.fontSize = `${textNode.fontSize() * sc}px`;
+    };
+    stage.on('scaleXChange.todoEdit xChange.todoEdit yChange.todoEdit', reposition);
+
     let destroyed = false;
-    const cleanup = () => { if (destroyed) return; destroyed = true; textarea.remove(); };
-    textarea.addEventListener('input', () => { item.text = textarea.value; textNode.text(item.text || 'Add a task...'); this.persistTodoItemsDebounced(); this.layer.batchDraw(); });
+    const cleanup = () => {
+      if (destroyed) return;
+      destroyed = true;
+      stage.off('scaleXChange.todoEdit xChange.todoEdit yChange.todoEdit');
+      textarea.remove();
+      textNode.show();
+      this.layer.batchDraw();
+    };
+
+    textarea.addEventListener('input', () => {
+      item.text = textarea.value;
+      textNode.text(item.text || 'Add a task...');
+      textarea.style.height = 'auto';
+      textarea.style.height = `${textarea.scrollHeight}px`;
+      this.persistTodoItemsDebounced();
+      this.layer.batchDraw();
+    });
     textarea.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -420,9 +457,14 @@ export class NodeRenderer {
         });
         return;
       }
-      if (e.key === 'Escape') { cleanup(); this.layer.batchDraw(); }
+      if (e.key === 'Escape') { textarea.value = originalText; item.text = originalText; cleanup(); }
     });
-    textarea.addEventListener('blur', () => { item.text = textarea.value; textNode.text(item.text || 'Add a task...'); cleanup(); this.layer.batchDraw(); });
+    textarea.addEventListener('blur', () => {
+      item.text = textarea.value;
+      textNode.text(item.text || 'Add a task...');
+      this.persistTodoItemsDebounced();
+      cleanup();
+    });
   }
 
   private getCharIndexInText(textNode: Konva.Text, localPos: { x: number; y: number }, text: string): number {
@@ -527,7 +569,10 @@ export class NodeRenderer {
       title.setAttrs({ fontSize: 15, position: { x: 80, y: 35 }, width: width - 70, align: 'left' });
       this.node.height = 75;
     } else {
-      bg.setAttrs({ width: 110, height: 110, fill: 'transparent', shadowBlur: 0 });
+      bg.setAttrs({
+        width: 110, height: 110, fill: 'rgba(255,255,255,0.01)', shadowBlur: 0,
+        hitFunc: (ctx: any, shape: any) => { ctx.beginPath(); ctx.rect(0, 0, 110, 110); ctx.closePath(); ctx.fillStrokeShape(shape); },
+      });
       icon.setAttrs({ fontSize: 70, position: { x: 5, y: 0 } });
       title.setAttrs({ fontSize: 14, position: { x: 0, y: 78 }, width: 110, align: 'center' });
       this.node.height = 110;
@@ -616,11 +661,20 @@ export class NodeRenderer {
 
     group.on('click', (e) => {
       if ((e as any).cancelBubble) return;
+      if (this.node.type === NodeType.Document) {
+        if (!this.callbacks?.isSelected?.(this.node.id)) this.callbacks?.onSelect?.(this.node, group, e);
+        else this.callbacks?.onOpenDocument?.(this.node);
+        return;
+      }
       const alreadySelected = this.callbacks?.isSelected?.(this.node.id);
       if (!alreadySelected) { this.callbacks?.onSelect?.(this.node, group, e); return; }
-      if (this.node.type === NodeType.Document) { this.callbacks?.onOpenDocument?.(this.node); return; }
       const textNode = this.node._titleNode as Konva.Text;
       if (textNode) this.callbacks?.onStartEdit?.(this.node, textNode, group.getStage()?.getPointerPosition() ?? null);
+    });
+
+    group.on('dblclick', (e) => {
+      if ((e as any).cancelBubble) return;
+      if (this.node.type === NodeType.Document) this.callbacks?.onOpenDocument?.(this.node);
     });
 
     group.on('dragstart', () => {

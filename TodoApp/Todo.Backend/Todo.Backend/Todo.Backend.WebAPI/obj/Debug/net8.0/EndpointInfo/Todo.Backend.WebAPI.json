@@ -6933,6 +6933,26 @@
             "type": "string",
             "nullable": true
           },
+          "sourceX": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sourceY": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "targetX": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "targetY": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "arrowStart": {
             "type": "boolean"
           },
@@ -7425,6 +7445,44 @@
             "type": "string",
             "format": "uuid"
           },
+          "sourceNodeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "targetNodeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sourceAnchor": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetAnchor": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceX": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sourceY": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "targetX": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "targetY": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "color": {
             "type": "string",
             "nullable": true
@@ -7450,6 +7508,9 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "updateEndpoints": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

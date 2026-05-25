@@ -17,10 +17,11 @@ import { SidebarService } from '../../../layout/service/app.sidebar.service';
 import { LayoutService } from '../../../layout/service/app.layout.service';
 import { ProjectService } from '../../service/project.service';
 import { EdgeService } from '../../../edge/services/edge.service';
+import { EdgeSelectionService } from '../../../edge/services/edge-selection.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
-import { EdgeRenderer } from '../../../edge/components/edge.renderer';
+import { EdgeRenderer, EDGE_COLOR } from '../../../edge/components/edge.renderer';
 import { Edge } from '../../../edge/model/edge';
 
 @Component({
@@ -69,6 +70,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private edgeRenderer: EdgeRenderer | null = null;
   private edgesLoaded = false;   // load edges only once per board
 
+  // ── Edge drag (from sidebar) ──────────────────
+  private isDraggingEdge = false;
+  private edgeDragStart: { x: number; y: number } | null = null;
+  private edgeGhost: Konva.Arrow | null = null;
+
   // ── Selection ─────────────────────────────────
   selectedNodeId: string | null = null;
   selectedGroups: Konva.Group[] = [];
@@ -89,8 +95,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ── Editing ───────────────────────────────────
   editingNodeId: string | null = null;
   activeInput: HTMLTextAreaElement | null = null;
-  private caretIndex = 0;
-  private caretNode: Konva.Line | null = null;
+  private editingTextNode: Konva.Text | null = null;
+  private _editFinishedAt = 0;
 
   // ── Canvas objects ────────────────────────────
   private insertionLine: Konva.Line | null = null;
@@ -118,10 +124,23 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private _globalMouseUpHandler: (() => void) | null = null;
   private _globalMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
 
+  // ── Minimap ───────────────────────────────────
+  private minimapCanvas: HTMLCanvasElement | null = null;
+  private minimapRaf: number | null = null;
+  private _minimapScale = 1;
+  private _minimapOffX = 0;
+  private _minimapOffY = 0;
+  private _minimapHideTimer: any = null;
+
+  // ── Board state ───────────────────────────────
+  private _boardInitialized = false;
+  private _fitAnimRaf: number | null = null;
+
   constructor(
     private boardService: BoardService,
     private nodeService: NodeService,
     private edgeService: EdgeService,
+    private edgeSelectionService: EdgeSelectionService,
     private menuItemService: MenuItemService,
     private selectionService: SelectionService,
     private sidebarService: SidebarService,
@@ -148,6 +167,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.initZoom();
       this.initPan();
       this.initKeyboard();
+      this.initMinimap();
     });
 
     this.initWindowHelpers();
@@ -168,6 +188,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     );
     this.subs.add(
       this.menuItemService.draggingTool$.subscribe(tool => { this.draggingTool = tool; })
+    );
+    this.subs.add(
+      this.menuItemService.draggingEdge$.subscribe(dragging => {
+        this.isDraggingEdge = dragging;
+        if (!dragging) this.cancelEdgeDrag();
+      })
     );
     this.subs.add(
       this.selectionService.selectedNode$.subscribe(node => {
@@ -201,6 +227,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
+    if (this._fitAnimRaf) cancelAnimationFrame(this._fitAnimRaf);
+    if (this.minimapRaf) cancelAnimationFrame(this.minimapRaf);
+    clearTimeout(this._minimapHideTimer);
+    this.minimapCanvas?.remove();
     this.edgeRenderer?.destroy();
     this.stage?.destroy();
     if (this._globalMouseUpHandler) window.removeEventListener('mouseup', this._globalMouseUpHandler);
@@ -272,6 +302,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.rafHandle = requestAnimationFrame(() => { this.layer?.batchDraw(); this.rafHandle = null; });
   }
 
+  private setShadowsEnabled(enabled: boolean): void {
+    this.layer?.find('.node-bg').forEach((s: any) => s.shadowEnabled(enabled));
+  }
+
   private patchNode(updated: Partial<any>): void {
     const node = this.nodeMap.get(updated['id']);
     node?._renderer?.patch(updated);
@@ -331,16 +365,24 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.edges = res.data ?? res ?? [];
 
           this.edgeRenderer = new EdgeRenderer(
-            this.edges,  // EdgeRenderer bunu kopyalar, sonra kendi yönetir
+            this.edges,
             this.edgeService,
+            this.edgeSelectionService,
             {
               getNodeMap: () => this.nodeMap,
               getLayer: () => this.layer,
               scheduleDraw: () => this.scheduleDraw(),
               getBoardId: () => this.boardId,
+              onEdgeSelect: (edge) => {
+                this.edgeSelectionService.select(edge);
+                if (edge) this.sidebarService.open('edges');
+                else this.sidebarService.close();
+              },
             }
           );
           this.edgeRenderer.initialize();
+          this._boardInitialized = true;
+          this.scheduleMinimapDraw();
           this.scheduleDraw();
         },
         error: (err: any) => {
@@ -353,7 +395,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       // Sadece yeni mount edilen node'ları wire et.
       // refreshEdge ÇAĞIRMA — EdgeRenderer kendi edges array'ini yönetiyor,
       // board.component'in edges array'i ile senkron olmayabilir.
-      this.nodeMap.forEach(node => this.edgeRenderer!.wireNode(node));
+      this.nodeMap.forEach(node => {
+        this.edgeRenderer!.wireNode(node);
+        this.edgeRenderer!.remountEdgesForNode(node.id);
+      });
       this.scheduleDraw();
     }
   }
@@ -420,6 +465,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
     this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+  }
+
+
+  // ─────────────────────────────────────────────
+  // Edge drag helpers
+  // ─────────────────────────────────────────────
+
+  private cancelEdgeDrag(): void {
+    if (this.edgeGhost) { (this.edgeGhost as any).destroy(); this.edgeGhost = null; }
+    this.edgeDragStart = null;
+    this.isDraggingEdge = false;
   }
 
 
@@ -512,10 +568,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
           for (const [id, node] of this.nodeMap.entries()) {
             if (!incomingIds.has(id)) {
-              // Remove edges connected to departing node
+              // Remove only the visual — keep edge data so it can remount when node returns
               this.edges
                 .filter(e => e.sourceNodeId === id || e.targetNodeId === id)
-                .forEach(e => this.edgeRenderer?.removeEdge(e.id));
+                .forEach(e => this.edgeRenderer?.removeEdgeVisual(e.id));
 
               node._group?.destroy();
               this.nodeMap.delete(id);
@@ -523,7 +579,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
               this.loadedNodeIds.delete(id);
             }
           }
-          this.nodes = Array.from(this.nodeMap.values());
+          // In-place mutation keeps NodeRenderer references pointing at the same array
+          this.nodes.length = 0;
+          this.nodeMap.forEach(n => this.nodes.push(n));
 
           // ── Merge edges ──────────────────────────────────────
           // Only update edges if server returned them (avoids overwrite on node-only calls)
@@ -590,9 +648,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           }
           this.selectedNodeId = n.id;
           this.selectionService.select(n);
-          this.sidebarService.close();
+          this.sidebarService.open('nodes');
           this.updateSelectionStyles();
-          // Deselect any selected edge
           this.edgeRenderer?.deselectAll();
         },
 
@@ -614,12 +671,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           draggedNodeIds.forEach(id => this.edgeRenderer?.refreshEdgesForNode(id));
           this.edgeRenderer?.refreshEdgesForNode(node.id);
 
+          this.scheduleMinimapDraw();
           this.scheduleDraw();
           this.viewportChange$.next();
         },
 
         onStartEdit: (n: any, textNode: Konva.Text, pointer: any) => {
           if (!pointer) return;
+          if (Date.now() - this._editFinishedAt < 200) return;
           this.startEditAtPointer(n, textNode, pointer);
         },
 
@@ -639,8 +698,20 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     node._group = group;
     node._renderer = renderer;
 
+    // Entrance animation for newly created nodes (not on initial load)
+    if (this._boardInitialized) {
+      group.scale({ x: 0.82, y: 0.82 });
+      group.opacity(0);
+      new this.K.Tween({
+        node: group, duration: 0.22,
+        easing: (this.K as any).Easings.EaseOut,
+        scaleX: 1, scaleY: 1, opacity: 1,
+      }).play();
+    }
+
     // Wire edge anchor dot for this node immediately if renderer is ready
     this.edgeRenderer?.wireNode(node);
+    if (this._boardInitialized) this.scheduleMinimapDraw();
   }
 
 
@@ -671,6 +742,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         this.nodes.forEach(n => { if (n._group?.isDragging?.()) n._group.stopDrag(); });
       }
       if (this.isSelecting) this.resetSelectionBox();
+      if (this.isPanning) {
+        this.layer.listening(true);
+        this.setShadowsEnabled(true);
+      }
       this.isPanning = false; this.panStart = null;
       this.stage.container().style.cursor = 'default';
     };
@@ -691,12 +766,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ── Mouse handlers ────────────────────────────
 
   private onMouseDown(e: any): void {
-    if (this.editingNodeId) {
+    if (this.editingNodeId && this.editingTextNode) {
       const node = this.nodeMap.get(this.editingNodeId);
-      if (node?._group) {
-        const t = node._group.findOne('Text') as Konva.Text;
-        if (t) this.finishEditing(node, t);
-      }
+      if (node) this.finishEditing(node, this.editingTextNode);
     }
 
     const clickedEmpty = e.target === this.stage || e.target instanceof this.K.Layer;
@@ -734,6 +806,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   private onMouseMove(e: any): void {
+    let needsDraw = false;
+
     if (this.isSelecting && this.selectionBox && this.startPos) {
       const pos = this.getWorldPointer();
       if (!pos) return;
@@ -743,6 +817,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         width: Math.abs(pos.x - this.startPos.x),
         height: Math.abs(pos.y - this.startPos.y),
       });
+      needsDraw = true;
     }
 
     const target = e.target;
@@ -773,11 +848,59 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         this.layer.add(this.ghost);
       }
       this.ghost.position({ x: pos.x, y: pos.y });
+      needsDraw = true;
     }
-    this.scheduleDraw();
+
+    if (this.isDraggingEdge) {
+      const pos = this.getWorldPointer();
+      if (!pos) return;
+      if (!this.edgeDragStart) this.edgeDragStart = { ...pos };
+      if (!this.edgeGhost) {
+        this.edgeGhost = new this.K.Arrow({
+          points: [pos.x, pos.y, pos.x, pos.y],
+          stroke: EDGE_COLOR, fill: EDGE_COLOR,
+          strokeWidth: 2, pointerLength: 10, pointerWidth: 8,
+          dash: [6, 4], listening: false,
+        }) as any;
+        this.layer.add(this.edgeGhost as any);
+      }
+      const s = this.edgeDragStart;
+      (this.edgeGhost as any).points([s.x, s.y, pos.x, pos.y]);
+      needsDraw = true;
+    }
+
+    if (needsDraw) this.scheduleDraw();
   }
 
   private onMouseUp(e: any): void {
+    if (this.isDraggingEdge) {
+      const pos = this.getWorldPointer();
+      if (pos && this.edgeDragStart && this.boardId) {
+        const start = this.edgeDragStart;
+        const payload: Partial<Edge> = {
+          boardId: this.boardId,
+          sourceX: start.x,
+          sourceY: start.y,
+          targetX: pos.x,
+          targetY: pos.y,
+          style: 'bezier',
+          color: EDGE_COLOR,
+          thickness: 2,
+          arrowStart: false,
+          arrowEnd: true,
+        };
+        this.edgeService.create(payload).subscribe({
+          next: (res: any) => {
+            const edge: Edge = res.data ?? res;
+            if (edge && typeof edge === 'object') this.edgeRenderer?.addEdge(edge);
+          },
+        });
+      }
+      this.cancelEdgeDrag();
+      this.menuItemService.stopEdgeDrag();
+      return;
+    }
+
     if (this.draggingTool !== null) {
       const pos = this.getWorldPointer();
       if (pos) this.createNodeFromDrag(pos.x, pos.y);
@@ -871,7 +994,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         Math.abs(newTarget - currentScale) < 0.0001) return;
 
       this.targetScale = newTarget;
+      if (!this._isZooming) { this.layer.listening(false); this.setShadowsEnabled(false); }
       this._isZooming = true;
+      this.showMinimap();
       clearTimeout(this._zoomSettleTimer);
 
       const anchorX = (pointer.x - this.stage.x()) / currentScale;
@@ -889,9 +1014,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         this.stage.position({ x: pointer.x - anchorX * scale, y: pointer.y - anchorY * scale });
         this.stage.batchDraw();
         this.updateGrid();
+        this.updateEditorPosition();
 
         if (converged) {
           this.zoomAnimationFrame = null;
+          this.layer.listening(true);
+          this.setShadowsEnabled(true);
+          this.scheduleMinimapDraw();
           this.viewportSave$.next();
           this._zoomSettleTimer = setTimeout(() => {
             this._isZooming = false;
@@ -918,6 +1047,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.isPanning = true;
       this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
+      this.layer.listening(false);
+      this.setShadowsEnabled(false);
+      this.showMinimap();
     });
     this.stage.on('mousemove', (e) => {
       if (!this.isPanning || !this.panStart) return;
@@ -930,7 +1062,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.stage.on('mouseup', () => {
       if (!this.isPanning) return;
       this.isPanning = false; this.panStart = null;
+      this.layer.listening(true);
+      this.setShadowsEnabled(true);
       this.stage.container().style.cursor = 'default';
+      this.scheduleMinimapDraw();
       this.viewportSave$.next();
       this.viewportChange$.next();
     });
@@ -943,32 +1078,47 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   private initKeyboard(): void {
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        const tag = document.activeElement?.tagName?.toLowerCase();
-        if (tag === 'input' || tag === 'textarea') return;
-        if (this.editingNodeId) return;
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      const inInput = tag === 'input' || tag === 'textarea';
 
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && !this.editingNodeId) {
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
         if (selected.length === 0) return;
-
         const total = selected.length;
         let done = 0;
         const onAllDone = () => this.ngZone.run(() => this.deleteNodes(selected));
-
         selected.forEach(n => {
           const g = n._group as Konva.Group;
           if (!g) { done++; if (done >= total) onAllDone(); return; }
           new (this.K as any).Tween({
-            node: g, duration: 0.2,
-            easing: (this.K as any).Easings?.EaseIn,
+            node: g, duration: 0.2, easing: (this.K as any).Easings?.EaseIn,
             scaleX: 0, scaleY: 0, opacity: 0,
             onFinish: () => { done++; if (done >= total) onAllDone(); },
           }).play();
         });
       }
 
+      if ((e.key === 'f' || e.key === 'F') && !inInput && !e.ctrlKey && !e.metaKey) {
+        this.zoomToFit();
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !inInput) {
+        e.preventDefault();
+        this.selectAll();
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault(); this.saveViewport();
+      }
+
+      if (e.key === 'Escape' && !inInput) {
+        this.clearSelectionVisuals();
+        this.selectedGroups = [];
+        this.selectedNodeId = null;
+        this.selectionService.clear();
+        this.sidebarService.close();
+        this.edgeRenderer?.deselectAll();
+        this.scheduleDraw();
       }
     });
   }
@@ -1117,127 +1267,148 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // Inline text editing
   // ─────────────────────────────────────────────
 
-  startEditAtPointer(node: any, textNode: Konva.Text, pointer: { x: number; y: number }): void {
+  startEditAtPointer(node: any, textNode: Konva.Text, stagePtr: { x: number; y: number }): void {
     if (this.activeInput) return;
     const transform = textNode.getAbsoluteTransform().copy();
     transform.invert();
-    const local = transform.point(pointer);
-    this.caretIndex = Math.min(this.getCharIndex(textNode, local), textNode.text().length);
-    this.startEditing(node, textNode);
+    const local = transform.point(stagePtr);
+    const charIndex = Math.min(this.getCharIndex(textNode, local), textNode.text().length);
+    this.openEditor(node, textNode, charIndex);
   }
 
-  private startEditing(node: any, textNode: Konva.Text): void {
+  private openEditor(node: any, textNode: Konva.Text, charIndex = 0): void {
     if (this.activeInput) return;
+
     this.editingNodeId = node.id;
+    this.editingTextNode = textNode;
 
-    const textarea = document.createElement('textarea');
-    textarea.value = textNode.text();
-
-    const textPos = textNode.getAbsolutePosition();
-    const stageBox = this.stage.container().getBoundingClientRect();
     const scale = this.stage.scaleX();
 
-    Object.assign(textarea.style, {
-      position: 'absolute',
-      left: `${stageBox.left + this.stage.x() + textPos.x * scale}px`,
-      top: `${stageBox.top + this.stage.y() + textPos.y * scale}px`,
-      width: `${textNode.width() * scale}px`,
-      height: `${textNode.height() * scale}px`,
-      fontSize: `${textNode.fontSize() * scale}px`,
-      lineHeight: textNode.lineHeight().toString(),
-      fontFamily: textNode.fontFamily(),
+    const computeRect = () => {
+      const stageBox = this.stage.container().getBoundingClientRect();
+      const pos = textNode.getAbsolutePosition();
+      return {
+        left:   stageBox.left + pos.x,
+        top:    stageBox.top  + pos.y,
+        width:  textNode.width() * this.stage.scaleX(),
+        fontSize: textNode.fontSize() * this.stage.scaleX(),
+      };
+    };
+
+    const r = computeRect();
+    const minHeight = textNode.fontSize() * scale * 1.5;
+
+    const originalText = textNode.text();
+    textNode.hide();
+    this.layer.batchDraw();
+
+    const ta = document.createElement('textarea');
+    ta.value = originalText;
+
+    Object.assign(ta.style, {
+      position:   'fixed',
+      left:       `${r.left}px`,
+      top:        `${r.top}px`,
+      width:      `${r.width}px`,
+      height:     `${minHeight}px`,
+      fontSize:   `${r.fontSize}px`,
+      lineHeight: `${textNode.lineHeight()}`,
+      fontFamily: textNode.fontFamily() || 'Inter, sans-serif',
+      fontWeight: (textNode.fontStyle() || '').includes('bold') ? 'bold' : 'normal',
+      textAlign:  textNode.align() || 'left',
+      color:      (textNode.fill() as string) || '#1f2937',
+      caretColor: (textNode.fill() as string) || '#1f2937',
       padding: '0', margin: '0', border: 'none', outline: 'none',
-      background: 'transparent', color: 'transparent', caretColor: 'black',
-      resize: 'none', overflow: 'hidden', zIndex: '9999',
+      background: 'transparent', resize: 'none', overflow: 'hidden',
+      zIndex: '9999', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     });
 
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.setSelectionRange(this.caretIndex, this.caretIndex);
-    this.activeInput = textarea;
-    this.drawCaret(textNode);
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.setSelectionRange(charIndex, charIndex);
+    this.activeInput = ta;
 
-    textarea.addEventListener('input', () => {
-      textNode.text(textarea.value);
-      this.caretIndex = textarea.selectionStart || 0;
-      this.drawCaret(textNode);
+    const autoExpand = () => {
+      ta.style.height = 'auto';
+      const scrollH = ta.scrollHeight;
+      ta.style.height = `${scrollH}px`;
+      const worldH = scrollH / this.stage.scaleX();
+      const bg = (node._group as Konva.Group | null)?.findOne('.node-bg') as Konva.Rect | undefined;
+      if (bg && worldH > (node.height ?? 0)) {
+        bg.height(worldH);
+        node.height = worldH;
+      }
+    };
+
+    autoExpand();
+
+    ta.addEventListener('input', () => {
+      textNode.text(ta.value);
+      autoExpand();
       this.scheduleDraw();
     });
-    textarea.addEventListener('keydown', () => {
-      setTimeout(() => { this.caretIndex = textarea.selectionStart || 0; this.drawCaret(textNode); }, 0);
+
+    ta.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { ta.value = originalText; textNode.text(originalText); ta.blur(); }
     });
-    textarea.addEventListener('blur', () => this.finishEditing(node, textNode));
+
+    ta.addEventListener('blur', () => this.finishEditing(node, textNode));
+  }
+
+  private updateEditorPosition(): void {
+    if (!this.activeInput || !this.editingTextNode) return;
+    const stageBox = this.stage.container().getBoundingClientRect();
+    const scale = this.stage.scaleX();
+    const pos = this.editingTextNode.getAbsolutePosition();
+    Object.assign(this.activeInput.style, {
+      left:     `${stageBox.left + pos.x}px`,
+      top:      `${stageBox.top  + pos.y}px`,
+      width:    `${this.editingTextNode.width() * scale}px`,
+      fontSize: `${this.editingTextNode.fontSize() * scale}px`,
+    });
   }
 
   finishEditing(node: any, textNode: Konva.Text | null | undefined): void {
-    if (!node || !textNode) { this.editingNodeId = null; return; }
-    node.title = textNode.text();
-    this.activeInput?.remove();
-    this.activeInput = null;
-    this.caretNode?.destroy();
-    this.caretNode = null;
-    textNode.show();
-    this.editingNodeId = null;
-    this.nodeService.updateContent({ id: node.id, title: node.title }).subscribe();
-    this.clearCaret();
-    this.layer.batchDraw();
-  }
-
-  private drawCaret(textNode: Konva.Text): void {
-    this.caretNode?.destroy();
-    const text = textNode.text();
-    const lineHeight = textNode.fontSize() * textNode.lineHeight();
-    let cx = textNode.align() === 'center'
-      ? (textNode.width() - textNode.measureSize(text).width) / 2 : 0;
-    let cy = 0;
-
-    for (let i = 0; i < this.caretIndex; i++) {
-      const char = text[i];
-      if (char === '\n') { cy += lineHeight; cx = 0; continue; }
-      const w = textNode.measureSize(char).width;
-      if (cx + w > textNode.width()) { cy += lineHeight; cx = 0; }
-      cx += w;
+    if (!node || !textNode) {
+      this.editingNodeId = null;
+      this.editingTextNode = null;
+      return;
     }
-
-    const x = textNode.x() + cx + 1.5;
-    const y = textNode.y() + cy;
-    this.caretNode = new this.K.Line({
-      points: [x, y, x, y + textNode.fontSize()],
-      stroke: 'black', strokeWidth: 1,
-    });
-    (textNode.getParent() as Konva.Group).add(this.caretNode);
-  }
-
-  private clearCaret(): void {
-    this.caretNode?.destroy(); this.caretNode = null;
+    if (!this.activeInput) return;
+    this._editFinishedAt = Date.now();
+    node.title = textNode.text();
+    const input = this.activeInput;
+    this.activeInput = null;
+    this.editingTextNode = null;
+    this.editingNodeId = null;
+    input.remove();
+    textNode.show();
+    this.nodeService.updateContent({ id: node.id, title: node.title }).subscribe();
     this.layer.batchDraw();
   }
 
   private getCharIndex(textNode: Konva.Text, pos: { x: number; y: number }): number {
-    const lines = (textNode as any).textArr;
-    const lineHeight = textNode.fontSize() * textNode.lineHeight();
-    let index = 0, currentY = 0;
-
+    const lines = (textNode as any).textArr as { text: string }[] | undefined;
+    if (!lines?.length) return textNode.text().length;
+    const lineH = textNode.fontSize() * textNode.lineHeight();
+    let index = 0, y = 0;
     for (const line of lines) {
-      const lineText = line.text;
-      let startX = 0;
-      if (textNode.align() === 'center') startX = (textNode.width() - textNode.measureSize(lineText).width) / 2;
-      if (textNode.align() === 'right') startX = textNode.width() - textNode.measureSize(lineText).width;
-
-      if (pos.y >= currentY && pos.y <= currentY + lineHeight) {
-        let l = 0, r = lineText.length;
-        while (l < r) {
-          const m = Math.floor((l + r) / 2);
-          if (startX + textNode.measureSize(lineText.slice(0, m)).width < pos.x) l = m + 1; else r = m;
+      const t = line.text;
+      let sx = 0;
+      if (textNode.align() === 'center') sx = (textNode.width() - textNode.measureSize(t).width) / 2;
+      if (textNode.align() === 'right')  sx = textNode.width()  - textNode.measureSize(t).width;
+      if (pos.y >= y && pos.y < y + lineH) {
+        let lo = 0, hi = t.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          sx + textNode.measureSize(t.slice(0, mid)).width < pos.x ? (lo = mid + 1) : (hi = mid);
         }
-        const p = Math.abs(pos.x - (startX + textNode.measureSize(lineText.slice(0, l - 1)).width));
-        const c = Math.abs(pos.x - (startX + textNode.measureSize(lineText.slice(0, l)).width));
-        return index + Math.max(0, p < c ? l - 1 : l);
+        const wL = lo > 0 ? textNode.measureSize(t.slice(0, lo - 1)).width : 0;
+        const wR = textNode.measureSize(t.slice(0, lo)).width;
+        return index + Math.max(0, Math.abs(pos.x - (sx + wL)) < Math.abs(pos.x - (sx + wR)) ? lo - 1 : lo);
       }
-
-      index += lineText.length;
-      if (lines.length > 1) index += 1;
-      currentY += lineHeight;
+      index += t.length + (lines.length > 1 ? 1 : 0);
+      y += lineH;
     }
     return textNode.text().length;
   }
@@ -1282,7 +1453,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.container.nativeElement.style.backgroundSize = `${size}px ${size}px`;
   }
 
-  openDocument(node: any): void { this.layoutService.openEditor(node); }
+  openDocument(node: any): void { this.ngZone.run(() => this.layoutService.openEditor(node)); }
 
   handleEditorClose(updatedDoc: any): void {
     this.nodeService.updateContent({
@@ -1299,6 +1470,195 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const bg = group.findOne('.node-bg') as Konva.Rect;
     if (bg) { bg.stroke('#3b82f6'); bg.strokeWidth(2); }
     this.scheduleDraw();
+  }
+
+  // ─────────────────────────────────────────────
+  // Zoom-to-fit
+  // ─────────────────────────────────────────────
+
+  zoomToFit(): void {
+    if (!this.stage || this.nodes.length === 0) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    this.nodes.forEach(n => {
+      const g = n._group as Konva.Group;
+      if (!g) return;
+      const x = g.x(), y = g.y(), w = n.width || 180, h = n.height || 100;
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+    });
+    if (!isFinite(minX)) return;
+    const PAD = 80, cw = this.stage.width(), ch = this.stage.height();
+    const scale = Math.max(0.2, Math.min(1.5, Math.min(cw / (maxX - minX + PAD * 2), ch / (maxY - minY + PAD * 2))));
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    this.animateViewport(cw / 2 - cx * scale, ch / 2 - cy * scale, scale);
+  }
+
+  private animateViewport(targetX: number, targetY: number, targetScale: number): void {
+    if (this._fitAnimRaf) cancelAnimationFrame(this._fitAnimRaf);
+    const startX = this.stage.x(), startY = this.stage.y(), startS = this.stage.scaleX();
+    const t0 = performance.now(), dur = 380;
+    this.layer.listening(false);
+    this.setShadowsEnabled(false);
+    const tick = (now: number) => {
+      const t = Math.min((now - t0) / dur, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const sc = startS + (targetScale - startS) * ease;
+      this.stage.scale({ x: sc, y: sc });
+      this.stage.position({ x: startX + (targetX - startX) * ease, y: startY + (targetY - startY) * ease });
+      this.stage.batchDraw();
+      this.updateGrid();
+      this.scheduleMinimapDraw();
+      if (t < 1) { this._fitAnimRaf = requestAnimationFrame(tick); return; }
+      this._fitAnimRaf = null;
+      this.layer.listening(true);
+      this.setShadowsEnabled(true);
+      this.layer.batchDraw();
+      this.viewportSave$.next();
+      this.showZoomToast(Math.round(targetScale * 100));
+    };
+    this._fitAnimRaf = requestAnimationFrame(tick);
+  }
+
+  // ─────────────────────────────────────────────
+  // Select all
+  // ─────────────────────────────────────────────
+
+  private selectAll(): void {
+    this.clearSelectionVisuals();
+    this.selectedGroups = [];
+    this.nodes.forEach(n => {
+      const g = n._group as Konva.Group;
+      if (!g) return;
+      g.setAttr('selected', true);
+      this.selectedGroups.push(g);
+    });
+    if (this.nodes.length > 0) {
+      this.selectedNodeId = this.nodes[0].id;
+      this.selectionService.select(this.nodes[0]);
+      this.sidebarService.open('nodes');
+    }
+    this.updateSelectionStyles();
+    this.edgeRenderer?.deselectAll();
+    this.scheduleDraw();
+  }
+
+  // ─────────────────────────────────────────────
+  // Minimap
+  // ─────────────────────────────────────────────
+
+  private initMinimap(): void {
+    const c = document.createElement('canvas');
+    c.width = 180; c.height = 130;
+    Object.assign(c.style, {
+      position: 'fixed', bottom: '20px', right: '20px',
+      width: '180px', height: '130px',
+      borderRadius: '10px',
+      background: 'rgba(15,23,42,0.9)',
+      border: '1px solid rgba(99,102,241,0.3)',
+      boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
+      backdropFilter: 'blur(12px)',
+      zIndex: '50',
+      cursor: 'crosshair',
+      opacity: '0',
+      transition: 'opacity 0.4s ease',
+      pointerEvents: 'none',
+    });
+    document.body.appendChild(c);
+    this.minimapCanvas = c;
+
+    c.addEventListener('mouseenter', () => { c.style.border = '1px solid rgba(99,102,241,0.7)'; this.showMinimap(); });
+    c.addEventListener('mouseleave', () => { c.style.border = '1px solid rgba(99,102,241,0.3)'; });
+
+    c.addEventListener('click', (ev) => {
+      const r = c.getBoundingClientRect();
+      const mx = ((ev.clientX - r.left) / r.width) * c.width;
+      const my = ((ev.clientY - r.top) / r.height) * c.height;
+      const worldX = (mx - this._minimapOffX) / this._minimapScale;
+      const worldY = (my - this._minimapOffY) / this._minimapScale;
+      const sc = this.stage.scaleX();
+      this.animateViewport(this.stage.width() / 2 - worldX * sc, this.stage.height() / 2 - worldY * sc, sc);
+    });
+
+    this.scheduleMinimapDraw();
+  }
+
+  scheduleMinimapDraw(): void {
+    if (this.minimapRaf) return;
+    this.minimapRaf = requestAnimationFrame(() => { this.minimapRaf = null; this.drawMinimap(); });
+  }
+
+  private showMinimap(): void {
+    if (!this.minimapCanvas) return;
+    this.minimapCanvas.style.opacity = '1';
+    this.minimapCanvas.style.pointerEvents = 'auto';
+    clearTimeout(this._minimapHideTimer);
+    this._minimapHideTimer = setTimeout(() => {
+      if (this.minimapCanvas) {
+        this.minimapCanvas.style.opacity = '0';
+        this.minimapCanvas.style.pointerEvents = 'none';
+      }
+    }, 3000);
+  }
+
+  private drawMinimap(): void {
+    const canvas = this.minimapCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    if (this.nodes.length === 0) return;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    this.nodes.forEach(n => {
+      const g = n._group as any;
+      if (!g) return;
+      const x = g.x(), y = g.y(), w = n.width || 180, h = n.height || 100;
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+    });
+    if (!isFinite(minX)) return;
+
+    const PAD = 14;
+    const worldW = maxX - minX + PAD * 2, worldH = maxY - minY + PAD * 2;
+    const sc = Math.min((W - 4) / worldW, (H - 4) / worldH);
+    const offX = (W - worldW * sc) / 2 - (minX - PAD) * sc;
+    const offY = (H - worldH * sc) / 2 - (minY - PAD) * sc;
+    this._minimapScale = sc;
+    this._minimapOffX = offX;
+    this._minimapOffY = offY;
+
+    const typeColor: Record<string, string> = {
+      note: '#fbbf24', todo: '#818cf8', column: '#64748b', document: '#60a5fa',
+    };
+
+    this.nodes.forEach(n => {
+      const g = n._group as any;
+      if (!g) return;
+      const x = g.x() * sc + offX, y = g.y() * sc + offY;
+      const w = Math.max((n.width || 180) * sc, 2), h = Math.max((n.height || 100) * sc, 2);
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = n.color || typeColor[(n.type ?? '').toLowerCase()] || '#6366f1';
+      ctx.beginPath();
+      const rr = (ctx as any).roundRect?.bind(ctx);
+      if (rr) rr(x, y, w, h, 2); else ctx.rect(x, y, w, h);
+      ctx.fill();
+    });
+
+    const vx = (-this.stage.x() / this.stage.scaleX()) * sc + offX;
+    const vy = (-this.stage.y() / this.stage.scaleY()) * sc + offY;
+    const vw = (this.stage.width() / this.stage.scaleX()) * sc;
+    const vh = (this.stage.height() / this.stage.scaleY()) * sc;
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(99,102,241,0.1)';
+    ctx.strokeStyle = '#6366f1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const rr2 = (ctx as any).roundRect?.bind(ctx);
+    if (rr2) rr2(vx, vy, vw, vh, 3); else ctx.rect(vx, vy, vw, vh);
+    ctx.fill(); ctx.stroke();
   }
 
   showZoomToast(percent: number): void {

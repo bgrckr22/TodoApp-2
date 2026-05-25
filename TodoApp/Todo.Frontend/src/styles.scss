@@ -158,6 +158,44 @@ $gutter: 1rem; //for primeflex grid system
   }
 }
 
+.edit-gear-btn {
+  animation: gear-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.edit-gear-btn i {
+  animation: gear-spin-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gear-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.7);
+    filter: blur(4px);
+  }
+  60% {
+    transform: translateY(-4px) scale(1.05);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gear-spin-enter {
+  0% {
+    transform: rotate(-150deg) scale(0.5);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(12deg) scale(1.1);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
 /* 🔥 sidebar item animasyonu */
 .gear-btn,
 .plus-btn {

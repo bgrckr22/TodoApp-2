@@ -10,6 +10,11 @@ namespace Todo.Backend.Domain.Dtos
         public Guid? SourceNodeId { get; set; }
         public Guid? TargetNodeId { get; set; }
 
+        public double? SourceX { get; set; }
+        public double? SourceY { get; set; }
+        public double? TargetX { get; set; }
+        public double? TargetY { get; set; }
+
         public string? Color { get; set; }
         public string? Label { get; set; }
 

@@ -13,6 +13,11 @@ namespace Todo.Backend.Domain.Entities
         public Guid? TargetNodeId { get; set; }
         public Node? TargetNode { get; set; }
 
+        public double? SourceX { get; set; }
+        public double? SourceY { get; set; }
+        public double? TargetX { get; set; }
+        public double? TargetY { get; set; }
+
         public string? Color { get; set; }
         public string? Label { get; set; }
 

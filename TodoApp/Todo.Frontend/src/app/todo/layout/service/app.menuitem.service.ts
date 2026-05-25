@@ -11,6 +11,9 @@ export class MenuItemService {
   private draggingTool = new BehaviorSubject<NodeType | null>(null);
   draggingTool$ = this.draggingTool.asObservable();
 
+  private draggingEdge = new BehaviorSubject<boolean>(false);
+  draggingEdge$ = this.draggingEdge.asObservable();
+
   setTool(tool: NodeType) {
     this.selectedTool.next(tool);
   }
@@ -21,5 +24,13 @@ export class MenuItemService {
 
   stopDrag() {
     this.draggingTool.next(null);
+  }
+
+  startEdgeDrag() {
+    this.draggingEdge.next(true);
+  }
+
+  stopEdgeDrag() {
+    this.draggingEdge.next(false);
   }
 }

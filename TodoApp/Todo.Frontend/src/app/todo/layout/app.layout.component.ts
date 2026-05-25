@@ -9,6 +9,7 @@ import { MenuItemService } from './service/app.menuitem.service';
 import { SidebarService } from './service/app.sidebar.service';
 import { SelectionService } from '../node/service/selection.service';
 import { NodeService } from '../node/service/node.service';
+import { EdgeSelectionService } from '../edge/services/edge-selection.service';
 
 @Component({
     selector: 'app-layout',
@@ -23,6 +24,7 @@ export class AppLayoutComponent implements OnDestroy {
     selectedTool: NodeType | null = null;
     profileMenuOutsideClickListener: any;
     isNodeSelected: boolean = false;
+    isEdgeSelected: boolean = false;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
@@ -34,9 +36,9 @@ export class AppLayoutComponent implements OnDestroy {
         private nodeService: NodeService,
         private sidebarService: SidebarService,
         private selectionService: SelectionService,
+        private edgeSelectionService: EdgeSelectionService,
         public renderer: Renderer2,
         public router: Router,
-
     ) {
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
@@ -72,21 +74,25 @@ export class AppLayoutComponent implements OnDestroy {
                 this.hideProfileMenu();
             });
         this.selectionService.selectedNode$.subscribe(node => {
-
             this.isNodeSelected = !!node;
-
             if (node) {
                 this.sidebarService.open('nodes');
-            } else if (this.activeSidebar === 'nodes') {
-                this.sidebarService.open('tools');
             } else {
                 this.sidebarService.close();
             }
-
         });
 
         this.sidebarService.sidebar$.subscribe((s: any) => {
             this.activeSidebar = s;
+        });
+
+        this.edgeSelectionService.selectedEdge$.subscribe(edge => {
+            this.isEdgeSelected = !!edge;
+            if (edge) {
+                this.sidebarService.open('edges');
+            } else if (this.activeSidebar === 'edges') {
+                this.sidebarService.close();
+            }
         });
     }
 
@@ -107,6 +113,10 @@ export class AppLayoutComponent implements OnDestroy {
         if (target.closest('.sidebar-mini')) return;
 
         this.activeSidebar = null;
+    }
+
+    startEdgeDrag() {
+        this.menuItemService.startEdgeDrag();
     }
 
     select(type: NodeType) {

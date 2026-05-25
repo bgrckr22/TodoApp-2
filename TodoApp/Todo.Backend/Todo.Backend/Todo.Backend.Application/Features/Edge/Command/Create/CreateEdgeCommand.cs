@@ -13,6 +13,10 @@ namespace Todo.Backend.Application.Features.Edge.Command.Create
          Guid? TargetNodeId,
          string? Color,
          string? Label,
+         double? SourceX,
+         double? SourceY,
+         double? TargetX,
+         double? TargetY,
          bool ArrowStart,
          bool ArrowEnd,
          int Style,
@@ -29,11 +33,12 @@ namespace Todo.Backend.Application.Features.Edge.Command.Create
             CreateEdgeCommand request,
             CancellationToken cancellationToken)
         {
-            bool sourceExists = await nodeRepository.AnyAsync(
+            // Skip DB check when nodeId is null (floating endpoint uses X/Y coords)
+            bool sourceExists = !request.SourceNodeId.HasValue || await nodeRepository.AnyAsync(
                 n => n.Id == request.SourceNodeId && n.IsActive,
                 cancellationToken);
 
-            bool targetExists = await nodeRepository.AnyAsync(
+            bool targetExists = !request.TargetNodeId.HasValue || await nodeRepository.AnyAsync(
                 n => n.Id == request.TargetNodeId && n.IsActive,
                 cancellationToken);
 
@@ -52,7 +57,10 @@ namespace Todo.Backend.Application.Features.Edge.Command.Create
 
                 Color = request.Color,
                 Label = request.Label,
-
+                SourceX = request.SourceX,
+                SourceY = request.SourceY,
+                TargetX = request.TargetX,
+                TargetY = request.TargetY,
                 ArrowStart = request.ArrowStart,
                 ArrowEnd = request.ArrowEnd,
 
