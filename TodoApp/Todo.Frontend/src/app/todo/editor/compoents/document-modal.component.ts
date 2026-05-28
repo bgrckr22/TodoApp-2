@@ -1,7 +1,10 @@
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   AfterViewInit,
   ElementRef,
+  NgZone,
   ViewChild,
   Input,
   Output,
@@ -18,7 +21,8 @@ import TextAlign from '@tiptap/extension-text-align';
   selector: 'app-document-modal',
   templateUrl: './document-modal.component.html',
   styleUrls: ['./document-modal.component.scss'],
-  encapsulation: ViewEncapsulation.None
+  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentModalComponent implements AfterViewInit, OnDestroy {
 
@@ -29,6 +33,8 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
 
   editor: Editor | null = null;
 
+  constructor(private cdr: ChangeDetectorRef, private ngZone: NgZone) {}
+
   ngAfterViewInit() {
     setTimeout(() => {
       this.editor = new Editor({
@@ -36,15 +42,15 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
         extensions: [
           StarterKit,
           Underline,
-          TextAlign.configure({
-            types: ['heading', 'paragraph'],
-          }),
+          TextAlign.configure({ types: ['heading', 'paragraph'] }),
         ],
         content: this.doc?.content || '',
-        onUpdate: () => this.autoSave(),
+        onUpdate: () => this.ngZone.run(() => { this.autoSave(); this.cdr.markForCheck(); }),
+        onSelectionUpdate: () => this.ngZone.run(() => this.cdr.markForCheck()),
       });
 
       this.editor.commands.focus('end');
+      this.cdr.markForCheck();
     });
   }
 

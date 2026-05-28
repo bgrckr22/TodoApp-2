@@ -35,6 +35,7 @@ export class EdgeRenderer {
   private draft: DraftEdge | null = null;
   private selectedEdgeId: string | null = null;
   private stageWired = false;
+  private _draftRaf: number | null = null;
 
   private edges: Edge[];
   private edgeUpdateSub: any;
@@ -222,6 +223,7 @@ export class EdgeRenderer {
 
   destroy(): void {
     this.edgeUpdateSub?.unsubscribe();
+    if (this._draftRaf) { cancelAnimationFrame(this._draftRaf); this._draftRaf = null; }
     this.edgeGroups.forEach(g => g.destroy());
     this.triggerDots.forEach(d => d.destroy());
     this.snapDots.forEach(d => d.destroy());
@@ -452,37 +454,50 @@ export class EdgeRenderer {
 
     stage.on('mousemove.edgedraft', () => {
       if (!this.draft) return;
-      const layer = this.cb.getLayer();
-      const pos = stage.getPointerPosition(); if (!pos) return;
-      const scale = stage.scaleX();
-      const wx = (pos.x - stage.x()) / scale;
-      const wy = (pos.y - stage.y()) / scale;
-      const srcNode = this.cb.getNodeMap().get(this.draft.sourceNodeId); if (!srcNode) return;
+      if (this._draftRaf) return;
+      this._draftRaf = requestAnimationFrame(() => {
+        this._draftRaf = null;
+        if (!this.draft) return;
+        const layer = this.cb.getLayer();
+        const pos = stage.getPointerPosition(); if (!pos) return;
+        const scale = stage.scaleX();
+        const wx = (pos.x - stage.x()) / scale;
+        const wy = (pos.y - stage.y()) / scale;
+        const srcNode = this.cb.getNodeMap().get(this.draft.sourceNodeId); if (!srcNode) return;
 
-      let snapped = false, snapX = wx, snapY = wy;
-      snapNodeId = null;
+        let snapped = false, snapX = wx, snapY = wy;
+        const prevSnapNodeId = snapNodeId;
+        snapNodeId = null;
 
-      this.cb.getNodeMap().forEach((n, nid) => {
-        if (nid === this.draft!.sourceNodeId) return;
-        const ap = this.anchorWorldPos(n, 'left');
-        const dist = Math.hypot(ap.x - wx, ap.y - wy);
-        if (dist < SNAP_DIST) { snapX = ap.x; snapY = ap.y; snapNodeId = nid; snapped = true; }
+        // Iterate array snapshot — faster than Map.forEach with closure overhead
+        for (const [nid, n] of this.cb.getNodeMap()) {
+          if (nid === this.draft.sourceNodeId) continue;
+          const ap = this.anchorWorldPos(n, 'left');
+          if (Math.hypot(ap.x - wx, ap.y - wy) < SNAP_DIST) {
+            snapX = ap.x; snapY = ap.y; snapNodeId = nid; snapped = true; break;
+          }
+        }
+
+        // Only repaint dots that changed state
+        if (snapNodeId !== prevSnapNodeId) {
+          if (prevSnapNodeId) {
+            const d = this.snapDots.get(prevSnapNodeId);
+            if (d) { d.fill('#fff'); d.stroke(EDGE_COLOR); d.radius(DOT_RADIUS + 1); }
+          }
+          if (snapNodeId) {
+            const d = this.snapDots.get(snapNodeId);
+            if (d) { d.fill(EDGE_SEL_COLOR); d.stroke(EDGE_SEL_COLOR); d.radius(DOT_RADIUS + 4); }
+          }
+        }
+
+        const start = this.anchorWorldPos(srcNode, 'right');
+        const end = { x: snapX, y: snapY };
+        const pts = this.buildBezierPoints(start, 'right', end, snapped ? 'left' : this.guessTargetSide(start, end));
+        this.draft.line.points(pts);
+        this.draft.line.stroke(snapped ? EDGE_SEL_COLOR : EDGE_COLOR);
+        this.draft.line.fill(snapped ? EDGE_SEL_COLOR : EDGE_COLOR);
+        layer.batchDraw();
       });
-
-      this.snapDots.forEach((dot, nid) => {
-        const isSnap = snapped && nid === snapNodeId;
-        dot.fill(isSnap ? EDGE_SEL_COLOR : '#fff');
-        dot.stroke(isSnap ? EDGE_SEL_COLOR : EDGE_COLOR);
-        dot.radius(isSnap ? DOT_RADIUS + 4 : DOT_RADIUS + 1);
-      });
-
-      const start = this.anchorWorldPos(srcNode, 'right');
-      const end = { x: snapX, y: snapY };
-      const pts = this.buildBezierPoints(start, 'right', end, snapped ? 'left' : this.guessTargetSide(start, end));
-      this.draft.line.points(pts);
-      this.draft.line.stroke(snapped ? EDGE_SEL_COLOR : EDGE_COLOR);
-      this.draft.line.fill(snapped ? EDGE_SEL_COLOR : EDGE_COLOR);
-      layer.batchDraw();
     });
 
     stage.on('mouseup.edgedraft', () => {
@@ -669,7 +684,7 @@ export class EdgeRenderer {
       width: w, height: h, fill: '#fff',
       stroke: hasLabel ? '#e5e7eb' : '#d1d5db', strokeWidth: 1,
       cornerRadius: 6, shadowColor: '#000', shadowBlur: 4, shadowOpacity: 0.08,
-      dash: hasLabel ? [] : [4, 3], name: 'edge-label-bg',
+      dash: hasLabel ? [] : [4, 3], name: 'edge-label-bg', perfectDrawEnabled: false,
     });
     grp.add(bg, txt);
   }

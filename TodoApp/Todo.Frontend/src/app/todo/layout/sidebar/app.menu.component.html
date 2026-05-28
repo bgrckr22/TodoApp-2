@@ -24,7 +24,7 @@
     </div>
 
     <div class="project-list">
-      <div class="project-card" *ngFor="let project of projects" (click)="$event.stopPropagation()">
+      <div class="project-card" *ngFor="let project of projects; trackBy: trackProject" (click)="$event.stopPropagation()">
         <div class="project-header" (click)="toggleProject(project.id)">
           <div class="project-left">
             <i class="pi pi-briefcase"></i>
@@ -40,7 +40,11 @@
             </i>
           </div>
         </div>
-        <div class="context-menu" *ngIf="openedMenuId === project.id">
+        <div class="context-menu fixed-menu"
+          *ngIf="openedMenuId === project.id && menuAnchor"
+          [style.top.px]="menuAnchor.top"
+          [style.left.px]="menuAnchor.left"
+          (click)="$event.stopPropagation()">
           <button class="new" (click)="createBoard(project.id)">
             <i class="pi pi-plus"></i>
             <span>New Board</span>
@@ -56,16 +60,37 @@
         </div>
         <div class="board-wrapper" [class.expanded]="isExpanded(project.id)">
           <div class="board-list">
-            <div class="board-item" *ngFor="let board of project.boards" [class.active]="activeBoardId === board.id"
-              (click)="openBoard(board)">
-              <i class="pi pi-table"></i>
-              <span>
-                {{ board.name }}
-              </span>
-            </div>
+            <ng-container *ngFor="let board of project.boards; trackBy: trackBoard">
+              <div class="board-item"
+                [class.active]="activeBoardId === board.id"
+                [class.menu-open]="openedBoardMenuId === board.id"
+                (click)="openBoard(board)">
+                <i class="pi pi-table"></i>
+                <span class="board-name">{{ board.name }}</span>
+                <button class="icon-btn board-menu-btn" (click)="toggleBoardMenu(board, project.id, $event)">
+                  <i class="pi pi-ellipsis-v"></i>
+                </button>
+              </div>
+            </ng-container>
           </div>
         </div>
       </div>
     </div>
   </div>
+</div>
+
+<!-- Board context menu — rendered at root to avoid transform/overflow clipping -->
+<div class="context-menu fixed-menu"
+  *ngIf="openedBoardMenuId && boardMenuAnchor"
+  [style.top.px]="boardMenuAnchor.top"
+  [style.left.px]="boardMenuAnchor.left"
+  (click)="$event.stopPropagation()">
+  <button class="edit" (click)="editBoard()">
+    <i class="pi pi-pencil"></i>
+    <span>Edit</span>
+  </button>
+  <button class="danger" (click)="deleteBoard()">
+    <i class="pi pi-trash"></i>
+    <span>Delete</span>
+  </button>
 </div>

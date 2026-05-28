@@ -18,6 +18,7 @@ import { LayoutService } from '../../../layout/service/app.layout.service';
 import { ProjectService } from '../../service/project.service';
 import { EdgeService } from '../../../edge/services/edge.service';
 import { EdgeSelectionService } from '../../../edge/services/edge-selection.service';
+import { ThemeService } from '../../../service/theme.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
@@ -105,6 +106,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ── Performance ───────────────────────────────
   private rafHandle: number | null = null;
+  private _gridRaf: number | null = null;
   private viewportSave$ = new Subject<void>();
   private draggedGroups = new Set<Konva.Group>();
 
@@ -135,6 +137,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ── Board state ───────────────────────────────
   private _boardInitialized = false;
   private _fitAnimRaf: number | null = null;
+  private _bulkSelectMode = false;
 
   constructor(
     private boardService: BoardService,
@@ -146,7 +149,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     private sidebarService: SidebarService,
     private layoutService: LayoutService,
     private projectService: ProjectService,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    public themeService: ThemeService
   ) { }
 
 
@@ -221,12 +225,42 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       })
     );
 
+    this.subs.add(
+      this.layoutService.editorDoc$.subscribe(doc => {
+        this.ngZone.runOutsideAngular(() => {
+          if (doc) {
+            this.layer?.listening(false);
+            this.setShadowsEnabled(false);
+          } else {
+            this.layer?.listening(true);
+            this.setShadowsEnabled(true);
+            this.scheduleDraw();
+          }
+        });
+      })
+    );
+
+    this.subs.add(
+      this.themeService.changed$.subscribe(isDark => {
+        this.ngZone.runOutsideAngular(() => {
+          NodeRenderer.isDark = isDark;
+          this.nodes.forEach(n => NodeRenderer.recolorGroup(n));
+          this.updateGrid();
+          this.layer?.batchDraw();
+        });
+      })
+    );
+
+    // Sync initial theme state with renderer
+    NodeRenderer.isDark = this.themeService.isDark;
+
     this.projectService.loadProjects().subscribe();
   }
 
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
+    if (this._gridRaf) cancelAnimationFrame(this._gridRaf);
     if (this._fitAnimRaf) cancelAnimationFrame(this._fitAnimRaf);
     if (this.minimapRaf) cancelAnimationFrame(this.minimapRaf);
     clearTimeout(this._minimapHideTimer);
@@ -302,8 +336,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.rafHandle = requestAnimationFrame(() => { this.layer?.batchDraw(); this.rafHandle = null; });
   }
 
+  private scheduleGridUpdate(): void {
+    if (this._gridRaf) return;
+    this._gridRaf = requestAnimationFrame(() => { this._gridRaf = null; this.updateGrid(); });
+  }
+
   private setShadowsEnabled(enabled: boolean): void {
     this.layer?.find('.node-bg').forEach((s: any) => s.shadowEnabled(enabled));
+    this.layer?.find('.edge-label-bg').forEach((s: any) => s.shadowEnabled(enabled));
   }
 
   private patchNode(updated: Partial<any>): void {
@@ -568,7 +608,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
           for (const [id, node] of this.nodeMap.entries()) {
             if (!incomingIds.has(id)) {
-              // Remove only the visual — keep edge data so it can remount when node returns
               this.edges
                 .filter(e => e.sourceNodeId === id || e.targetNodeId === id)
                 .forEach(e => this.edgeRenderer?.removeEdgeVisual(e.id));
@@ -584,10 +623,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.nodeMap.forEach(n => this.nodes.push(n));
 
           // ── Merge edges ──────────────────────────────────────
-          // Only update edges if server returned them (avoids overwrite on node-only calls)
-          // if (incomingEdges.length > 0 || !this.edgesLoaded) {
-          //   this.edges = incomingEdges;
-          // }
 
           this.stage.position(stagePos);
           this.stage.scale({ x: stageScale, y: stageScale });
@@ -648,7 +683,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           }
           this.selectedNodeId = n.id;
           this.selectionService.select(n);
-          this.sidebarService.open('nodes');
           this.updateSelectionStyles();
           this.edgeRenderer?.deselectAll();
         },
@@ -656,10 +690,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         onDragStart: () => {
           this.isDragging = true;
           this.selectedGroups.forEach(g => this.draggedGroups.add(g));
+          this.layer.listening(false);
+          this.setShadowsEnabled(false);
         },
 
         onDragEnd: () => {
           this.isDragging = false;
+          this.layer.listening(true);
+          this.setShadowsEnabled(true);
           this.nodes.forEach(n => {
             const g = n._group as Konva.Group;
             if (!g) return;
@@ -697,6 +735,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     group.setAttr('isPrimaryDrag', false);
     node._group = group;
     node._renderer = renderer;
+    NodeRenderer.recolorGroup(node);
 
     // Entrance animation for newly created nodes (not on initial load)
     if (this._boardInitialized) {
@@ -739,6 +778,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this._globalMouseUpHandler = () => {
       if (this.isDragging) {
         this.isDragging = false;
+        this.layer.listening(true);
+        this.setShadowsEnabled(true);
         this.nodes.forEach(n => { if (n._group?.isDragging?.()) n._group.stopDrag(); });
       }
       if (this.isSelecting) this.resetSelectionBox();
@@ -760,6 +801,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }
     };
     window.addEventListener('mousemove', this._globalMouseMoveHandler);
+
+    this.updateGrid();
   }
 
 
@@ -1012,6 +1055,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
         this.stage.scale({ x: scale, y: scale });
         this.stage.position({ x: pointer.x - anchorX * scale, y: pointer.y - anchorY * scale });
+        this.clampViewport();
         this.stage.batchDraw();
         this.updateGrid();
         this.updateEditorPosition();
@@ -1057,7 +1101,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const dy = e.evt.clientY - this.panStart.y;
       this.stage.position({ x: this.stage.x() + dx, y: this.stage.y() + dy });
       this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
-      this.layer.batchDraw();
+      this.clampViewport();
+      this.scheduleGridUpdate();
+      this.scheduleDraw();
     });
     this.stage.on('mouseup', () => {
       if (!this.isPanning) return;
@@ -1079,7 +1125,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private initKeyboard(): void {
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
-      const inInput = tag === 'input' || tag === 'textarea';
+      const el = document.activeElement as HTMLElement | null;
+      const inInput = tag === 'input' || tag === 'textarea' || !!el?.isContentEditable;
+      const modalOpen = !!this.layoutService.editorDoc;
+
+      if (modalOpen) return;
 
       if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && !this.editingNodeId) {
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
@@ -1161,10 +1211,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
       if (group.getAttr('selected')) {
         bg.stroke('#3b82f6'); bg.strokeWidth(2); bg.strokeEnabled(true);
-        bg.shadowColor('#3b82f6'); bg.shadowBlur(15); bg.shadowOpacity(0.6);
+        if (!this._bulkSelectMode) { bg.shadowColor('#3b82f6'); bg.shadowBlur(15); bg.shadowOpacity(0.6); }
       } else {
         bg.strokeEnabled(false); bg.strokeWidth(0);
-        bg.shadowColor('#000'); bg.shadowBlur(10); bg.shadowOpacity(0.12);
+        if (!this._bulkSelectMode) { bg.shadowColor('#000'); bg.shadowBlur(10); bg.shadowOpacity(0.12); }
       }
     });
     this.scheduleDraw();
@@ -1449,8 +1499,65 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   updateGrid(): void {
-    const size = 20 * this.stage.scaleX();
-    this.container.nativeElement.style.backgroundSize = `${size}px ${size}px`;
+    const scale = this.stage.scaleX();
+    const size  = 20 * scale;
+    const size2 = 60 * scale;
+    const ox  = this.stage.x() % size;
+    const oy  = this.stage.y() % size;
+    const ox2 = (this.stage.x() + 30 * scale) % size2;
+    const oy2 = (this.stage.y() + 30 * scale) % size2;
+
+    // Fade dots smoothly as user zooms out (fully gone below scale 0.15)
+    const fade = Math.min(1, Math.max(0, (scale - 0.15) / 0.45));
+    const f = (v: number) => (v * fade).toFixed(3);
+
+    const img = this.themeService.isDark
+      ? `radial-gradient(circle, rgba(255,255,255,${f(0.20)}) 1px, transparent 1px),` +
+        `radial-gradient(circle, rgba(99,102,241,${f(0.09)}) 1.5px, transparent 1.5px)`
+      : `radial-gradient(circle, rgba(0,0,0,${f(0.10)}) 1px, transparent 1px),` +
+        `radial-gradient(circle, rgba(99,102,241,${f(0.06)}) 1.5px, transparent 1.5px)`;
+
+    const el = this.container.nativeElement as HTMLElement;
+    el.style.backgroundImage    = img;
+    el.style.backgroundSize     = `${size}px ${size}px, ${size2}px ${size2}px`;
+    el.style.backgroundPosition = `${ox}px ${oy}px, ${ox2}px ${oy2}px`;
+  }
+
+  /** Clamps the stage position so the node bounding box never scrolls entirely off-screen. */
+  clampViewport(): void {
+    if (!this.stage) return;
+    const scale = this.stage.scaleX();
+    const sw = this.stage.width();
+    const sh = this.stage.height();
+
+    // Minimum world extent: ~140% of the current viewport (feels bounded, not cramped)
+    let wMinX = -(sw / scale) * 0.7, wMinY = -(sh / scale) * 0.7;
+    let wMaxX =  (sw / scale) * 1.4, wMaxY =  (sh / scale) * 1.4;
+
+    for (const n of this.nodes) {
+      const g = n._group as Konva.Group | null;
+      const x = g ? g.x() : (n.positionX ?? 0);
+      const y = g ? g.y() : (n.positionY ?? 0);
+      const w = n.width ?? 200, h = n.height ?? 120;
+      const PAD = 350;
+      if (x - PAD < wMinX) wMinX = x - PAD;
+      if (y - PAD < wMinY) wMinY = y - PAD;
+      if (x + w + PAD > wMaxX) wMaxX = x + w + PAD;
+      if (y + h + PAD > wMaxY) wMaxY = y + h + PAD;
+    }
+
+    // Screen-space margins: 8% of viewport
+    const M = 0.08;
+    const maxX = sw * (1 - M) - wMinX * scale;
+    const minX = sw * M       - wMaxX * scale;
+    const maxY = sh * (1 - M) - wMinY * scale;
+    const minY = sh * M       - wMaxY * scale;
+
+    const nx = Math.max(minX, Math.min(maxX, this.stage.x()));
+    const ny = Math.max(minY, Math.min(maxY, this.stage.y()));
+    if (nx !== this.stage.x() || ny !== this.stage.y()) {
+      this.stage.position({ x: nx, y: ny });
+    }
   }
 
   openDocument(node: any): void { this.ngZone.run(() => this.layoutService.openEditor(node)); }
@@ -1514,6 +1621,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.setShadowsEnabled(true);
       this.layer.batchDraw();
       this.viewportSave$.next();
+      this.viewportChange$.next();
       this.showZoomToast(Math.round(targetScale * 100));
     };
     this._fitAnimRaf = requestAnimationFrame(tick);
@@ -1526,6 +1634,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private selectAll(): void {
     this.clearSelectionVisuals();
     this.selectedGroups = [];
+    this._bulkSelectMode = true;
+    this.layer.listening(false);
     this.nodes.forEach(n => {
       const g = n._group as Konva.Group;
       if (!g) return;
@@ -1538,6 +1648,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.sidebarService.open('nodes');
     }
     this.updateSelectionStyles();
+    this._bulkSelectMode = false;
+    this.layer.listening(true);
     this.edgeRenderer?.deselectAll();
     this.scheduleDraw();
   }
@@ -1683,48 +1795,4 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (this.zoomToastEl) this.zoomToastEl.style.opacity = '0';
     }, 700);
   }
-
-
-  // ─── 2. loadVisibleNodes içindeki edges merge — BU SATIRI DEĞİŞTİR ───
-  //
-  // Şu anki kod (YANLIŞ):
-  //   if (incomingEdges.length > 0 || !this.edgesLoaded) {
-  //     this.edges = incomingEdges;   ← EdgeRenderer'ın haberdar olmadığı yeni array
-  //   }
-  //
-  // Yeni kod: board.component.ts this.edges'i sadece referans amaçlı tutar.
-  // EdgeRenderer'ı direkt GÜNCELLEME — o kendi array'ini yönetir.
-  // Sadece board.component'in local edges'ini güncelle, renderer'ı tetikleme.
-
-  // loadVisibleNodes içindeki şu bloğu:
-  //
-  //   if (incomingEdges.length > 0 || !this.edgesLoaded) {
-  //     this.edges = incomingEdges;
-  //   }
-  //
-  // Şununla değiştir:
-  //
-  //   // board.component local reference — EdgeRenderer bağımsız yönetir
-  //   if (incomingEdges.length > 0) {
-  //     this.edges = incomingEdges;
-  //   }
-  //
-  // VEYA tamamen sil — board.component'in this.edges'i artık
-  // sadece deleteNodes() içinde kullanılıyor (connected edge'leri bulmak için).
-  // Onu da EdgeRenderer'dan alacak şekilde refactor edebilirsin ama
-  // şimdilik yukarıdaki basit değişiklik yeterli.
-
-
-  // ─── 3. onDragEnd callback — BUNU GÜNCELLE ───────────────────────
-  //
-  // Şu anki (sorunlu):
-  //   const draggedNodeIds = this.nodes
-  //     .filter(n => n._group?.getAttr('selected'))
-  //     .map(n => n.id);
-  //   draggedNodeIds.forEach(id => this.edgeRenderer?.refreshEdgesForNode(id));
-  //   this.edgeRenderer?.refreshEdgesForNode(node.id);
-  //
-  // Bu doğru. Sadece emin ol ki viewportChange$.next() çağrısından ÖNCE
-  // refreshEdgesForNode tamamlanıyor. Mevcut sıralama zaten doğru.
-
 }

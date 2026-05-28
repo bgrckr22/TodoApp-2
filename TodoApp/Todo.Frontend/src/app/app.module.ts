@@ -10,12 +10,7 @@ import { ErrorInterceptor } from './todo/interceptor/error.interceptor';
 import { AppLayoutModule } from './todo/layout/app.layout.module';
 import { AuthGuard } from './todo/login/guard/auth.guard';
 import { RoleGuard } from './todo/login/guard/role.guard';
-import { LoginModule } from './todo/login/login.module';
 import { DecodeService } from './todo/service/decode.service';
-import { TodoModule } from './todo/todo.module';
-import { RegisterModule } from './todo/register/register.module';
-
-
 
 @NgModule({
   declarations: [
@@ -25,9 +20,6 @@ import { RegisterModule } from './todo/register/register.module';
     CommonModule,
     AppRoutingModule,
     AppLayoutModule,
-    LoginModule,
-    RegisterModule,
-    TodoModule,
     JwtModule.forRoot({
       config: {
         tokenGetter: () => localStorage.getItem("sbToken"),

@@ -49,6 +49,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
+    "Method": "Delete",
+    "RelativePath": "api/Board/Delete",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "id",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
     "Method": "GetBoardSpace",
     "RelativePath": "api/Board/GetBoardSpace",
     "HttpMethod": "GET",
@@ -116,6 +132,22 @@
         "Name": "zoomLevel",
         "Type": "System.Double",
         "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.BoardController",
+    "Method": "Update",
+    "RelativePath": "api/Board/Update",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Board.Command.Update.UpdateBoardCommand",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []

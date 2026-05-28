@@ -13,64 +13,268 @@ $gutter: 1rem; //for primeflex grid system
 @import "assets/demo/styles/badges.scss";
 @import "assets/demo/styles/code.scss";
 
+/* ================================================
+   LIGHT MODE — html without .dark-mode
+   Board background + sidebar
+   ================================================ */
+
+/* Board canvas */
+html:not(.dark-mode) .board-container {
+  background-color: #f4f5f7 !important;
+}
+html:not(.dark-mode) .board-container::after {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(99,102,241,0.025) 0%, transparent 55%),
+    radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.06) 100%) !important;
+}
+
+/* Mini sidebar strip */
+html:not(.dark-mode) .sidebar-mini {
+  background: #ffffff !important;
+  border-right: 1px solid #e5e7eb;
+}
+html:not(.dark-mode) .sidebar-mini button {
+  color: #6b7280 !important;
+}
+html:not(.dark-mode) .sidebar-mini button:hover {
+  color: #111 !important;
+}
+
+/* Expandable sidebar panel */
+html:not(.dark-mode) .sidebar-panel {
+  background: #f9fafb !important;
+  border-right: 1px solid #e5e7eb;
+}
+
+/* Menu items inside the sidebar panel */
+html:not(.dark-mode) .menu-wrapper {
+  color: #374151 !important;
+}
+html:not(.dark-mode) .menu-home {
+  color: #4b5563 !important;
+}
+html:not(.dark-mode) .menu-home:hover {
+  background: rgba(0,0,0,.04) !important;
+  color: #111 !important;
+}
+html:not(.dark-mode) .section-title {
+  color: #9ca3af !important;
+}
+html:not(.dark-mode) .project-header:hover {
+  background: rgba(0,0,0,.04) !important;
+}
+html:not(.dark-mode) .project-name {
+  color: #374151 !important;
+}
+html:not(.dark-mode) .board-item {
+  color: #6b7280 !important;
+}
+html:not(.dark-mode) .board-item:hover {
+  background: rgba(0,0,0,.04) !important;
+  color: #111 !important;
+}
+html:not(.dark-mode) .board-item.active {
+  background: rgba(99,102,241,.08) !important;
+  color: #4338ca !important;
+}
+html:not(.dark-mode) .icon-btn,
+html:not(.dark-mode) .header-action-btn {
+  color: #9ca3af !important;
+}
+html:not(.dark-mode) .icon-btn:hover,
+html:not(.dark-mode) .header-action-btn:hover {
+  background: rgba(0,0,0,.05) !important;
+  color: #374151 !important;
+}
+html:not(.dark-mode) .arrow {
+  color: #9ca3af !important;
+}
+html:not(.dark-mode) .loading-line {
+  background: linear-gradient(
+    90deg,
+    rgba(0,0,0,.04),
+    rgba(0,0,0,.10),
+    rgba(0,0,0,.04)
+  ) !important;
+  background-size: 200% 100% !important;
+}
+html:not(.dark-mode) .context-menu {
+  background: #ffffff !important;
+  border-color: rgba(0,0,0,.08) !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12) !important;
+}
+html:not(.dark-mode) .context-menu button {
+  color: #374151 !important;
+}
+html:not(.dark-mode) .context-menu button i {
+  color: #6b7280 !important;
+}
+html:not(.dark-mode) .context-menu button:hover {
+  background: rgba(0,0,0,.04) !important;
+  color: #111 !important;
+}
+
+/* ================================================
+   DARK MODE — applied via html.dark-mode class
+   ================================================ */
+
+html.dark-mode .layout-topbar {
+  background-color: #111 !important;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  box-shadow: 0 1px 0 rgba(255,255,255,.04);
+}
+
+html.dark-mode .layout-topbar .layout-topbar-logo {
+  color: #e5e7eb !important;
+}
+
+html.dark-mode .layout-topbar .layout-topbar-button {
+  color: #9ca3af !important;
+}
+
+html.dark-mode .layout-topbar .layout-topbar-button:hover {
+  color: #fff !important;
+  background-color: rgba(255,255,255,.06) !important;
+}
+
+/* Dark project modal */
+html.dark-mode .project-modal {
+  background: #1e1e1e !important;
+  box-shadow: 0 20px 50px rgba(0,0,0,.5) !important;
+}
+
+html.dark-mode .project-modal .header {
+  border-bottom-color: rgba(255,255,255,.08) !important;
+}
+
+html.dark-mode .project-modal .header h2 {
+  color: #e5e7eb !important;
+}
+
+html.dark-mode .project-modal .footer {
+  border-top-color: rgba(255,255,255,.08) !important;
+  background: #1e1e1e !important;
+}
+
+html.dark-mode .project-modal .body input,
+html.dark-mode .project-modal .body textarea {
+  background: #2a2a2a !important;
+  border-color: rgba(255,255,255,.1) !important;
+  color: #e5e7eb !important;
+}
+
+html.dark-mode .project-modal .body input::placeholder,
+html.dark-mode .project-modal .body textarea::placeholder {
+  color: #6b7280 !important;
+}
+
+html.dark-mode .project-modal .cancel-btn {
+  background: #2a2a2a !important;
+  color: #d1d5db !important;
+}
+
+html.dark-mode .project-modal .create-btn {
+  background: #4f46e5 !important;
+}
+
+html.dark-mode .project-modal .close-btn {
+  color: #9ca3af !important;
+}
+
+/* Dark document editor modal */
+html.dark-mode .editor-modal {
+  background: #1e1e1e !important;
+}
+
+html.dark-mode .side-toolbar {
+  background: #161616 !important;
+  border-right-color: rgba(255,255,255,.06) !important;
+}
+
+html.dark-mode .side-toolbar button {
+  color: #9ca3af !important;
+}
+
+html.dark-mode .side-toolbar button:hover {
+  background: rgba(255,255,255,.08) !important;
+  color: #e5e7eb !important;
+}
+
+html.dark-mode .side-toolbar button.active {
+  background: rgba(255,255,255,.12) !important;
+  color: #fff !important;
+}
+
+html.dark-mode .editor-modal .group {
+  border-bottom-color: rgba(255,255,255,.06) !important;
+}
+
+html.dark-mode .editor-modal .header {
+  border-bottom-color: rgba(255,255,255,.08) !important;
+}
+
+html.dark-mode .editor-modal .header input {
+  color: #e5e7eb !important;
+  background: transparent !important;
+}
+
+html.dark-mode .editor-modal .close-btn {
+  color: #9ca3af !important;
+}
+
+html.dark-mode .editor-modal .editor {
+  background: #1e1e1e !important;
+}
+
+html.dark-mode .editor-modal .editor .ProseMirror {
+  color: #d1d5db !important;
+}
+
+html.dark-mode .editor-modal .editor .ProseMirror h1,
+html.dark-mode .editor-modal .editor .ProseMirror h2 {
+  color: #f3f4f6 !important;
+}
+
+/* ================================================ */
+
 .app-container {
   height: 100vh;
   overflow: hidden;
-}
-.global-modal-host {
-    position: fixed;
-    inset: 0;
-
-    z-index: 999999;
-
-    pointer-events: none;
 }
 .header input {
   font-size: 20px;
   font-weight: 600;
   border: none;
-  outline: none; // ← zaten var ama...
+  outline: none;
   background: transparent;
   color: #111;
-
-  // 🔥 Bunları ekle:
   box-shadow: none;
   -webkit-appearance: none;
   appearance: none;
 }
 
-// 🔥 Focus halinde de override et:
 .header input:focus {
   outline: none !important;
   box-shadow: none !important;
   border: none !important;
 }
-.overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
 
-  z-index: 999999;
-
-  isolation: isolate; // 🔥 magic
-}
-
-.layout-topbar,
-.sidebar-panel {
-  z-index: 10 !important;
-}
-
+/* Modal host — pointer-events none so it doesn't block the canvas,
+   but the actual modal components re-enable pointer-events themselves */
 .global-modal-host {
   position: fixed;
   inset: 0;
-  z-index: 999999 !important;
+  z-index: 100000;
   pointer-events: none;
 }
 
-.global-modal-host app-editor {
-  pointer-events: all;
+.global-modal-host app-document-modal,
+.global-modal-host app-project-modal {
+  pointer-events: auto;
+}
+
+.layout-topbar {
+  z-index: 100 !important;
 }
 
 .sidebar-mini button {

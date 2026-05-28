@@ -42,8 +42,8 @@
   </div>
   <div class="global-modal-host">
 
-    <app-editor *ngIf="layoutService.editorDoc" [doc]="layoutService.editorDoc" (onClose)="handleEditorClose($event)">
-    </app-editor>
+    <app-document-modal *ngIf="currentEditorDoc" [doc]="currentEditorDoc" (onClose)="handleEditorClose($event)">
+    </app-document-modal>
 
     <app-project-modal *ngIf="layoutService.projectModal" [config]="layoutService.projectModal">
     </app-project-modal>

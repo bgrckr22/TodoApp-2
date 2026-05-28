@@ -1,5 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Todo.Backend.Application.Features.Board.Command.Delete;
+using Todo.Backend.Application.Features.Board.Command.Update;
 using Todo.Backend.Application.Features.Board.Query.GetBy;
 using Todo.Backend.Application.Features.Board.Query.GetByLocation;
 using Todo.Backend.Application.Features.Board.Query.List;
@@ -27,6 +29,20 @@ namespace Todo.Backend.WebAPI.Controllers
         public async Task<IActionResult> Create(CreateBoardCommand request, CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpPut]
+        public async Task<IActionResult> Update(UpdateBoardCommand request, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpDelete]
+        public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(new DeleteBoardCommand(id), cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
 

@@ -25,7 +25,67 @@ export interface NodeRendererCallbacks {
   getSelectedNodes?: () => any[];
 }
 
+// ── Theme color tables ────────────────────────────────────────
+const DARK_C = {
+  todoBg: '#252526',       todoBorder: '#3f3f46',  todoDivider: '#3a3a3a',
+  checkFill: '#333333',    checkStroke: '#4b5563',
+  textNormal: '#e5e7eb',   textDone: '#6b7280',    textEmpty: '#4b5563',
+  columnBg: '#1e1e1e',     colContent: '#2a2a2a',  colTitle: '#e5e7eb',
+  docInCol: '#2a2a2a',
+  shadowBlur: 14,          shadowOp: 0.38,
+};
+const LIGHT_C = {
+  todoBg: '#ffffff',       todoBorder: '#e5e7eb',  todoDivider: '#f1f5f9',
+  checkFill: '#ffffff',    checkStroke: '#cbd5e1',
+  textNormal: '#111827',   textDone: '#94a3b8',    textEmpty: '#cbd5e1',
+  columnBg: '#ffffff',     colContent: '#f3f4f6',  colTitle: '#1f2937',
+  docInCol: '#f1f1f1',
+  shadowBlur: 10,          shadowOp: 0.12,
+};
+
 export class NodeRenderer {
+
+  static isDark = true;
+
+  /** Re-apply theme colors to an already-rendered node group. */
+  static recolorGroup(node: any, _layer?: any): void {
+    const group = node._group as Konva.Group;
+    if (!group) return;
+    const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
+
+    if (node.type === NodeType.Todo) {
+      const items: Array<{ text: string; isCompleted: boolean }> = node.todoItems || [];
+      const bg = group.findOne('.node-bg') as Konva.Rect;
+      if (bg) { bg.fill(C.todoBg); bg.stroke(node.color || C.todoBorder); }
+      group.find('Line').forEach((l: any) => l.stroke(C.todoDivider));
+      group.find('.todo-checkbox').forEach((cb: any) => {
+        const item = items[cb.getAttr('itemIndex')];
+        const accent = node.color || '#6366f1';
+        cb.fill(item?.isCompleted ? accent : C.checkFill);
+        cb.stroke(item?.isCompleted ? accent : C.checkStroke);
+      });
+      group.find('.todo-label').forEach((lbl: any) => {
+        const item = items[lbl.getAttr('itemIndex')];
+        lbl.fill(item?.text
+          ? (item.isCompleted ? C.textDone : C.textNormal)
+          : C.textEmpty);
+      });
+    }
+
+    if (node.type === NodeType.Column) {
+      (group.findOne('.node-bg') as Konva.Rect)?.fill(C.columnBg);
+      (group.findOne('.column-content') as Konva.Rect)?.fill(C.colContent);
+      (group.findOne('.column-title') as Konva.Text)?.fill(C.colTitle);
+      const sh = C.shadowOp;
+      (group.findOne('.node-bg') as Konva.Rect)?.shadowOpacity(sh);
+      (group.findOne('.node-bg') as Konva.Rect)?.shadowBlur(C.shadowBlur);
+    }
+
+    if (node.type === NodeType.Note) {
+      (group.findOne('.node-bg') as Konva.Rect)?.shadowOpacity(C.shadowOp);
+      (group.findOne('.node-bg') as Konva.Rect)?.shadowBlur(C.shadowBlur);
+    }
+  }
 
   private group!: Konva.Group;
   private previewIndex: number | null = null;
@@ -108,12 +168,13 @@ export class NodeRenderer {
         (group.findOne('.node-bg') as Konva.Rect)?.fill(this.node.color);
       },
       [NodeType.Todo]: () => {
+        const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
         const bg = group.findOne('.node-bg') as Konva.Rect;
         const checkboxes = group.find('.todo-checkbox') as Konva.Rect[];
         bg?.stroke(this.node.color);
         checkboxes.forEach(cb => {
           cb.stroke(this.node.color);
-          if (cb.fill() !== '#ffffff') cb.fill(this.node.color);
+          if (cb.fill() !== C.checkFill) cb.fill(this.node.color);
         });
       },
       [NodeType.Column]: () => {
@@ -149,12 +210,16 @@ export class NodeRenderer {
       group.findOne<Konva.Text>('.column-count')?.width(newWidth);
       handle.x(newWidth - 4);
       node.width = newWidth;
+      const colTrigger = group.findOne('.edge-trigger') as Konva.Circle;
+      if (colTrigger) { colTrigger.x(newWidth); colTrigger.y(container.height() / 2); }
       this.nodes.filter(n => n.parentId === node.id).forEach(child => {
         const g = child._group as Konva.Group;
         if (!g) return;
         const bg = g.findOne('.node-bg') as Konva.Rect;
         if (bg) { bg.width(newWidth - 20); child.width = newWidth - 20; }
         g.find('Text').forEach((t: any) => t.width?.(newWidth - 40));
+        const trig = g.findOne('.edge-trigger') as Konva.Circle;
+        if (trig) trig.x(newWidth - 20);
       });
       this.layer.batchDraw();
     });
@@ -198,11 +263,15 @@ export class NodeRenderer {
       background.width(nw); background.height(nh);
       handle.position({ x: nw, y: nh });
       this.node.width = nw; this.node.height = nh;
+      const trig = group.findOne('.edge-trigger') as Konva.Circle;
+      if (trig) { trig.x(nw); trig.y(nh / 2); }
       this.layer.batchDraw();
     });
     handle.on('dragend', () => {
       isResizing = false;
       handle.x(this.node.width); handle.y(this.node.height);
+      const trig = group.findOne('.edge-trigger') as Konva.Circle;
+      if (trig) { trig.x(this.node.width); trig.y(this.node.height / 2); }
       this.nodeService.updateLayout({
         id: this.node.id,
         width: this.node.width, height: this.node.height,
@@ -222,12 +291,14 @@ export class NodeRenderer {
     const bg = new Konva.Rect({
       width: w, height: h,
       fill: this.node.color || '#facc15', cornerRadius: 12, name: 'node-bg',
-      shadowColor: '#000', shadowBlur: 10, shadowOpacity: 0.12, shadowOffset: { x: 0, y: 2 },
+      shadowColor: '#000', shadowBlur: 14, shadowOpacity: 0.35, shadowOffset: { x: 0, y: 4 },
+      perfectDrawEnabled: false,
     });
     const text = new Konva.Text({
       x: 14, y: 14, width: w - 28,
       text: this.node.title || 'New Node',
-      fontSize: 15, fontFamily: 'Inter, sans-serif', fill: '#1f2937', wrap: 'word',
+      fontSize: 15, fontFamily: 'Inter, sans-serif', fill: '#111', wrap: 'word',
+      perfectDrawEnabled: false,
     });
     this.node._titleNode = text;
     group.add(bg, text);
@@ -244,32 +315,33 @@ export class NodeRenderer {
     const width = this.node.width || 320;
     const height = PADDING * 2 + items.length * ITEM_HEIGHT;
     this.node.height = height;
+    const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
 
     const group = this.createBaseGroup(this.node);
     const bg = new Konva.Rect({
-      width, height, fill: '#ffffff',
-      stroke: this.node.color || '#e5e7eb', strokeWidth: 1, cornerRadius: 12,
-      shadowColor: '#000', shadowBlur: 10, shadowOpacity: 0.08, shadowOffset: { x: 0, y: 2 },
-      name: 'node-bg',
+      width, height, fill: C.todoBg,
+      stroke: this.node.color || C.todoBorder, strokeWidth: 1, cornerRadius: 12,
+      shadowColor: '#000', shadowBlur: C.shadowBlur, shadowOpacity: C.shadowOp, shadowOffset: { x: 0, y: 4 },
+      name: 'node-bg', perfectDrawEnabled: false,
     });
     group.add(bg);
 
     items.forEach((item, index) => {
       const y = PADDING + index * ITEM_HEIGHT;
       if (index > 0) {
-        group.add(new Konva.Line({ points: [16, y, width - 16, y], stroke: '#f1f5f9', strokeWidth: 1, listening: false }));
+        group.add(new Konva.Line({ points: [16, y, width - 16, y], stroke: C.todoDivider, strokeWidth: 1, listening: false }));
       }
       const accentColor = this.node.color || '#6366f1';
       const checkbox = new Konva.Rect({
         name: 'todo-checkbox', x: 16, y: y + 13, width: 18, height: 18,
         cornerRadius: 5, strokeWidth: 1.5,
-        stroke: item.isCompleted ? accentColor : '#cbd5e1',
-        fill: item.isCompleted ? accentColor : '#ffffff', itemIndex: index,
+        stroke: item.isCompleted ? accentColor : C.checkStroke,
+        fill: item.isCompleted ? accentColor : C.checkFill, itemIndex: index,
       });
       const label = new Konva.Text({
         name: 'todo-label', x: 48, y: y + 11, width: width - 64,
         text: item.text || 'Add a task...', fontSize: 15, fontFamily: 'Inter',
-        fill: item.text ? (item.isCompleted ? '#94a3b8' : '#111827') : '#cbd5e1',
+        fill: item.text ? (item.isCompleted ? C.textDone : C.textNormal) : C.textEmpty,
         itemIndex: index,
       });
       checkbox.on('click', (e) => { e.cancelBubble = true; this.toggleTodoItem(item, checkbox, group, index); });
@@ -296,15 +368,17 @@ export class NodeRenderer {
     const group = this.createBaseGroup(this.node);
     const width = this.node.width || 280;
     const height = this.node.height || 200;
+    const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
 
     const container = new Konva.Rect({
-      width, height, fill: '#ffffff', cornerRadius: 14,
-      shadowColor: '#000', shadowBlur: 10, shadowOpacity: 0.08, shadowOffset: { x: 0, y: 4 }, name: 'node-bg',
+      width, height, fill: C.columnBg, cornerRadius: 14,
+      shadowColor: '#000', shadowBlur: C.shadowBlur, shadowOpacity: C.shadowOp, shadowOffset: { x: 0, y: 6 }, name: 'node-bg',
+      perfectDrawEnabled: false,
     });
-    const topLine = new Konva.Rect({ width, height: 4, fill: this.node.color || '#ef4444', cornerRadius: [14, 14, 0, 0], name: 'column-top-line' });
-    const title = new Konva.Text({ y: 12, width, text: this.node.title || 'Column', fontSize: 16, fontStyle: 'bold', fill: '#1f2937', align: 'center', name: 'column-title' });
-    const countText = new Konva.Text({ y: 32, width, fontSize: 13, fill: '#6b7280', align: 'center', name: 'column-count' });
-    const contentArea = new Konva.Rect({ x: 8, y: 60, width: width - 16, height: height - 68, fill: '#f3f4f6', cornerRadius: 10, name: 'column-content' });
+    const topLine = new Konva.Rect({ width, height: 4, fill: this.node.color || '#6366f1', cornerRadius: [14, 14, 0, 0], name: 'column-top-line', perfectDrawEnabled: false });
+    const title = new Konva.Text({ y: 12, width, text: this.node.title || 'Column', fontSize: 16, fontStyle: 'bold', fill: C.colTitle, align: 'center', name: 'column-title', perfectDrawEnabled: false });
+    const countText = new Konva.Text({ y: 32, width, fontSize: 13, fill: '#6b7280', align: 'center', name: 'column-count', perfectDrawEnabled: false });
+    const contentArea = new Konva.Rect({ x: 8, y: 60, width: width - 16, height: height - 68, fill: C.colContent, cornerRadius: 10, name: 'column-content', perfectDrawEnabled: false });
 
     this.node._titleNode = title;
     group.add(container, topLine, title, countText, contentArea);
@@ -351,16 +425,17 @@ export class NodeRenderer {
   }
 
   private buildTodoItem(group: Konva.Group, item: TodoItem, index: number, y: number, width: number): void {
-    if (index > 0) group.add(new Konva.Line({ points: [16, y, width - 16, y], stroke: '#f1f5f9', strokeWidth: 1, listening: false }));
+    const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
+    if (index > 0) group.add(new Konva.Line({ points: [16, y, width - 16, y], stroke: C.todoDivider, strokeWidth: 1, listening: false }));
     const accentColor = this.node.color || '#6366f1';
     const checkbox = new Konva.Rect({
       name: 'todo-checkbox', x: 16, y: y + 13, width: 18, height: 18, cornerRadius: 5, strokeWidth: 1.5,
-      stroke: item.isCompleted ? accentColor : '#cbd5e1', fill: item.isCompleted ? accentColor : '#ffffff', itemIndex: index,
+      stroke: item.isCompleted ? accentColor : C.checkStroke, fill: item.isCompleted ? accentColor : C.checkFill, itemIndex: index,
     });
     const label = new Konva.Text({
       name: 'todo-label', x: 48, y: y + 11, width: width - 64,
       text: item.text || 'Add a task...', fontSize: 15, fontFamily: 'Inter',
-      fill: item.text ? (item.isCompleted ? '#94a3b8' : '#111827') : '#cbd5e1', itemIndex: index,
+      fill: item.text ? (item.isCompleted ? C.textDone : C.textNormal) : C.textEmpty, itemIndex: index,
     });
     checkbox.on('click', (e) => { e.cancelBubble = true; this.toggleTodoItem(item, checkbox, group, index); });
     label.on('click', (e) => {
@@ -373,10 +448,11 @@ export class NodeRenderer {
 
   private toggleTodoItem(item: TodoItem, checkbox: Konva.Rect, group: Konva.Group, index: number): void {
     item.isCompleted = !item.isCompleted;
+    const C = NodeRenderer.isDark ? DARK_C : LIGHT_C;
     const accentColor = this.node.color || '#6366f1';
-    checkbox.fill(item.isCompleted ? accentColor : '#ffffff');
-    checkbox.stroke(item.isCompleted ? accentColor : '#cbd5e1');
-    group.find<Konva.Text>('.todo-label').find(l => l.getAttr('itemIndex') === index)?.fill(item.isCompleted ? '#94a3b8' : '#111827');
+    checkbox.fill(item.isCompleted ? accentColor : C.checkFill);
+    checkbox.stroke(item.isCompleted ? accentColor : C.checkStroke);
+    group.find<Konva.Text>('.todo-label').find(l => l.getAttr('itemIndex') === index)?.fill(item.isCompleted ? C.textDone : C.textNormal);
     this.persistTodoItemsDebounced();
     this.layer.batchDraw();
   }
@@ -406,7 +482,7 @@ export class NodeRenderer {
       width: `${textNode.width() * scale}px`,
       height: `${Math.max(textNode.fontSize() * 1.5 * scale, textNode.height() * scale)}px`,
       fontSize: `${textNode.fontSize() * scale}px`, fontFamily: 'Inter, sans-serif', lineHeight: '1.4',
-      color: '#111827', caretColor: '#111827',
+      color: '#e5e7eb', caretColor: '#e5e7eb',
       background: 'transparent', border: 'none', outline: 'none', resize: 'none',
       padding: '0', margin: '0', overflow: 'hidden', zIndex: '9999',
       whiteSpace: 'pre-wrap', wordBreak: 'break-word',
@@ -564,7 +640,7 @@ export class NodeRenderer {
     if (!bg || !icon || !title) return;
     if (effectiveParentId) {
       const parent = this.nodes.find(n => n.id === effectiveParentId), width = parent ? parent.width - 20 : 180;
-      bg.setAttrs({ width, height: 80, fill: '#f1f1f1', cornerRadius: 10, shadowColor: '#000', shadowBlur: 6, shadowOpacity: 0.08, shadowOffset: { x: 0, y: 2 } });
+      bg.setAttrs({ width, height: 80, fill: '#2a2a2a', cornerRadius: 10, shadowColor: '#000', shadowBlur: 8, shadowOpacity: 0.4, shadowOffset: { x: 0, y: 3 } });
       icon.setAttrs({ fontSize: 50, position: { x: 14, y: 18 } });
       title.setAttrs({ fontSize: 15, position: { x: 80, y: 35 }, width: width - 70, align: 'left' });
       this.node.height = 75;
@@ -647,7 +723,7 @@ export class NodeRenderer {
       this.callbacks?.setCursor?.('grab');
       if (!this.node.parentId && !group.getAttr('selected')) {
         const bg = group.findOne<Konva.Rect>('.node-bg');
-        if (bg) { bg.shadowBlur(30); bg.shadowOpacity(0.25); this.layer.batchDraw(); }
+        if (bg) { bg.shadowBlur(30); bg.shadowOpacity(0.55); this.layer.batchDraw(); }
       }
     });
 
@@ -655,15 +731,15 @@ export class NodeRenderer {
       this.callbacks?.setCursor?.('default');
       if (!this.node.parentId && !group.getAttr('selected')) {
         const bg = group.findOne<Konva.Rect>('.node-bg');
-        if (bg) { bg.shadowBlur(10); bg.shadowOpacity(0.12); this.layer.batchDraw(); }
+        if (bg) { bg.shadowBlur(14); bg.shadowOpacity(0.35); this.layer.batchDraw(); }
       }
     });
 
     group.on('click', (e) => {
       if ((e as any).cancelBubble) return;
       if (this.node.type === NodeType.Document) {
-        if (!this.callbacks?.isSelected?.(this.node.id)) this.callbacks?.onSelect?.(this.node, group, e);
-        else this.callbacks?.onOpenDocument?.(this.node);
+        this.callbacks?.onSelect?.(this.node, group, e);
+        this.callbacks?.onOpenDocument?.(this.node);
         return;
       }
       const alreadySelected = this.callbacks?.isSelected?.(this.node.id);

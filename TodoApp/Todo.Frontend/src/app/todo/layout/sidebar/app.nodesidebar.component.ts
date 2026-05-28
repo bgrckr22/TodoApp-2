@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { NodeType } from '../../node/model/nodeType';
 import { NodeService } from '../../node/service/node.service';
 import { SelectionService } from '../../node/service/selection.service';
@@ -11,8 +12,10 @@ import { Edge } from '../../edge/model/edge';
 @Component({
   selector: 'app-node-sidebar',
   templateUrl: './app.nodesidebar.component.html',
-  styleUrl: './app.nodesidebar.component.scss'
-}) export class AppNodesidebarComponent {
+  styleUrl: './app.nodesidebar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AppNodesidebarComponent implements OnDestroy {
 
   colors = [
     '#f87171', '#fb923c', '#facc15', '#4ade80',
@@ -25,33 +28,43 @@ import { Edge } from '../../edge/model/edge';
   mode: 'tools' | 'settings' | 'edge-settings' = 'tools';
   nodeType = NodeType;
 
+  private subs = new Subscription();
+
   constructor(
     private selectionService: SelectionService,
     private nodeService: NodeService,
     private edgeService: EdgeService,
     private sidebarService: SidebarService,
     private menuItemService: MenuItemService,
-    private edgeSelectionService: EdgeSelectionService
+    private edgeSelectionService: EdgeSelectionService,
+    private cdr: ChangeDetectorRef,
   ) {
-    this.selectionService.selectedNode$.subscribe(node => {
+    this.subs.add(this.selectionService.selectedNode$.subscribe(node => {
       this.selectedNode = node;
       if (node) this.mode = 'settings';
       else if (this.mode === 'settings') this.mode = 'tools';
-    });
+      this.cdr.markForCheck();
+    }));
 
-    this.sidebarService.sidebar$.subscribe(s => {
+    this.subs.add(this.sidebarService.sidebar$.subscribe(s => {
       if (s === 'tools') this.mode = 'tools';
       if (s === 'nodes') this.mode = 'settings';
       if (s === 'edges') this.mode = 'edge-settings';
       if (s === null) this.mode = 'tools';
-    });
+      this.cdr.markForCheck();
+    }));
 
-    this.edgeSelectionService.selectedEdge$.subscribe(edge => {
+    this.subs.add(this.edgeSelectionService.selectedEdge$.subscribe(edge => {
       this.selectedEdge = edge;
       if (edge) this.mode = 'edge-settings';
       else if (this.mode === 'edge-settings') this.mode = 'tools';
-    });
+      this.cdr.markForCheck();
+    }));
   }
+
+  trackColor(_i: number, c: string) { return c; }
+
+  ngOnDestroy(): void { this.subs.unsubscribe(); }
 
   startDrag(type: NodeType) {
     this.menuItemService.startDrag(type);

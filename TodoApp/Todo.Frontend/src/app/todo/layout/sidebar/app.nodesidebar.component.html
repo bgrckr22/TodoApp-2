@@ -12,7 +12,7 @@
   <ng-container *ngIf="mode === 'settings' && selectedNode">
     <h4>Color</h4>
     <div class="color-grid">
-      <div class="color-item" *ngFor="let c of colors" [style.background]="c" (click)="setColor(c)"></div>
+      <div class="color-item" *ngFor="let c of colors; trackBy: trackColor" [style.background]="c" (click)="setColor(c)"></div>
     </div>
   </ng-container>
 
@@ -20,7 +20,7 @@
   <ng-container *ngIf="mode === 'edge-settings' && selectedEdge">
     <h4>Arrow Color</h4>
     <div class="color-grid">
-      <div class="color-item" *ngFor="let c of colors" [style.background]="c"
+      <div class="color-item" *ngFor="let c of colors; trackBy: trackColor" [style.background]="c"
            [class.color-item--active]="selectedEdge.color === c"
            (click)="setEdgeColor(c)"></div>
     </div>

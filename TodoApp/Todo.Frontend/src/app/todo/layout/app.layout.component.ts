@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, Renderer2, ViewChild } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { LayoutService } from "./service/app.layout.service";
@@ -13,11 +13,13 @@ import { EdgeSelectionService } from '../edge/services/edge-selection.service';
 
 @Component({
     selector: 'app-layout',
-    templateUrl: './app.layout.component.html'
+    templateUrl: './app.layout.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppLayoutComponent implements OnDestroy {
 
     overlayMenuOpenSubscription: Subscription;
+    private subs = new Subscription();
 
     menuOutsideClickListener: any;
     activeSidebar: string | null = null;
@@ -25,6 +27,7 @@ export class AppLayoutComponent implements OnDestroy {
     profileMenuOutsideClickListener: any;
     isNodeSelected: boolean = false;
     isEdgeSelected: boolean = false;
+    currentEditorDoc: any = null;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
@@ -39,61 +42,52 @@ export class AppLayoutComponent implements OnDestroy {
         private edgeSelectionService: EdgeSelectionService,
         public renderer: Renderer2,
         public router: Router,
+        private cdr: ChangeDetectorRef,
     ) {
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
                 this.menuOutsideClickListener = this.renderer.listen('document', 'click', event => {
                     const isOutsideClicked = !(this.appSidebar.el.nativeElement.isSameNode(event.target) || this.appSidebar.el.nativeElement.contains(event.target)
                         || this.appTopbar.menuButton.nativeElement.isSameNode(event.target) || this.appTopbar.menuButton.nativeElement.contains(event.target));
-
-                    if (isOutsideClicked) {
-                        this.hideMenu();
-                    }
+                    if (isOutsideClicked) { this.hideMenu(); }
                 });
             }
-
             if (!this.profileMenuOutsideClickListener) {
                 this.profileMenuOutsideClickListener = this.renderer.listen('document', 'click', event => {
                     const isOutsideClicked = !(this.appTopbar.menu.nativeElement.isSameNode(event.target) || this.appTopbar.menu.nativeElement.contains(event.target)
                         || this.appTopbar.topbarMenuButton.nativeElement.isSameNode(event.target) || this.appTopbar.topbarMenuButton.nativeElement.contains(event.target));
-
-                    if (isOutsideClicked) {
-                        this.hideProfileMenu();
-                    }
+                    if (isOutsideClicked) { this.hideProfileMenu(); }
                 });
             }
-
-            if (this.layoutService.state.staticMenuMobileActive) {
-                this.blockBodyScroll();
-            }
+            if (this.layoutService.state.staticMenuMobileActive) { this.blockBodyScroll(); }
         });
 
-        this.router.events.pipe(filter(event => event instanceof NavigationEnd))
-            .subscribe(() => {
-                this.hideMenu();
-                this.hideProfileMenu();
-            });
-        this.selectionService.selectedNode$.subscribe(node => {
+        this.subs.add(this.router.events.pipe(filter(event => event instanceof NavigationEnd))
+            .subscribe(() => { this.hideMenu(); this.hideProfileMenu(); }));
+
+        this.subs.add(this.selectionService.selectedNode$.subscribe(node => {
             this.isNodeSelected = !!node;
-            if (node) {
-                this.sidebarService.open('nodes');
-            } else {
-                this.sidebarService.close();
-            }
-        });
+            // Auto-close only — opening requires user to click the gear button
+            if (!node && this.activeSidebar === 'nodes') { this.sidebarService.close(); }
+            this.cdr.markForCheck();
+        }));
 
-        this.sidebarService.sidebar$.subscribe((s: any) => {
+        this.subs.add(this.sidebarService.sidebar$.subscribe((s: any) => {
             this.activeSidebar = s;
-        });
+            this.cdr.markForCheck();
+        }));
 
-        this.edgeSelectionService.selectedEdge$.subscribe(edge => {
+        this.subs.add(this.edgeSelectionService.selectedEdge$.subscribe(edge => {
             this.isEdgeSelected = !!edge;
-            if (edge) {
-                this.sidebarService.open('edges');
-            } else if (this.activeSidebar === 'edges') {
-                this.sidebarService.close();
-            }
-        });
+            // Auto-close only — opening requires user to click the gear button
+            if (!edge && this.activeSidebar === 'edges') { this.sidebarService.close(); }
+            this.cdr.markForCheck();
+        }));
+
+        this.subs.add(this.layoutService.editorDoc$.subscribe(doc => {
+            this.currentEditorDoc = doc;
+            this.cdr.markForCheck();
+        }));
     }
 
 
@@ -195,12 +189,9 @@ export class AppLayoutComponent implements OnDestroy {
     }
 
     ngOnDestroy() {
-        if (this.overlayMenuOpenSubscription) {
-            this.overlayMenuOpenSubscription.unsubscribe();
-        }
-
-        if (this.menuOutsideClickListener) {
-            this.menuOutsideClickListener();
-        }
+        this.overlayMenuOpenSubscription?.unsubscribe();
+        this.subs.unsubscribe();
+        this.menuOutsideClickListener?.();
+        this.profileMenuOutsideClickListener?.();
     }
 }
