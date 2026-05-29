@@ -1,0 +1,112 @@
+/* Very subtle dim — board stays fully visible */
+.dc-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 49999;
+}
+
+/* Canvas base */
+.dc-canvas {
+  position: fixed;
+  z-index: 50000;
+  cursor: crosshair;
+  display: block;
+}
+
+/* Create mode: transparent — lines float on the board */
+.dc-canvas--create {
+  background: transparent;
+}
+
+/* Edit mode: opaque (legacy white drawings) */
+.dc-canvas--edit-opaque {
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #6366f1, 0 16px 50px rgba(0, 0, 0, 0.4);
+}
+
+/* Edit mode: transparent drawings — board shows through */
+.dc-canvas--edit-transparent {
+  background: transparent;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #6366f1;
+}
+
+/* ── Toolbar ─────────────────────────────────── */
+.dc-toolbar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50001;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  user-select: none;
+}
+
+.dc-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dc-sep {
+  width: 1px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0 2px;
+}
+
+.dc-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+
+  &:hover        { background: rgba(255,255,255,0.08); color: #e5e7eb; }
+  &.active       { background: #6366f1; color: #fff; }
+  &--warn:hover  { background: rgba(239,68,68,0.12); color: #f87171; }
+  &--ghost       { width: auto; padding: 0 12px; font-size: 12px; font-weight: 500; color: #6b7280;
+                   &:hover { background: rgba(255,255,255,0.05); color: #e5e7eb; } }
+  &--save        { width: auto; padding: 0 16px; font-size: 12px; font-weight: 600;
+                   background: #6366f1; color: #fff; border-radius: 9px;
+                   &:hover { background: #4f46e5; } }
+}
+
+.dc-palette { gap: 5px; }
+
+.dc-color {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.1s, border-color 0.1s;
+  flex-shrink: 0;
+  &:hover  { transform: scale(1.2); }
+  &.active { border-color: #fff; transform: scale(1.15); }
+}
+
+.dc-slider { width: 72px; accent-color: #6366f1; }
+
+.dc-dot {
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.2);
+  flex-shrink: 0;
+  transition: width 0.08s, height 0.08s;
+}

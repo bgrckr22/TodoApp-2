@@ -214,3 +214,50 @@
 .column-item:hover {
   background: #333;
 }
+
+/* ── Link URL input overlay ───────────────────── */
+.link-input-overlay {
+  position: fixed; inset: 0; z-index: 50000;
+  background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+}
+
+.link-input-card {
+  background: #1a1a1a;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px;
+  padding: 24px;
+  width: 440px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+}
+
+.link-input-label {
+  font-size: 14px; font-weight: 600;
+  color: #e5e7eb; margin: 0 0 12px;
+}
+
+.link-input-field {
+  width: 100%; padding: 10px 14px;
+  background: #252525; border: 1px solid #3a3a3a;
+  border-radius: 10px; color: #e5e7eb;
+  font-size: 14px; outline: none;
+  &:focus { border-color: #6366f1; }
+  &::placeholder { color: #4b5563; }
+}
+
+.link-input-actions {
+  display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;
+}
+
+.link-btn {
+  padding: 8px 18px; border: none; border-radius: 9px;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  &--ghost { background: #2a2a2a; color: #9ca3af; &:hover { color: #e5e7eb; } }
+  &--primary { background: #6366f1; color: #fff; &:hover { background: #4f46e5; } }
+}
+
+/* Light mode overrides */
+html:not(.dark-mode) .link-input-card { background: #fff; border-color: #e5e7eb; }
+html:not(.dark-mode) .link-input-label { color: #111827; }
+html:not(.dark-mode) .link-input-field { background: #f9fafb; border-color: #e5e7eb; color: #111827; }
+html:not(.dark-mode) .link-btn--ghost { background: #f3f4f6; color: #6b7280; }

@@ -11,6 +11,9 @@ interface TodoItem {
 
 export interface NodeRendererCallbacks {
   onOpenDocument?: (node: any) => void;
+  onOpenDrawing?:  (node: any) => void;
+  onOpenUpload?:   (node: any) => void;
+  fetchLinkPreview?: (url: string) => Promise<any>;
   findColumn?: (group: Konva.Group) => Konva.Group | null;
   showInsertLine?: (y: number, w: number, x: number) => void;
   getPointer?: () => { x: number; y: number } | null;
@@ -45,7 +48,8 @@ const LIGHT_C = {
 
 export class NodeRenderer {
 
-  static isDark = true;
+  static isDark   = true;
+  static isViewer = false;
 
   /** Re-apply theme colors to an already-rendered node group. */
   static recolorGroup(node: any, _layer?: any): void {
@@ -128,10 +132,30 @@ export class NodeRenderer {
       [NodeType.Todo]:     () => this.createTodoNode(),
       [NodeType.Column]:   () => this.createColumnNode(),
       [NodeType.Document]: () => this.createDocumentNode(),
+      [NodeType.Drawing]:  () => this.createDrawingNode(),
+      [NodeType.Link]:     () => this.createLinkNode(),
+      [NodeType.Upload]:   () => this.createUploadNode(),
     };
     this.group = (creators[this.node.type] ?? creators[NodeType.Note])();
+    if (NodeRenderer.isViewer) NodeRenderer.applyViewerGroup(this.group);
     this.layer.add(this.group);
     return this.group;
+  }
+
+  /**
+   * Toggles all write-interactive shapes in a group via Konva's listening/draggable flags.
+   * Called once per group when viewer mode changes — O(0) per subsequent event.
+   */
+  static applyViewerGroup(group: Konva.Group): void {
+    group.draggable(false);
+    group.find('.resize-handle, .resize-handle-x').forEach((s: any) => s.listening(false));
+    group.find('.todo-checkbox, .todo-label').forEach((s: any) => s.listening(false));
+  }
+
+  static restoreEditorGroup(group: Konva.Group): void {
+    group.draggable(true);
+    group.find('.resize-handle, .resize-handle-x').forEach((s: any) => s.listening(true));
+    group.find('.todo-checkbox, .todo-label').forEach((s: any) => s.listening(true));
   }
 
   patch(updated: Partial<any>): void {
@@ -153,6 +177,22 @@ export class NodeRenderer {
       this.node.content = updated['content'];
       if (this.node.type === NodeType.Todo) {
         this.rebuildTodoItems(group);
+        dirty = true;
+      } else if (this.node.type === NodeType.Drawing) {
+        // In-place swap of the drawing image inside the Konva group
+        group.find('.drawing-img').forEach((n: any) => n.destroy());
+        if (this.node.content?.startsWith('data:image')) {
+          const img = new Image();
+          img.onload = () => {
+            const bg = group.findOne('.node-bg') as Konva.Rect;
+            const w  = bg?.width()  ?? this.node.width  ?? 400;
+            const h  = bg?.height() ?? this.node.height ?? 280;
+            const ki = new Konva.Image({ image: img, width: w, height: h, cornerRadius: 10, name: 'drawing-img', listening: false });
+            group.add(ki); ki.moveToBottom(); bg?.moveToBottom();
+            this.layer.batchDraw();
+          };
+          img.src = this.node.content;
+        }
         dirty = true;
       }
     }
@@ -247,7 +287,8 @@ export class NodeRenderer {
       if (!group.getAttr('selected')) {
         background.stroke('#3b82f6'); background.strokeWidth(2); background.strokeEnabled(true);
       }
-      handle.show(); this.layer.batchDraw();
+      handle.show();
+      this.layer.batchDraw();
     });
     group.on('mouseleave', () => {
       if (!isResizing) {
@@ -400,6 +441,238 @@ export class NodeRenderer {
     return group;
   }
 
+  // ─── Drawing node ─────────────────────────────
+
+  private createDrawingNode(): Konva.Group {
+    const group = this.createBaseGroup(this.node);
+    const w = this.node.width  || 400;
+    const h = this.node.height || 280;
+    const isTransparent = this.node.color === 'transparent' || this.node.content?.startsWith('data:image/png');
+
+    // Background: invisible for free-floating transparent drawings,
+    // white card for opaque (legacy) drawings or empty placeholder
+    const bg = new Konva.Rect({
+      width: w, height: h,
+      fill:    isTransparent ? 'transparent' : '#ffffff',
+      stroke:  isTransparent ? 'transparent' : (NodeRenderer.isDark ? '#3f3f46' : '#e5e7eb'),
+      strokeWidth: isTransparent ? 0 : 1,
+      cornerRadius: 10, name: 'node-bg',
+      shadowColor: '#000', shadowBlur: isTransparent ? 0 : 10,
+      shadowOpacity: isTransparent ? 0 : 0.18, shadowOffset: { x: 0, y: 3 },
+      perfectDrawEnabled: false,
+    });
+    group.add(bg);
+
+    if (this.node.content?.startsWith('data:image')) {
+      const img = new Image();
+      img.onload = () => {
+        const ki = new Konva.Image({ image: img, width: w, height: h, cornerRadius: isTransparent ? 0 : 10, name: 'drawing-img', listening: false });
+        group.add(ki);
+        this.layer.batchDraw();
+      };
+      img.src = this.node.content;
+    } else {
+      // Empty placeholder
+      const ph = new Konva.Text({ x: 0, y: h / 2 - 22, width: w, text: '✏️', fontSize: 28, align: 'center', listening: false });
+      const pt = new Konva.Text({ x: 0, y: h / 2 + 12, width: w, text: 'Double-click to draw', fontSize: 13, fontFamily: 'Inter', fill: '#9ca3af', align: 'center', listening: false });
+      group.add(ph, pt);
+    }
+
+    group.on('dblclick', () => this.callbacks?.onOpenDrawing?.(this.node));
+    if (!isTransparent) this.addResizeHandle(group, bg);
+    this.attachNodeInteractions(group);
+    return group;
+  }
+
+  // ─── Link node ────────────────────────────────
+
+  private createLinkNode(): Konva.Group {
+    const group = this.createBaseGroup(this.node);
+    const w = this.node.width || 300;
+
+    const bg = new Konva.Rect({
+      width: w, height: this.node.height || 80, fill: NodeRenderer.isDark ? '#1e1e1e' : '#ffffff',
+      stroke: NodeRenderer.isDark ? '#3f3f46' : '#e5e7eb', strokeWidth: 1,
+      cornerRadius: 10, name: 'node-bg',
+      shadowColor: '#000', shadowBlur: 8, shadowOpacity: 0.15, shadowOffset: { x: 0, y: 2 },
+      perfectDrawEnabled: false,
+    });
+
+    const urlText = new Konva.Text({
+      x: 12, y: 12, width: w - 24,
+      text: this.node.content || 'Enter URL…',
+      fontSize: 12, fontFamily: 'Inter', fill: '#6b7280',
+      ellipsis: true, wrap: 'none', name: 'link-url', listening: false,
+    });
+    const loadText = new Konva.Text({
+      x: 12, y: 32, width: w - 24,
+      text: this.node.content ? '⏳ Loading preview…' : 'Drop a link here',
+      fontSize: 13, fontFamily: 'Inter',
+      fill: NodeRenderer.isDark ? '#e5e7eb' : '#111827', name: 'link-title', listening: false,
+    });
+
+    group.add(bg, urlText, loadText);
+
+    // Open URL on click (viewer-safe — just navigation)
+    group.on('click', (e) => {
+      if ((e as any).cancelBubble) return;
+      const url = this.node.content;
+      if (url?.startsWith('http')) window.open(url, '_blank', 'noopener');
+    });
+
+    this.attachNodeInteractions(group);
+
+    // Async OG fetch after render
+    if (this.node.content?.startsWith('http') && this.callbacks?.fetchLinkPreview) {
+      this.callbacks.fetchLinkPreview(this.node.content).then(preview => {
+        if (!preview) return;
+        this.buildLinkPreview(group, bg, urlText, loadText, preview, w);
+        this.layer.batchDraw();
+      }).catch(() => {});
+    }
+
+    return group;
+  }
+
+  private buildLinkPreview(
+    group: Konva.Group, bg: Konva.Rect,
+    urlText: Konva.Text, loadText: Konva.Text,
+    p: any, w: number,
+  ): void {
+    const hasImg = !!p.image;
+    const imgH   = hasImg ? 170 : 0;
+    const footerH = 70;
+    const totalH  = imgH + footerH;
+
+    bg.height(totalH);
+    bg.cornerRadius(10);
+
+    // Footer layout
+    const domainY  = imgH + 10;
+    const titleY   = imgH + 30;
+
+    // Domain + favicon row
+    const domain = (() => { try { return new URL(p.url).hostname; } catch { return p.url; } })();
+
+    // Destroy old placeholder texts
+    urlText.y(domainY + 2);
+    urlText.text(domain);
+    urlText.fontSize(11);
+    urlText.fill('#9ca3af');
+    urlText.x(10);
+    urlText.width(w - 20);
+
+    loadText.text(p.title || domain);
+    loadText.y(titleY);
+    loadText.fill(NodeRenderer.isDark ? '#f3f4f6' : '#111827');
+    loadText.fontSize(13);
+    loadText.fontStyle('bold');
+    loadText.x(12);
+
+    // OG thumbnail
+    if (hasImg) {
+      const img = new Image();
+      img.onload = () => {
+        const ki = new Konva.Image({
+          image: img, x: 1, y: 1,
+          width: w - 2, height: imgH - 2,
+          cornerRadius: [9, 9, 0, 0],
+          name: 'og-image', listening: false,
+        });
+        group.add(ki);
+        ki.moveToBottom(); bg.moveToBottom();
+        this.layer.batchDraw();
+      };
+      // No crossOrigin — lets OG images from any domain load
+      img.src = p.image;
+    }
+
+    this.node.height = totalH;
+    this.layer.batchDraw();
+  }
+
+  // ─── Upload node ──────────────────────────────
+
+  private createUploadNode(): Konva.Group {
+    const group = this.createBaseGroup(this.node);
+    const w = this.node.width  || 220;
+    const h = this.node.height || 180;
+
+    let meta: { filename?: string; mimeType?: string; dataUrl?: string; size?: number } = {};
+    try { meta = this.node.content ? JSON.parse(this.node.content) : {}; } catch {}
+
+    const isImg = meta.mimeType?.startsWith('image/') && !!meta.dataUrl;
+
+    const bg = new Konva.Rect({
+      width: w, height: h, fill: NodeRenderer.isDark ? '#1e1e1e' : '#ffffff',
+      stroke: NodeRenderer.isDark ? '#3f3f46' : '#e5e7eb', strokeWidth: 1,
+      cornerRadius: 10, name: 'node-bg',
+      shadowColor: '#000', shadowBlur: 8, shadowOpacity: 0.15, shadowOffset: { x: 0, y: 2 },
+      perfectDrawEnabled: false,
+    });
+    group.add(bg);
+
+    if (isImg) {
+      const img = new Image();
+      img.onload = () => {
+        const ki = new Konva.Image({
+          image: img, width: w, height: h - 36, cornerRadius: [9, 9, 0, 0],
+          name: 'upload-img', listening: false,
+        });
+        group.add(ki); ki.moveToBottom(); bg.moveToBottom();
+        this.layer.batchDraw();
+      };
+      img.src = meta.dataUrl!;
+    } else {
+      const ext  = (meta.filename ?? 'file').split('.').pop()?.toUpperCase() ?? 'FILE';
+      const icon = new Konva.Text({
+        x: 0, y: h / 2 - 50, width: w,
+        text: this.fileIcon(meta.mimeType), fontSize: 38, align: 'center', listening: false,
+      });
+      const extLabel = new Konva.Text({
+        x: 0, y: h / 2 - 4, width: w,
+        text: ext, fontSize: 11, fontFamily: 'Inter', fontStyle: 'bold',
+        fill: '#6366f1', align: 'center', listening: false,
+      });
+      group.add(icon, extLabel);
+    }
+
+    // Filename footer
+    const fnText = new Konva.Text({
+      x: 8, y: h - 30, width: w - 16,
+      text: meta.filename ?? 'File',
+      fontSize: 12, fontFamily: 'Inter',
+      fill: NodeRenderer.isDark ? '#9ca3af' : '#6b7280',
+      ellipsis: true, wrap: 'none', listening: false,
+    });
+    group.add(fnText);
+
+    // Click to download
+    group.on('click', (e) => {
+      if ((e as any).cancelBubble) return;
+      if (!meta.dataUrl) return;
+      const a = document.createElement('a');
+      a.href     = meta.dataUrl;
+      a.download = meta.filename ?? 'download';
+      a.click();
+    });
+
+    this.addResizeHandle(group, bg);
+    this.attachNodeInteractions(group);
+    return group;
+  }
+
+  private fileIcon(mimeType?: string): string {
+    if (!mimeType) return '📎';
+    if (mimeType.startsWith('image/')) return '🖼️';
+    if (mimeType.startsWith('video/')) return '🎬';
+    if (mimeType.startsWith('audio/')) return '🎵';
+    if (mimeType.includes('pdf'))      return '📕';
+    if (mimeType.includes('word'))     return '📝';
+    if (mimeType.includes('sheet') || mimeType.includes('excel')) return '📊';
+    return '📎';
+  }
+
   // ─── Todo helpers ────────────────────────────
 
   private initTodoItems(): TodoItem[] {
@@ -458,6 +731,7 @@ export class NodeRenderer {
   }
 
   private startTodoEditing(item: TodoItem, textNode: Konva.Text, index: number, group: Konva.Group, stagePointer: { x: number; y: number } | null): void {
+    if (NodeRenderer.isViewer) return;
     const stage = group.getStage();
     if (!stage) return;
     let charIndex = item.text.length;

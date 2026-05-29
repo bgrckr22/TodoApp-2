@@ -10,6 +10,9 @@ import { SidebarService } from './service/app.sidebar.service';
 import { SelectionService } from '../node/service/selection.service';
 import { NodeService } from '../node/service/node.service';
 import { EdgeSelectionService } from '../edge/services/edge-selection.service';
+import { ProjectService } from '../board/service/project.service';
+import { ProjectMemberService } from '../member/service/project-member.service';
+import { ProjectRole } from '../member/model/project-member.model';
 
 @Component({
     selector: 'app-layout',
@@ -28,6 +31,10 @@ export class AppLayoutComponent implements OnDestroy {
     isNodeSelected: boolean = false;
     isEdgeSelected: boolean = false;
     currentEditorDoc: any = null;
+    showMemberModal = false;
+    memberModalTab: 'members' | 'sent' | 'invitations' = 'members';
+    activeMemberProjectId: string | null = null;
+    isViewerMode = false;
 
     @ViewChild(AppSidebarComponent) appSidebar!: AppSidebarComponent;
     @ViewChild(AppTopBarComponent) appTopbar!: AppTopBarComponent;
@@ -40,6 +47,8 @@ export class AppLayoutComponent implements OnDestroy {
         private sidebarService: SidebarService,
         private selectionService: SelectionService,
         private edgeSelectionService: EdgeSelectionService,
+        private projectService: ProjectService,
+        private memberService: ProjectMemberService,
         public renderer: Renderer2,
         public router: Router,
         private cdr: ChangeDetectorRef,
@@ -88,6 +97,30 @@ export class AppLayoutComponent implements OnDestroy {
             this.currentEditorDoc = doc;
             this.cdr.markForCheck();
         }));
+
+        this.subs.add(this.projectService.activeBoard$.subscribe(active => {
+            if (!active?.boardId) { this.activeMemberProjectId = null; return; }
+            const proj = this.projectService.projects.find(p =>
+                (p.boards ?? []).some(b => b.id === active.boardId));
+            this.activeMemberProjectId = proj?.id ?? null;
+            this.cdr.markForCheck();
+        }));
+
+        this.subs.add(this.memberService.myRole$.subscribe(role => {
+            this.isViewerMode = role === ProjectRole.Viewer;
+            this.cdr.markForCheck();
+        }));
+    }
+
+    openMembersModal(tab: 'members' | 'sent' | 'invitations' = 'members'): void {
+        this.memberModalTab = tab;
+        this.showMemberModal = true;
+        this.cdr.markForCheck();
+    }
+
+    closeMembersModal(): void {
+        this.showMemberModal = false;
+        this.cdr.markForCheck();
     }
 
 

@@ -12,8 +12,8 @@ using Todo.Backend.Infrastructure.Context;
 namespace Todo.Backend.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260524160640_mg5")]
-    partial class mg5
+    [Migration("20260528234521_mg6")]
+    partial class mg6
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

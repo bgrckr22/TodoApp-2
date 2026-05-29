@@ -281,6 +281,22 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.LinkPreviewController",
+    "Method": "Preview",
+    "RelativePath": "api/LinkPreview/Preview",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "url",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
     "Method": "Create",
     "RelativePath": "api/Node/Create",
@@ -429,6 +445,112 @@
       {
         "Name": "request",
         "Type": "Todo.Backend.Application.Features.Project.Command.Update.UpdateProjectCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "Accept",
+    "RelativePath": "api/ProjectMember/Accept",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectMember.Command.Accept.AcceptInvitationCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "Decline",
+    "RelativePath": "api/ProjectMember/Decline",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectMember.Command.Decline.DeclineInvitationCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "GetMembers",
+    "RelativePath": "api/ProjectMember/GetMembers",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "projectId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "GetMyInvitations",
+    "RelativePath": "api/ProjectMember/GetMyInvitations",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "Invite",
+    "RelativePath": "api/ProjectMember/Invite",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectMember.Command.Invite.InviteProjectMemberCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "Remove",
+    "RelativePath": "api/ProjectMember/Remove",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectMember.Command.Remove.RemoveProjectMemberCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
+    "Method": "UpdateRole",
+    "RelativePath": "api/ProjectMember/UpdateRole",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectMember.Command.UpdateRole.UpdateMemberRoleCommand",
         "IsRequired": true
       }
     ],

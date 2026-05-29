@@ -21,6 +21,8 @@ export class ErrorInterceptor implements HttpInterceptor {
 
     intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
         return next.handle(request).pipe(catchError((error) => {
+            // Component handles the error itself — skip the global toast
+            if (request.headers.has('X-Silent-Error')) return throwError(error);
             switch (error.status) {
                 case 0:
                     this.messsageService.add({ severity: 'error', summary: 'Error', detail: 'Sunucu Bağlantısı Yok' });

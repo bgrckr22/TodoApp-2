@@ -14,6 +14,7 @@ import { HttpClientModule } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { AppTopBarComponent } from './app.topbar.component';
 import { EditorModule } from '../editor/editor.module';
+import { MemberModule } from '../member/member.module';
 import { AppNodesidebarComponent } from './sidebar/app.nodesidebar.component';
 
 @NgModule({
@@ -36,6 +37,7 @@ import { AppNodesidebarComponent } from './sidebar/app.nodesidebar.component';
         RouterModule,
         ToastModule,
         EditorModule,
+        MemberModule,
     ],
     exports: [AppLayoutComponent],
     schemas: [CUSTOM_ELEMENTS_SCHEMA]

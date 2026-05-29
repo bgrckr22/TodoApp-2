@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(\\(Get-Content \"c:\\\\Users\\\\Emre\\\\Desktop\\\\FlyingDonkey\\\\FliingDonkey\\\\TodoApp\\\\Todo.Frontend\\\\src\\\\styles.scss\" | Measure-Object -Line\\).Lines)"
+    ]
+  }
+}

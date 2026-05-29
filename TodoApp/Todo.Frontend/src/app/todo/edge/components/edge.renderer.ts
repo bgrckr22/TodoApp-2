@@ -2,6 +2,7 @@ import Konva from "konva";
 import { AnchorSide, Edge, EdgeStyle } from "../model/edge";
 import { EdgeService } from "../services/edge.service";
 import { EdgeSelectionService } from "../services/edge-selection.service";
+import { NodeRenderer } from "../../node/components/node.renderer";
 
 export interface EdgeRendererCallbacks {
   getNodeMap: () => Map<string, any>;
@@ -64,6 +65,19 @@ export class EdgeRenderer {
   wireNode(node: any): void {
     this.attachTriggerDot(node);
     this.attachSnapDot(node);
+    // Apply viewer restriction if mode is already active when node is first wired
+    if (NodeRenderer.isViewer) {
+      this.triggerDots.get(node.id)?.listening(false);
+    }
+  }
+
+  /** Toggles edge-creation and label-edit capability. O(n) once, O(0) per event. */
+  setViewerMode(isViewer: boolean): void {
+    this.triggerDots.forEach(d => d.listening(!isViewer));
+    this.edgeGroups.forEach(g => {
+      g.findOne<Konva.Group>('.edge-label')?.listening(!isViewer);
+    });
+    this.cb.scheduleDraw();
   }
 
   refreshEdgesForNode(nodeId: string): void {
@@ -150,17 +164,19 @@ export class EdgeRenderer {
       const edge = this.edges.find(e => e.id === edgeId);
       if (group && arrow && edge) {
         arrow.stroke(EDGE_SEL_COLOR); arrow.fill(EDGE_SEL_COLOR); arrow.strokeWidth(2.5);
-        if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
-        if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
-        group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
-        group.add(this.buildStylePill(edge, arrow));
-        this.positionDeleteBtn(edgeId);
-        this.positionStylePill(edgeId);
-        this.positionEndpointHandles(edgeId);
+        if (!NodeRenderer.isViewer) {
+          if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
+          if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
+          group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
+          group.add(this.buildStylePill(edge, arrow));
+          this.positionDeleteBtn(edgeId);
+          this.positionStylePill(edgeId);
+          this.positionEndpointHandles(edgeId);
+          group.findOne<Konva.Group>('.edge-del-btn')?.show();
+          group.findOne<Konva.Group>('.edge-style-pill')?.show();
+          group.findOne<Konva.Group>('.ep-handles')?.show();
+        }
         this.positionLabel(edgeId);
-        group.findOne<Konva.Group>('.edge-del-btn')?.show();
-        group.findOne<Konva.Group>('.edge-style-pill')?.show();
-        group.findOne<Konva.Group>('.ep-handles')?.show();
         group.findOne<Konva.Group>('.edge-label')?.show();
       }
     }
@@ -179,6 +195,7 @@ export class EdgeRenderer {
   }
 
   applyEdgeUpdate(edgeId: string, props: Partial<Edge>): void {
+    if (NodeRenderer.isViewer) return;
     const edge = this.edges.find(e => e.id === edgeId);
     if (!edge) return;
     Object.assign(edge, props);
@@ -1035,18 +1052,19 @@ export class EdgeRenderer {
     const group = this.edgeGroups.get(edgeId);
 
     if (group && edge) {
-      if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
-      if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
-      group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
-      group.add(this.buildStylePill(edge, arrow));
-
-      this.positionDeleteBtn(edgeId);
-      this.positionStylePill(edgeId);
-      this.positionEndpointHandles(edgeId);
-
-      group.findOne<Konva.Group>('.edge-del-btn')?.show();
-      group.findOne<Konva.Group>('.edge-style-pill')?.show();
-      group.findOne<Konva.Group>('.ep-handles')?.show();
+      // Viewers see only the highlighted edge — no edit controls
+      if (!NodeRenderer.isViewer) {
+        if (!group.findOne('.edge-del-btn')) group.add(this.buildDeleteBtn(edge));
+        if (!group.findOne('.ep-handles')) group.add(this.buildEndpointHandles(edge, arrow));
+        group.findOne<Konva.Group>('.edge-style-pill')?.destroy();
+        group.add(this.buildStylePill(edge, arrow));
+        this.positionDeleteBtn(edgeId);
+        this.positionStylePill(edgeId);
+        this.positionEndpointHandles(edgeId);
+        group.findOne<Konva.Group>('.edge-del-btn')?.show();
+        group.findOne<Konva.Group>('.edge-style-pill')?.show();
+        group.findOne<Konva.Group>('.ep-handles')?.show();
+      }
       this.positionLabel(edgeId);
       group.findOne<Konva.Group>('.edge-label')?.show();
     }

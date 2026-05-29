@@ -1,6 +1,6 @@
 <div class="app-container">
 
-  <app-topbar></app-topbar>
+  <app-topbar (openMembers)="openMembersModal($event)"></app-topbar>
 
   <div class="sidebar-mini">
 
@@ -9,8 +9,10 @@
       <span class="label">Menu</span>
     </button>
 
-    <!-- Nothing selected: show both tool buttons -->
-    <ng-container *ngIf="!isNodeSelected && !isEdgeSelected">
+    <div class="sidebar-mini-sep"></div>
+
+    <!-- Nothing selected: show tool buttons (hidden for Viewer role) -->
+    <ng-container *ngIf="!isNodeSelected && !isEdgeSelected && !isViewerMode">
       <button (mousedown)="toggleSidebar('tools')">
         <i class="pi pi-plus"></i>
         <span class="label">Nodes</span>
@@ -21,8 +23,8 @@
       </button>
     </ng-container>
 
-    <!-- Something selected: single animated gear -->
-    <button *ngIf="isNodeSelected || isEdgeSelected"
+    <!-- Something selected: gear only visible to editors/owners -->
+    <button *ngIf="(isNodeSelected || isEdgeSelected) && !isViewerMode"
       class="edit-gear-btn"
       (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'edges')">
       <i class="pi pi-cog"></i>
@@ -42,11 +44,21 @@
   </div>
   <div class="global-modal-host">
 
-    <app-document-modal *ngIf="currentEditorDoc" [doc]="currentEditorDoc" (onClose)="handleEditorClose($event)">
+    <app-document-modal *ngIf="currentEditorDoc" [doc]="currentEditorDoc"
+      [isReadOnly]="isViewerMode" (onClose)="handleEditorClose($event)">
     </app-document-modal>
 
     <app-project-modal *ngIf="layoutService.projectModal" [config]="layoutService.projectModal">
     </app-project-modal>
+
+    <!-- Modal for invitations tab works even without an active project -->
+    <app-member-management-modal
+      *ngIf="showMemberModal && (activeMemberProjectId || memberModalTab === 'invitations')"
+      [projectId]="activeMemberProjectId || ''"
+      [initialTab]="memberModalTab"
+      [isViewerMode]="isViewerMode"
+      (close)="closeMembersModal()">
+    </app-member-management-modal>
 
   </div>
 </div>

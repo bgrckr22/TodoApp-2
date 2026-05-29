@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { NodeType } from '../../node/model/nodeType';
 
 @Injectable({ providedIn: 'root' })
@@ -13,6 +13,10 @@ export class MenuItemService {
 
   private draggingEdge = new BehaviorSubject<boolean>(false);
   draggingEdge$ = this.draggingEdge.asObservable();
+
+  private _drawing$ = new Subject<void>();
+  drawing$ = this._drawing$.asObservable();
+  triggerDrawing() { this._drawing$.next(); }
 
   setTool(tool: NodeType) {
     this.selectedTool.next(tool);

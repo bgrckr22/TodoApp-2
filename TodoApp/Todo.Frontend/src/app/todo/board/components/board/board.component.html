@@ -1,6 +1,44 @@
 <div #container class="board-container"></div>
 
-
 <div #trashEl class="trash" [class.show]="showTrash" [class.active]="isOverTrash">
   🗑
+</div>
+
+<!-- Hidden file input for Upload nodes -->
+<input #fileInput type="file" style="display:none"
+  accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt"
+  (change)="onFileSelected($event)" />
+
+<!-- CREATE MODE: click Draw → draw freely anywhere on the board -->
+<app-drawing-canvas
+  *ngIf="isCreatingDrawing"
+  [boardArea]="drawingBoardArea"
+  (create)="onDrawingCreate($event)"
+  (cancel)="onDrawingCancel()">
+</app-drawing-canvas>
+
+<!-- EDIT MODE: dblclick existing drawing node → edit in-place -->
+<app-drawing-canvas
+  *ngIf="drawingNode && !isCreatingDrawing"
+  [node]="drawingNode"
+  [screenPos]="drawingScreenPos"
+  (save)="onDrawingSave($event)"
+  (cancel)="onDrawingCancel()">
+</app-drawing-canvas>
+
+<!-- Link URL input overlay -->
+<div class="link-input-overlay" *ngIf="showLinkInput" (click)="cancelLinkInput()">
+  <div class="link-input-card" (click)="$event.stopPropagation()">
+    <p class="link-input-label">🔗 Paste a URL</p>
+    <input class="link-input-field" #linkField
+      [(ngModel)]="linkInputValue"
+      placeholder="https://..."
+      (keydown.enter)="submitLinkUrl()"
+      (keydown.escape)="cancelLinkInput()"
+      autofocus />
+    <div class="link-input-actions">
+      <button class="link-btn link-btn--ghost" (click)="cancelLinkInput()">Cancel</button>
+      <button class="link-btn link-btn--primary" (click)="submitLinkUrl()">Add Link</button>
+    </div>
+  </div>
 </div>

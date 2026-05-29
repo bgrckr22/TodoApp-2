@@ -10,6 +10,6 @@ namespace Todo.Backend.Domain.Entities
         public Guid OwnerId { get; set; }
 
         public ICollection<Board>? Boards { get; set; }
-        //public ICollection<ProjectMembership>? Members { get; set; }
+        public ICollection<ProjectMembership>? Members { get; set; }
     }
 }

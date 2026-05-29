@@ -1,0 +1,57 @@
+.avatar-stack {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 0;
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  margin-left: -8px;
+  transition: transform 0.15s, z-index 0s;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+
+  &:first-child { margin-left: 0; }
+
+  &:hover { transform: translateY(-3px) scale(1.1); z-index: 10; }
+}
+
+.avatar--extra {
+  background: #374151;
+  font-size: 10px;
+}
+
+.avatar--add {
+  background: transparent;
+  border: 2px dashed #6b7280;
+  color: #9ca3af;
+  font-size: 12px;
+
+  &:hover {
+    border-color: #6366f1;
+    color: #6366f1;
+    transform: translateY(-3px) scale(1.1);
+  }
+}
+
+/* Light theme */
+html:not(.dark-mode) .avatar--extra {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+html:not(.dark-mode) .avatar--add {
+  border-color: #d1d5db;
+  color: #6b7280;
+}

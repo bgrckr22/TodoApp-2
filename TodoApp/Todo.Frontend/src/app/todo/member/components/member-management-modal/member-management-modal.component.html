@@ -1,0 +1,118 @@
+<div class="mm-overlay" (click)="close.emit()">
+  <div class="mm-modal" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="mm-header">
+      <h2>Project Members</h2>
+      <button class="mm-close" (click)="close.emit()">✕</button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="mm-tabs">
+      <button *ngIf="hasProject"
+        [class.active]="activeTab === 'members'" (click)="activeTab = 'members'">
+        Members <span class="badge">{{ acceptedMembers.length }}</span>
+      </button>
+      <button *ngIf="hasProject && !isViewerMode"
+        [class.active]="activeTab === 'sent'" (click)="activeTab = 'sent'">
+        Sent <span class="badge" *ngIf="pendingMembers.length > 0">{{ pendingMembers.length }}</span>
+      </button>
+      <button [class.active]="activeTab === 'invitations'" (click)="activeTab = 'invitations'">
+        My Invitations
+        <span class="badge badge--red" *ngIf="invitations.length > 0">{{ invitations.length }}</span>
+      </button>
+    </div>
+
+    <!-- ── Members tab ─────────────────────────── -->
+    <ng-container *ngIf="activeTab === 'members' && hasProject">
+
+      <!-- Invite form — Owner and Editor only -->
+      <ng-container *ngIf="!isViewerMode">
+        <div class="mm-invite">
+          <input class="mm-input" [(ngModel)]="inviteQuery"
+            placeholder="Email or username..."
+            (keydown.enter)="sendInvite()" />
+          <select class="mm-select" [(ngModel)]="inviteRole">
+            <option *ngFor="let o of roleOptions" [ngValue]="o.value">{{ o.label }}</option>
+          </select>
+          <button class="mm-invite-btn" (click)="sendInvite()"
+            [disabled]="inviteLoading || !inviteQuery.trim()">
+            <i class="pi pi-send"></i>
+          </button>
+        </div>
+        <p class="mm-error" *ngIf="inviteError">{{ inviteError }}</p>
+      </ng-container>
+
+      <!-- Accepted members list -->
+      <div class="mm-list">
+        <div class="mm-member" *ngFor="let m of acceptedMembers">
+          <div class="mm-avatar" [style.background]="avatarColor(m.userId)">{{ initials(m.fullName) }}</div>
+          <div class="mm-info">
+            <span class="mm-name">{{ m.fullName }}</span>
+            <span class="mm-email">{{ m.email }}</span>
+          </div>
+          <div class="mm-role">
+            <span class="role-badge role-0" *ngIf="m.role === ProjectRole.Owner">Owner</span>
+            <ng-container *ngIf="m.role !== ProjectRole.Owner">
+              <select class="mm-select mm-select--sm" *ngIf="!isViewerMode"
+                [ngModel]="m.role" (ngModelChange)="changeRole(m, $event)">
+                <option *ngFor="let o of roleOptions" [ngValue]="o.value">{{ o.label }}</option>
+              </select>
+              <span class="role-badge" [class]="'role-' + m.role" *ngIf="isViewerMode">
+                {{ ROLE_LABELS[m.role] }}
+              </span>
+            </ng-container>
+          </div>
+          <button class="mm-remove" *ngIf="!isViewerMode && m.role !== ProjectRole.Owner"
+            (click)="removeMember(m)" title="Remove member">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+        <div class="mm-empty" *ngIf="acceptedMembers.length === 0">No accepted members yet</div>
+      </div>
+    </ng-container>
+
+    <!-- ── Sent invitations tab ────────────────── -->
+    <ng-container *ngIf="activeTab === 'sent' && hasProject">
+      <div class="mm-list" *ngIf="pendingMembers.length > 0; else noSent">
+        <div class="mm-member" *ngFor="let m of pendingMembers">
+          <div class="mm-avatar mm-avatar--pending">{{ initials(m.fullName) }}</div>
+          <div class="mm-info">
+            <span class="mm-name">{{ m.fullName }}</span>
+            <span class="mm-email">{{ m.email }}</span>
+          </div>
+          <span class="mm-status-badge">Pending</span>
+          <div class="mm-role">
+            <span class="role-badge" [class]="'role-' + m.role">{{ ROLE_LABELS[m.role] }}</span>
+          </div>
+          <button class="mm-remove" (click)="removeMember(m)" title="Cancel invitation">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+      </div>
+      <ng-template #noSent>
+        <div class="mm-empty">No pending invitations sent</div>
+      </ng-template>
+    </ng-container>
+
+    <!-- ── My Invitations tab ─────────────────── -->
+    <ng-container *ngIf="activeTab === 'invitations'">
+      <div class="mm-list" *ngIf="invitations.length > 0; else noInvites">
+        <div class="mm-invitation" *ngFor="let inv of invitations">
+          <div class="mm-inv-info">
+            <strong>{{ inv.projectName }}</strong>
+            <span>Role: {{ ROLE_LABELS[inv.role] }}</span>
+          </div>
+          <div class="mm-inv-actions">
+            <button class="mm-accept-btn" (click)="acceptInvitation(inv)">Accept</button>
+            <button class="mm-decline-btn" (click)="declineInvitation(inv)">Decline</button>
+          </div>
+        </div>
+      </div>
+      <ng-template #noInvites>
+        <div class="mm-empty">No pending invitations</div>
+      </ng-template>
+    </ng-container>
+
+  </div>
+</div>

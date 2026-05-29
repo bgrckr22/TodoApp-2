@@ -19,6 +19,8 @@ import { ProjectService } from '../../service/project.service';
 import { EdgeService } from '../../../edge/services/edge.service';
 import { EdgeSelectionService } from '../../../edge/services/edge-selection.service';
 import { ThemeService } from '../../../service/theme.service';
+import { ProjectMemberService } from '../../../member/service/project-member.service';
+import { ProjectRole } from '../../../member/model/project-member.model';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
@@ -33,7 +35,8 @@ import { Edge } from '../../../edge/model/edge';
 export class BoardComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('container', { static: true }) container!: ElementRef;
-  @ViewChild('trashEl') trashEl!: ElementRef;
+  @ViewChild('trashEl')   trashEl!: ElementRef;
+  @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
 
   // ── UI state ──────────────────────────────────
   showTrash = false;
@@ -136,6 +139,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ── Board state ───────────────────────────────
   private _boardInitialized = false;
+  private _fitAfterLoad = false;
   private _fitAnimRaf: number | null = null;
   private _bulkSelectMode = false;
 
@@ -149,6 +153,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     private sidebarService: SidebarService,
     private layoutService: LayoutService,
     private projectService: ProjectService,
+    private memberService: ProjectMemberService,
     private ngZone: NgZone,
     public themeService: ThemeService
   ) { }
@@ -192,6 +197,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     );
     this.subs.add(
       this.menuItemService.draggingTool$.subscribe(tool => { this.draggingTool = tool; })
+    );
+    this.subs.add(
+      this.menuItemService.drawing$.subscribe(() => this.ngZone.run(() => {
+        const rect = (this.container.nativeElement as HTMLElement).getBoundingClientRect();
+        this.drawingBoardArea = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+        this.isCreatingDrawing = true;
+      }))
     );
     this.subs.add(
       this.menuItemService.draggingEdge$.subscribe(dragging => {
@@ -251,8 +263,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       })
     );
 
-    // Sync initial theme state with renderer
-    NodeRenderer.isDark = this.themeService.isDark;
+    // Sync initial state
+    NodeRenderer.isDark   = this.themeService.isDark;
+    NodeRenderer.isViewer = this.memberService.isViewer;
+
+    this.subs.add(
+      this.memberService.myRole$.subscribe(role => {
+        const isViewer = role === ProjectRole.Viewer;
+        NodeRenderer.isViewer = isViewer;
+        this.ngZone.runOutsideAngular(() => this.applyViewerMode(isViewer));
+      })
+    );
 
     this.projectService.loadProjects().subscribe();
   }
@@ -280,6 +301,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this.viewportRequestTimeout);
     this.loadPending = false;
     this.lastViewportFetch = 0;
+    this._fitAfterLoad = false;
 
     // Destroy edge renderer so it re-wires cleanly for new board
     this.edgeRenderer?.destroy();
@@ -330,6 +352,22 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // ─────────────────────────────────────────────
   // Rendering helpers
   // ─────────────────────────────────────────────
+
+  /**
+   * Toggles Konva listening/draggable flags for ALL nodes at once.
+   * Called O(n) on mode change → O(0) per subsequent event (no handler guard needed).
+   */
+  private applyViewerMode(isViewer: boolean): void {
+    this.nodes.forEach(n => {
+      const g = n._group as Konva.Group | null;
+      if (!g) return;
+      isViewer
+        ? NodeRenderer.applyViewerGroup(g)
+        : NodeRenderer.restoreEditorGroup(g);
+    });
+    this.edgeRenderer?.setViewerMode(isViewer);
+    this.layer?.batchDraw();
+  }
 
   private scheduleDraw(): void {
     if (this.rafHandle) return;
@@ -497,14 +535,185 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   createNodeFromDrag(x: number, y: number): void {
     if (!this.boardId) return;
+
+    // Upload node: open file picker first, then create node with file content
+    if (this.draggingTool === NodeType.Upload) {
+      this.pendingDropX = x; this.pendingDropY = y;
+      this.ngZone.run(() => this.fileInput?.nativeElement.click());
+      return;
+    }
+
+    // Link node: prompt for URL then create
+    if (this.draggingTool === NodeType.Link) {
+      this.ngZone.run(() => {
+        this.pendingDropX = x; this.pendingDropY = y;
+        this.showLinkInput = true;
+        this.linkInputValue = '';
+      });
+      return;
+    }
+
+    const defaults: Record<number, { title: string; color: string; width: number; height: number }> = {
+      [NodeType.Drawing]: { width: 400, height: 280, color: '#ffffff', title: 'Drawing' },
+      [NodeType.Note]:    { width: 240, height: 140, color: '#facc15', title: 'New Note' },
+    };
+    const extra = defaults[this.draggingTool as number];
+
     const payload = {
       boardId: this.boardId, type: this.draggingTool,
-      title: 'New Node', content: '', color: '#ffffff',
-      positionX: x, positionY: y, width: 180, height: 100,
+      title: extra?.['title'] ?? 'New Node', content: '',
+      color: extra?.['color'] ?? '#ffffff',
+      positionX: x, positionY: y,
+      width: extra?.['width'] ?? 180, height: extra?.['height'] ?? 100,
+      parentId: null, orderIndex: null, isCompleted: false,
+      imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
+    };
+
+    this.nodeService.create(payload).subscribe(res => {
+      this.loadVisibleNodes();
+      // Drawing: open canvas immediately after creation
+      if (this.draggingTool === NodeType.Drawing) {
+        const newNode = (res as any)?.data ?? res;
+        if (newNode?.id) {
+          this.ngZone.run(() => { this.drawingNode = { id: newNode.id, content: '' }; });
+        } else {
+          // node ID not available in response — drawing will open on next dblclick
+        }
+      }
+    });
+  }
+
+  // ── Drawing canvas ────────────────────────────
+  isCreatingDrawing = false;
+  drawingBoardArea  = { x: 0, y: 0, w: 800, h: 600 };
+
+  drawingNode: any = null;
+  drawingScreenPos = { x: 100, y: 100, w: 400, h: 280 };
+
+  openDrawing(node: any): void {
+    if (!this.stage) return;
+    const g = node._group as Konva.Group | null;
+    const scale = this.stage.scaleX();
+    const worldX = g ? g.x() : (node.positionX ?? 0);
+    const worldY = g ? g.y() : (node.positionY ?? 0);
+    const screenX = worldX * scale + this.stage.x();
+    const screenY = worldY * scale + this.stage.y();
+    const containerRect = (this.container.nativeElement as HTMLElement).getBoundingClientRect();
+    const pos = {
+      x: containerRect.left + screenX,
+      y: containerRect.top  + screenY,
+      w: (node.width  || 400) * scale,
+      h: (node.height || 280) * scale,
+    };
+    this.ngZone.run(() => { this.drawingNode = node; this.drawingScreenPos = pos; });
+  }
+
+  onDrawingSave(evt: { id: string; content: string; width: number; height: number }): void {
+    this.ngZone.run(() => { this.drawingNode = null; });
+
+    const n = this.nodeMap.get(evt.id);
+    if (n) {
+      n.content = evt.content;
+      n.width   = evt.width;
+      n.height  = evt.height;
+
+      // Update Konva group in-place — no full reload
+      this.ngZone.runOutsideAngular(() => {
+        const g = n._group as Konva.Group | null;
+        if (g) {
+          // Resize background + resize handle
+          const bg = g.findOne('.node-bg') as Konva.Rect;
+          bg?.width(evt.width); bg?.height(evt.height);
+          g.find('.resize-handle').forEach((h: any) => { h.x(evt.width); h.y(evt.height); });
+          // Remove old image, push new one
+          g.find('.drawing-img').forEach((i: any) => i.destroy());
+          const img = new Image();
+          img.onload = () => {
+            const ki = new this.K.Image({ image: img, width: evt.width, height: evt.height, cornerRadius: 10, name: 'drawing-img', listening: false });
+            g.add(ki); ki.moveToBottom(); bg?.moveToTop();
+            this.layer?.batchDraw();
+          };
+          img.src = evt.content;
+        }
+      });
+
+      // Persist to backend
+      this.nodeService.updateContent({ id: evt.id, content: evt.content }).subscribe();
+      this.nodeService.updateLayout({ id: evt.id, width: evt.width, height: evt.height, positionX: n.positionX, positionY: n.positionY }).subscribe();
+    }
+  }
+
+  onDrawingCancel(): void {
+    this.ngZone.run(() => { this.drawingNode = null; this.isCreatingDrawing = false; });
+  }
+
+  onDrawingCreate(evt: { content: string; screenX: number; screenY: number; screenW: number; screenH: number }): void {
+    this.ngZone.run(() => { this.isCreatingDrawing = false; });
+    if (!this.boardId || !this.stage) return;
+    const scale  = this.stage.scaleX();
+    const worldX = (evt.screenX - this.stage.x()) / scale;
+    const worldY = (evt.screenY - this.stage.y()) / scale;
+    const worldW = Math.max(20, evt.screenW / scale);
+    const worldH = Math.max(20, evt.screenH / scale);
+
+    const payload = {
+      boardId: this.boardId, type: NodeType.Drawing,
+      title: 'Drawing', content: evt.content, color: 'transparent',
+      positionX: worldX, positionY: worldY, width: worldW, height: worldH,
       parentId: null, orderIndex: null, isCompleted: false,
       imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
     this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+  }
+
+  // ── Link input overlay ────────────────────────
+  showLinkInput  = false;
+  linkInputValue = '';
+  private pendingDropX = 0;
+  private pendingDropY = 0;
+
+  submitLinkUrl(): void {
+    const url = this.linkInputValue.trim();
+    if (!url) { this.showLinkInput = false; return; }
+    const fullUrl = url.startsWith('http') ? url : 'https://' + url;
+    const payload = {
+      boardId: this.boardId, type: NodeType.Link,
+      title: fullUrl, content: fullUrl, color: '#ffffff',
+      positionX: this.pendingDropX, positionY: this.pendingDropY,
+      width: 300, height: 80,
+      parentId: null, orderIndex: null, isCompleted: false,
+      imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
+    };
+    this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+    this.ngZone.run(() => { this.showLinkInput = false; this.linkInputValue = ''; });
+  }
+
+  cancelLinkInput(): void {
+    this.ngZone.run(() => { this.showLinkInput = false; });
+  }
+
+  // ── File upload ───────────────────────────────
+  onFileSelected(e: Event): void {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (re) => {
+      const dataUrl = re.target?.result as string;
+      const content = JSON.stringify({ filename: file.name, mimeType: file.type, size: file.size, dataUrl });
+      const w = file.type.startsWith('image/') ? 280 : 220;
+      const h = file.type.startsWith('image/') ? 200 : 160;
+      const payload = {
+        boardId: this.boardId, type: NodeType.Upload,
+        title: file.name, content, color: '#ffffff',
+        positionX: this.pendingDropX, positionY: this.pendingDropY,
+        width: w, height: h,
+        parentId: null, orderIndex: null, isCompleted: false,
+        imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
+      };
+      this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+      (e.target as HTMLInputElement).value = '';
+    };
+    reader.readAsDataURL(file);
   }
 
 
@@ -525,13 +734,48 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   loadViewport(): void {
     if (!this.boardId) return;
-    this.boardService.getViewport(this.boardId).subscribe(res => {
-      const v = res.data;
-      this.stage?.position({ x: v.offsetX, y: v.offsetY });
-      this.stage?.scale({ x: v.zoomLevel, y: v.zoomLevel });
-      this.targetScale = v.zoomLevel;
-      this.viewportChange$.next();
+    this.boardService.getViewport(this.boardId).subscribe({
+      next: res => {
+        const v = res?.data;
+        if (!v) { this._fitAfterLoad = true; return; }
+
+        const isDefault = v.offsetX === 0 && v.offsetY === 0 && v.zoomLevel === 1;
+        if (isDefault) {
+          // First time this user opens this board — fit to content after nodes load
+          this._fitAfterLoad = true;
+        } else {
+          this.stage?.position({ x: v.offsetX, y: v.offsetY });
+          this.stage?.scale({ x: v.zoomLevel, y: v.zoomLevel });
+          this.targetScale = v.zoomLevel;
+        }
+        this.viewportChange$.next();
+      },
+      error: () => { this._fitAfterLoad = true; this.viewportChange$.next(); },
     });
+  }
+
+  private fitToContent(): void {
+    if (!this.nodes.length || !this.stage) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    this.nodes.forEach(n => {
+      const g = n._group as Konva.Group | null;
+      const x = g ? g.x() : (n.positionX ?? 0);
+      const y = g ? g.y() : (n.positionY ?? 0);
+      const w = n.width ?? 200, h = n.height ?? 120;
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+    });
+    const PAD = 80;
+    const contentW = maxX - minX + PAD * 2;
+    const contentH = maxY - minY + PAD * 2;
+    const scale = Math.min(1, this.stage.width() / contentW, this.stage.height() / contentH);
+    const stageX = (this.stage.width()  - contentW * scale) / 2 - (minX - PAD) * scale;
+    const stageY = (this.stage.height() - contentH * scale) / 2 - (minY - PAD) * scale;
+    this.stage.position({ x: stageX, y: stageY });
+    this.stage.scale({ x: scale, y: scale });
+    this.targetScale = scale;
+    this.updateGrid();
+    this.stage.batchDraw();
   }
 
   saveViewport(): void {
@@ -640,6 +884,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
           this.ngZone.run(() => { this.isLoading = false; });
 
+          // Fit to content on first open (member with no saved viewport)
+          if (this._fitAfterLoad && this.nodes.length > 0) {
+            this._fitAfterLoad = false;
+            this.fitToContent();
+          }
+
           // ── Bootstrap edge renderer after nodes are mounted ──
           this.bootstrapEdgeRenderer();
         },
@@ -664,7 +914,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const renderer = new this.NodeRendererClass(
       node, this.layer, this.nodeService, this.selectionService, this.nodes,
       {
-        onOpenDocument: (n: any) => this.openDocument(n),
+        onOpenDocument:   (n: any) => this.openDocument(n),
+        onOpenDrawing:    (n: any) => this.openDrawing(n),
+        fetchLinkPreview: (url: string) => new Promise(res => this.nodeService.fetchLinkPreview(url).subscribe({ next: res, error: () => res(null) })),
         findColumn: (g: Konva.Group) => this.findIntersectingColumn(g),
         showInsertLine: (y: number, w: number, x: number) => {
           w === 0 ? this.hideInsertLine() : this.showInsertLine(y, w, x);
@@ -716,12 +968,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
         onStartEdit: (n: any, textNode: Konva.Text, pointer: any) => {
           if (!pointer) return;
+          if (this.memberService.isViewer) return;
           if (Date.now() - this._editFinishedAt < 200) return;
           this.startEditAtPointer(n, textNode, pointer);
         },
 
-        onDeleteNodes: (toDelete: any[]) =>
-          this.ngZone.run(() => this.deleteNodes(toDelete)),
+        onDeleteNodes: (toDelete: any[]) => {
+          if (this.memberService.isViewer) return;
+          this.ngZone.run(() => this.deleteNodes(toDelete));
+        },
 
         setCursor: (cursor: string) => {
           this.stage.container().style.cursor = cursor;
@@ -945,8 +1200,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     }
 
     if (this.draggingTool !== null) {
-      const pos = this.getWorldPointer();
-      if (pos) this.createNodeFromDrag(pos.x, pos.y);
+      if (!this.memberService.isViewer) {
+        const pos = this.getWorldPointer();
+        if (pos) this.createNodeFromDrag(pos.x, pos.y);
+      }
       if (this.ghost) { this.ghost.destroy(); this.ghost = null; }
       this.menuItemService.stopDrag();
       this.draggingTool = null;
@@ -1131,7 +1388,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
       if (modalOpen) return;
 
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && !this.editingNodeId) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && !this.editingNodeId && !this.memberService.isViewer) {
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
         if (selected.length === 0) return;
         const total = selected.length;

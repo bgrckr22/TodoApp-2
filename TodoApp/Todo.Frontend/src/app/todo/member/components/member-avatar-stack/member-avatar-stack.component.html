@@ -1,0 +1,15 @@
+<div class="avatar-stack" (click)="openModal.emit()" title="Manage members">
+  <div
+    class="avatar"
+    *ngFor="let m of visibleMembers"
+    [style.background]="color(m.userId)"
+    [title]="m.fullName + ' (' + m.email + ')'">
+    {{ initials(m.fullName) }}
+  </div>
+  <div class="avatar avatar--extra" *ngIf="extraCount > 0">
+    +{{ extraCount }}
+  </div>
+  <div class="avatar avatar--add" title="Add member">
+    <i class="pi pi-user-plus"></i>
+  </div>
+</div>

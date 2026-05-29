@@ -1,30 +1,68 @@
 <p-toast></p-toast>
 <div class="layout-topbar">
-    <a class="layout-topbar-logo" routerLink="">
-        <!-- <img src="assets/logo.png" alt="logo" class="w-9rem h-9rem"> -->
-        <span>Story Board</span>
-    </a>
-    <!-- <button #menubutton class="p-link layout-menu-button layout-topbar-button" (click)="layoutService.onMenuToggle()">
-        <i class="pi pi-bars"></i>
-    </button> -->
+  <a class="layout-topbar-logo" routerLink="">
+    <span>Story Board</span>
+  </a>
 
-    <button #topbarmenubutton class="p-link layout-topbar-menu-button layout-topbar-button"
-        (click)="layoutService.showProfileSidebar()">
-        <i class="pi pi-ellipsis-v"></i>
+  <!-- Mobile toggle -->
+  <button #topbarmenubutton class="p-link layout-topbar-menu-button layout-topbar-button"
+    (click)="layoutService.showProfileSidebar()">
+    <i class="pi pi-ellipsis-v"></i>
+  </button>
+
+  <div #topbarmenu class="layout-topbar-menu"
+    [ngClass]="{'layout-topbar-menu-mobile-active': layoutService.state.profileSidebarVisible}">
+
+    <!-- Avatar stack: always visible when a board is open -->
+    <app-member-avatar-stack
+      *ngIf="activeBoardProjectId"
+      (openModal)="openMemberModal()">
+    </app-member-avatar-stack>
+
+    <!-- Theme toggle -->
+    <button class="p-link layout-topbar-button theme-toggle"
+      (click)="themeService.toggle()"
+      [title]="themeService.isDark ? 'Switch to light' : 'Switch to dark'">
+      <i [class]="themeService.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
     </button>
 
-    <div #topbarmenu class="layout-topbar-menu"
-        [ngClass]="{'layout-topbar-menu-mobile-active': layoutService.state.profileSidebarVisible}">
-        <button class="p-link layout-topbar-button theme-toggle" (click)="themeService.toggle()" [title]="themeService.isDark ? 'Switch to light' : 'Switch to dark'">
-            <i [class]="themeService.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
-        </button>
-        <button class="p-link layout-topbar-button" routerLink="profile">
-            <i class="pi pi-user"></i>
-            <span>Profile</span>
-        </button>
-        <button class="p-link layout-topbar-button" (click)="logout()">
+    <!-- Profile button with dropdown -->
+    <div class="profile-btn-wrapper" (click)="$event.stopPropagation()">
+      <button class="p-link layout-topbar-button profile-trigger"
+        [class.active]="profileMenuOpen"
+        (click)="toggleProfileMenu($event)">
+        <i class="pi pi-user"></i>
+        <span class="invite-badge" *ngIf="pendingInviteCount > 0">{{ pendingInviteCount }}</span>
+      </button>
+
+      <div class="profile-dropdown" *ngIf="profileMenuOpen">
+
+        <!-- Pending invitations -->
+        <div class="pd-section" *ngIf="pendingInviteCount > 0">
+          <p class="pd-section-label">Notifications</p>
+          <button class="pd-item pd-item--notify" (click)="openMemberModal('invitations')">
+            <i class="pi pi-bell"></i>
+            <span>{{ pendingInviteCount }} pending invitation{{ pendingInviteCount > 1 ? 's' : '' }}</span>
+            <span class="pd-count">{{ pendingInviteCount }}</span>
+          </button>
+        </div>
+
+        <div class="pd-divider" *ngIf="pendingInviteCount > 0"></div>
+
+        <!-- Actions -->
+        <div class="pd-section">
+          <button class="pd-item" *ngIf="activeBoardProjectId" (click)="openMemberModal('members')">
+            <i class="pi pi-users"></i>
+            <span>Manage Members</span>
+          </button>
+          <button class="pd-item pd-item--danger" (click)="logout()">
             <i class="pi pi-sign-out"></i>
             <span>Logout</span>
-        </button>
+          </button>
+        </div>
+
+      </div>
     </div>
+
+  </div>
 </div>

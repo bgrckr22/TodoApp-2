@@ -1,0 +1,58 @@
+<!-- Subtle dim -->
+<div class="dc-backdrop"></div>
+
+<!-- Single canvas — position driven by mode -->
+<canvas #canvas class="dc-canvas"
+  [class.dc-canvas--create]="isCreateMode"
+  [class.dc-canvas--edit-opaque]="!isCreateMode && !isTransparentNode"
+  [class.dc-canvas--edit-transparent]="!isCreateMode && isTransparentNode"
+  [style.left.px]="isCreateMode ? boardArea?.x : screenPos?.x"
+  [style.top.px]="isCreateMode ? boardArea?.y : screenPos?.y"
+  [style.width.px]="isCreateMode ? boardArea?.w : screenPos?.w"
+  [style.height.px]="isCreateMode ? boardArea?.h : screenPos?.h" (mousedown)="onDown($event)"
+  (mousemove)="onMove($event)" (mouseup)="onUp()">
+</canvas>
+
+<!-- Toolbar -->
+<div class="dc-toolbar">
+
+  <div class="dc-group">
+    <button class="dc-btn" [class.active]="tool === 'pen'" (click)="tool = 'pen'" title="Pen"><i
+        class="pi pi-pencil"></i></button>
+    <button class="dc-btn" [class.active]="tool === 'eraser'" (click)="tool = 'eraser'" title="Eraser"><i
+        class="pi pi-eraser"></i></button>
+  </div>
+
+  <div class="dc-sep"></div>
+
+  <div class="dc-group dc-palette">
+    <div *ngFor="let c of palette" class="dc-color" [style.background]="c"
+      [class.active]="color === c && tool === 'pen'" (click)="color = c; tool = 'pen'">
+    </div>
+  </div>
+
+  <div class="dc-sep"></div>
+
+  <div class="dc-group">
+    <input class="dc-slider" type="range" min="1" max="40" [(ngModel)]="lineWidth" />
+    <div class="dc-dot" [style.width.px]="Math.min(lineWidth, 28)" [style.height.px]="Math.min(lineWidth, 28)"
+      [style.background]="tool === 'eraser' ? '#cbd5e1' : color">
+    </div>
+  </div>
+
+  <div class="dc-sep"></div>
+
+  <div class="dc-group">
+    <button class="dc-btn" (click)="undo()" title="Undo (Ctrl+Z)"><i class="pi pi-undo"></i></button>
+    <button class="dc-btn" (click)="redo()" title="Redo (Ctrl+Y)"><i class="pi pi-refresh"></i></button>
+    <button class="dc-btn dc-btn--warn" (click)="clear()" title="Clear"><i class="pi pi-trash"></i></button>
+  </div>
+
+  <div class="dc-sep"></div>
+
+  <div class="dc-group">
+    <button class="dc-btn dc-btn--ghost" (click)="cancel.emit()">Discard</button>
+    <button class="dc-btn dc-btn--save" (click)="saveDrawing()">Save</button>
+  </div>
+
+</div>

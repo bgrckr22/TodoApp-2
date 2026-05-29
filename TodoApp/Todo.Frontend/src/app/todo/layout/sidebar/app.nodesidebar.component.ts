@@ -66,6 +66,11 @@ export class AppNodesidebarComponent implements OnDestroy {
 
   ngOnDestroy(): void { this.subs.unsubscribe(); }
 
+  openDrawingMode() {
+    this.menuItemService.triggerDrawing();
+    this.sidebarService.close();
+  }
+
   startDrag(type: NodeType) {
     this.menuItemService.startDrag(type);
   }

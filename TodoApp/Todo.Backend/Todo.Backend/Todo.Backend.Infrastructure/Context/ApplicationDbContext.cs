@@ -20,6 +20,7 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<Edge> Edges{ get; set; }
     public DbSet<Node> Nodes { get; set; }
     public DbSet<Project> Projects{ get; set; }
+    public DbSet<ProjectMembership> ProjectMemberships { get; set; }
     public DbSet<TodoItem> TodoItems { get; set; }
 
 

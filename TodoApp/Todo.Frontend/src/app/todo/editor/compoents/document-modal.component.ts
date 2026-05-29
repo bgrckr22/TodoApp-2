@@ -27,6 +27,7 @@ import TextAlign from '@tiptap/extension-text-align';
 export class DocumentModalComponent implements AfterViewInit, OnDestroy {
 
   @Input() doc!: any;
+  @Input() isReadOnly = false;
   @Output() onClose = new EventEmitter<any>();
 
   @ViewChild('editorEl') editorEl!: ElementRef;
@@ -49,7 +50,11 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
         onSelectionUpdate: () => this.ngZone.run(() => this.cdr.markForCheck()),
       });
 
-      this.editor.commands.focus('end');
+      if (this.isReadOnly) {
+        this.editor.setEditable(false);
+      } else {
+        this.editor.commands.focus('end');
+      }
       this.cdr.markForCheck();
     });
   }

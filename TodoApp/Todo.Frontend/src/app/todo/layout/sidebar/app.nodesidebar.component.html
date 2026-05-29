@@ -6,6 +6,10 @@
     <div class="tool-item" (mousedown)="startDrag(nodeType.Todo)">✅ Todo</div>
     <div class="tool-item" (mousedown)="startDrag(nodeType.Column)">📊 Column</div>
     <div class="tool-item" (mousedown)="startDrag(nodeType.Document)">📄 Document</div>
+    <div class="tool-divider"></div>
+    <div class="tool-item" (click)="openDrawingMode()">✏️ Draw</div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Link)">🔗 Link</div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Upload)">📎 Upload</div>
   </ng-container>
 
   <!-- ⚙️ NODE SETTINGS -->

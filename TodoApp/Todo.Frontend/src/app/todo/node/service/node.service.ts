@@ -36,6 +36,10 @@ export class NodeService {
     );
   }
 
+  fetchLinkPreview(url: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}LinkPreview/Preview?url=${encodeURIComponent(url)}`);
+  }
+
   notifyUpdate(node: any) {
     this.updateSubject.next(node);
   }

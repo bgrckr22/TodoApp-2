@@ -7,6 +7,9 @@
         Note = 2,
         Todo = 3,
         Image = 4,
-        Person = 5
+        Person   = 5,
+        Drawing  = 6,
+        Link     = 7,
+        Upload   = 8,
     }
 }

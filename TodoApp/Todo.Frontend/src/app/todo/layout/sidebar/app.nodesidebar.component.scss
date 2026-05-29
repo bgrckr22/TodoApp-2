@@ -6,6 +6,12 @@
   color: #e5e7eb;
 }
 
+.tool-divider {
+  height: 1px;
+  background: rgba(255,255,255,0.08);
+  margin: 4px 0;
+}
+
 .tool-item {
   display: flex;
   align-items: center;

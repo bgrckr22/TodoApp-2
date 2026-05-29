@@ -60,7 +60,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ProjectId");
 
-                    b.ToTable("Boards");
+                    b.ToTable("Boards", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -80,7 +80,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles");
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.AppUser", b =>
@@ -150,7 +150,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
@@ -207,7 +207,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("BoardViewports");
+                    b.ToTable("BoardViewports", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Edge", b =>
@@ -249,23 +249,11 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<Guid?>("SourceNodeId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<double?>("SourceX")
-                        .HasColumnType("float");
-
-                    b.Property<double?>("SourceY")
-                        .HasColumnType("float");
-
                     b.Property<int>("Style")
                         .HasColumnType("int");
 
                     b.Property<Guid?>("TargetNodeId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<double?>("TargetX")
-                        .HasColumnType("float");
-
-                    b.Property<double?>("TargetY")
-                        .HasColumnType("float");
 
                     b.Property<double>("Thickness")
                         .HasColumnType("float");
@@ -284,7 +272,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TargetNodeId");
 
-                    b.ToTable("Edges");
+                    b.ToTable("Edges", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Node", b =>
@@ -368,7 +356,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Nodes");
+                    b.ToTable("Nodes", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Project", b =>
@@ -413,7 +401,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Projects");
+                    b.ToTable("Projects", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Tag", b =>
@@ -447,7 +435,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tags");
+                    b.ToTable("Tags", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Todo", b =>
@@ -488,7 +476,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Todos");
+                    b.ToTable("Todos", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoItem", b =>
@@ -535,7 +523,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("NodeId");
 
-                    b.ToTable("TodoItems");
+                    b.ToTable("TodoItems", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoTag", b =>
@@ -568,7 +556,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TodoId");
 
-                    b.ToTable("TodoTags");
+                    b.ToTable("TodoTags", (string)null);
                 });
 
             modelBuilder.Entity("Board", b =>
