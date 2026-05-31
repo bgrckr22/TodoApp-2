@@ -26,6 +26,7 @@
   left: 0;
   right: 0;
   bottom: 0;
+  overflow: hidden; /* clip Konva stage borders and stray artifacts */
 
   /* Deep space: near-black with a faint blue tint */
   background-color: #09090f;

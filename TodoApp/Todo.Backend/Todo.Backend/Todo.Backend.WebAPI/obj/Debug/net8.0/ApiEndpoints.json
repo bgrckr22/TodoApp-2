@@ -1,6 +1,22 @@
 [
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.AuthController",
+    "Method": "GoogleLogin",
+    "RelativePath": "api/Auth/GoogleLogin",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.WebAPI.Controllers.GoogleLoginRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.AuthController",
     "Method": "Login",
     "RelativePath": "api/Auth/Login",
     "HttpMethod": "POST",
@@ -346,6 +362,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "GetNodeContent",
+    "RelativePath": "api/Node/GetNodeContent",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "id",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
     "Method": "Move",
     "RelativePath": "api/Node/Move",
     "HttpMethod": "POST",
@@ -387,6 +419,54 @@
       {
         "Name": "request",
         "Type": "Todo.Backend.Application.Features.Node.Command.Update.UpdateNodeLayoutCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeFileController",
+    "Method": "Delete",
+    "RelativePath": "api/NodeFile/Delete",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.NodeFile.Command.Delete.DeleteNodeFileCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeFileController",
+    "Method": "Download",
+    "RelativePath": "api/NodeFile/Download",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "fileId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeFileController",
+    "Method": "Upload",
+    "RelativePath": "api/NodeFile/Upload",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.NodeFile.Command.Upload.UploadNodeFileCommand",
         "IsRequired": true
       }
     ],

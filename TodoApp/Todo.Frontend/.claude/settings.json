@@ -2,6 +2,9 @@
   "permissions": {
     "allow": [
       "PowerShell(\\(Get-Content \"c:\\\\Users\\\\Emre\\\\Desktop\\\\FlyingDonkey\\\\FliingDonkey\\\\TodoApp\\\\Todo.Frontend\\\\src\\\\styles.scss\" | Measure-Object -Line\\).Lines)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\BoardViewport\\Query\\GetBy"
     ]
   }
 }

@@ -67,7 +67,7 @@ export class DrawingCanvasComponent implements AfterViewInit, OnChanges, OnDestr
   private initCanvas(): void {
     if (!this.canvasRef?.nativeElement) return;
     const el  = this.canvasRef.nativeElement;
-    this.ctx  = el.getContext('2d')!;
+    this.ctx  = el.getContext('2d', { willReadFrequently: true })!;
     this.ctx.lineCap  = 'round';
     this.ctx.lineJoin = 'round';
     this.history = []; this.hi = -1;

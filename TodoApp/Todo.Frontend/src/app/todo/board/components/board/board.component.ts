@@ -693,27 +693,70 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   // ── File upload ───────────────────────────────
+  // Flow:
+  //  ① Create node (metadata-only) → loadVisibleNodes → node shows with loading bar
+  //  ② Upload binary to NodeFiles table → get fileId
+  //  ③ updateContent with fileId → loadVisibleNodes
+  //  ④ loadVisibleNodes mounts node with content='' (GetVisibleCanvas strips Upload)
+  //  ⑤ heavyNodes picks it up → getNodeContent returns FULL content with fileId
+  //  ⑥ patch() sees fileId → calls downloadFile → image shows
+  //
+  // No direct patch() calls here — the loadVisibleNodes/heavyNodes chain handles display.
   onFileSelected(e: Event): void {
     const file = (e.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (re) => {
-      const dataUrl = re.target?.result as string;
-      const content = JSON.stringify({ filename: file.name, mimeType: file.type, size: file.size, dataUrl });
-      const w = file.type.startsWith('image/') ? 280 : 220;
-      const h = file.type.startsWith('image/') ? 200 : 160;
-      const payload = {
-        boardId: this.boardId, type: NodeType.Upload,
-        title: file.name, content, color: '#ffffff',
-        positionX: this.pendingDropX, positionY: this.pendingDropY,
-        width: w, height: h,
-        parentId: null, orderIndex: null, isCompleted: false,
-        imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
-      };
-      this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
-      (e.target as HTMLInputElement).value = '';
+    if (!file || !this.boardId) return;
+    (e.target as HTMLInputElement).value = '';
+
+    const w = file.type.startsWith('image/') ? 280 : 220;
+    const h = file.type.startsWith('image/') ? 200 : 160;
+    const metaContent = JSON.stringify({ filename: file.name, mimeType: file.type, size: file.size });
+
+    const payload = {
+      boardId: this.boardId, type: NodeType.Upload,
+      title: file.name, content: metaContent, color: '#ffffff',
+      positionX: this.pendingDropX, positionY: this.pendingDropY,
+      width: w, height: h,
+      parentId: null, orderIndex: null, isCompleted: false,
+      imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
-    reader.readAsDataURL(file);
+
+    this.nodeService.create(payload).subscribe({
+      next: (res: any) => {
+        const nodeId: string = res?.data ?? '';
+        this.loadVisibleNodes(); // ① node appears with loading bar
+
+        if (!nodeId) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const raw = ev.target?.result as string;
+          const b64 = raw.includes(',') ? raw.split(',')[1] : raw;
+
+          this.nodeService.uploadFile(nodeId, file.name, file.type, b64).subscribe({
+            next: (uploadRes: any) => {
+              const fileId: string = uploadRes?.data?.id ?? uploadRes?.data?.Id ?? '';
+              if (!fileId) { this.loadVisibleNodes(); return; }
+
+              const finalContent = JSON.stringify({
+                filename: file.name, mimeType: file.type, size: file.size, fileId,
+              });
+
+              // ③ Persist fileId in the node's Content field, then re-fetch
+              this.nodeService.updateContent({ id: nodeId, content: finalContent }).subscribe({
+                next:  () => this.loadVisibleNodes(), // ④→⑤→⑥ heavyNodes shows image
+                error: () => this.loadVisibleNodes(),
+              });
+            },
+            error: () => {
+              // Upload failed — re-fetch so heavyNodes can show the fallback icon
+              this.loadVisibleNodes();
+            },
+          });
+        };
+        reader.readAsDataURL(file);
+      },
+      error: () => this.loadVisibleNodes(),
+    });
   }
 
 
@@ -834,7 +877,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             if (this.nodeMap.has(serverNode.id)) {
               const ex = this.nodeMap.get(serverNode.id)!;
               ex.title = serverNode.title;
-              ex.content = serverNode.content;
+              // CRITICAL: do NOT pre-assign ex.content here for Upload nodes.
+              // patch() checks updated['content'] !== this.node.content.
+              // Pre-assigning makes them equal → patch skipped → animation never stops, image never loads.
+              // patch() assigns this.node.content internally.
+              if (ex.type !== NodeType.Upload) ex.content = serverNode.content;
               ex.color = serverNode.color;
               ex.width = serverNode.width;
               ex.height = serverNode.height;
@@ -883,6 +930,29 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.updateSelectionStyles();
 
           this.ngZone.run(() => { this.isLoading = false; });
+
+          // ── Lazy-fetch for Upload nodes with empty content ──
+          // Uploads store binary in NodeFiles table; Content = metadata-only JSON.
+          // If content is empty (old backend still stripping), heavyNodes handles it.
+          // Drawing nodes now keep content in the initial response — no fetch needed.
+          const heavyNodes = this.nodes.filter(
+            n => n.type === NodeType.Upload && !n.content
+          );
+          if (heavyNodes.length > 0) {
+            requestAnimationFrame(() => {
+              heavyNodes.forEach(n => {
+                this.nodeService.getNodeContent(n.id).subscribe(res => {
+                  const content: string = res?.data ?? '';
+                  // CRITICAL: do NOT set n.content before patch().
+                  // patch() does: if (updated['content'] !== this.node.content)
+                  // Pre-assigning makes this.node.content === patchContent → check fails → patch skipped.
+                  // Let patch() assign this.node.content internally.
+                  const patchContent = content || '__empty__';
+                  n._renderer?.patch({ content: patchContent });
+                });
+              });
+            });
+          }
 
           // Fit to content on first open (member with no saved viewport)
           if (this._fitAfterLoad && this.nodes.length > 0) {
@@ -1109,11 +1179,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (this.isSelecting && this.selectionBox && this.startPos) {
       const pos = this.getWorldPointer();
       if (!pos) return;
+      const w = Math.abs(pos.x - this.startPos.x);
+      const h = Math.abs(pos.y - this.startPos.y);
       this.selectionBox.setAttrs({
         x: Math.min(this.startPos.x, pos.x),
         y: Math.min(this.startPos.y, pos.y),
-        width: Math.abs(pos.x - this.startPos.x),
-        height: Math.abs(pos.y - this.startPos.y),
+        width: w, height: h,
+        // Only render the rectangle after 5px of movement — prevents 0-height "blue line" artifact
+        visible: w > 5 || h > 5,
       });
       needsDraw = true;
     }

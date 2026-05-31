@@ -1,8 +1,10 @@
 // node.service.ts
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Inject, Injectable } from '@angular/core';
 import { Node } from '../model/node';
-import { Observable, Subject } from 'rxjs';
+import { catchError, Observable, of, Subject } from 'rxjs';
+
+const SILENT = new HttpHeaders({ 'X-Silent-Error': '1' });
 
 @Injectable({
   providedIn: 'root'
@@ -34,6 +36,34 @@ export class NodeService {
   delete(nodeId: string): Observable<any> {
     return this.http.post<any>(this.apiUrl + "Node/Delete", { id: nodeId }
     );
+  }
+
+  getNodeContent(id: string): Observable<any> {
+    return this.http.get<any>(
+      `${this.apiUrl}Node/GetNodeContent?id=${id}`,
+      { headers: SILENT }
+    ).pipe(
+      // Graceful fallback: if the endpoint isn't available yet return null
+      catchError(() => of(null))
+    );
+  }
+
+  /** Upload a file to the NodeFiles table. Returns metadata (no binary in response). */
+  uploadFile(nodeId: string, fileName: string, mimeType: string, fileDataBase64: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}NodeFile/Upload`,
+      { nodeId, fileName, mimeType, fileDataBase64 },
+      { headers: SILENT });
+  }
+
+  /** Download file binary as base64. Use to show image preview or trigger browser download. */
+  downloadFile(fileId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}NodeFile/Download?fileId=${fileId}`,
+      { headers: SILENT });
+  }
+
+  /** Soft-delete a file. */
+  deleteFile(fileId: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}NodeFile/Delete`, { fileId }, { headers: SILENT });
   }
 
   fetchLinkPreview(url: string): Observable<any> {

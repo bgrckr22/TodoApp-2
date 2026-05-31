@@ -175,25 +175,99 @@ export class NodeRenderer {
     }
     if (updated['content'] !== undefined && updated['content'] !== this.node.content) {
       this.node.content = updated['content'];
-      if (this.node.type === NodeType.Todo) {
+      if (this.node.type === NodeType.Upload) {
+        // '__empty__' sentinel means fetch completed but returned no content (backend not ready).
+        // Treat it the same as empty — stop animation and show fallback.
+        const isEmpty = updated['content'] === '__empty__';
+        if (isEmpty) this.node.content = '';
+        // Always stop animation — sentinel bypasses the '' === '' equality skip
+        this.stopUploadLoadingAnim(group);
+        group.find('.img-placeholder, .node-icon, .ext-label').forEach((n: any) => n.destroy());
+
+        const w  = group.findOne<Konva.Rect>('.node-bg')?.width()  ?? this.node.width  ?? 220;
+        const h  = group.findOne<Konva.Rect>('.node-bg')?.height() ?? this.node.height ?? 180;
+        const bg = group.findOne<Konva.Rect>('.node-bg');
+        const fnNode = group.findOne<Konva.Text>('.fn-text');
+
+        if (!this.node.content || isEmpty) {
+          // Content fetch failed (or not available yet) — show generic file icon as fallback
+          if (fnNode) fnNode.text('File');
+          group.add(new Konva.Text({
+            x: 0, y: h / 2 - 24, width: w, text: '📎',
+            fontSize: 32, align: 'center', listening: false, name: 'node-icon',
+          }));
+          dirty = true;
+        } else {
+          try {
+            const meta: any = JSON.parse(this.node.content);
+            if (fnNode) fnNode.text(meta.filename ?? 'File');
+
+            const isImgType = meta.mimeType?.startsWith('image/');
+
+            const showImg = (dataUrl: string) => {
+              const img = new Image();
+              img.onload = () => {
+                group.find('.img-placeholder').forEach((n: any) => n.destroy());
+                const ki = new Konva.Image({
+                  image: img, width: w, height: h - 36,
+                  cornerRadius: [9, 9, 0, 0], name: 'upload-img', listening: false,
+                });
+                group.add(ki); ki.moveToBottom(); bg?.moveToBottom();
+                this.layer.batchDraw();
+              };
+              img.src = dataUrl;
+            };
+
+            if (isImgType && meta.dataUrl) {
+              // Old format: inline base64
+              setTimeout(() => showImg(meta.dataUrl), 0);
+            } else if (isImgType && meta.fileId) {
+              // New format: fetch binary from NodeFiles table
+              setTimeout(() => {
+                this.nodeService.downloadFile(meta.fileId).subscribe({
+                  next: (res: any) => {
+                    const b64 = res?.data?.fileDataBase64 ?? res?.data?.FileDataBase64 ?? '';
+                    if (b64) showImg(`data:${meta.mimeType};base64,${b64}`);
+                    else this.layer.batchDraw();
+                  },
+                  error: () => this.layer.batchDraw(),
+                });
+              }, 0);
+            } else {
+              // Document / non-image file
+              const ext = (meta.filename ?? 'file').split('.').pop()?.toUpperCase() ?? 'FILE';
+              group.add(
+                new Konva.Text({ x: 0, y: h / 2 - 50, width: w, text: this.fileIcon(meta.mimeType),
+                  fontSize: 38, align: 'center', listening: false, name: 'node-icon' }),
+                new Konva.Text({ x: 0, y: h / 2 - 4, width: w, text: ext, fontSize: 11,
+                  fontStyle: 'bold', fill: '#6366f1',
+                  align: 'center', listening: false, name: 'ext-label' }),
+              );
+            }
+          } catch {}
+          dirty = true;
+        }
+      } else if (this.node.type === NodeType.Todo) {
         this.rebuildTodoItems(group);
         dirty = true;
       } else if (this.node.type === NodeType.Drawing) {
-        // In-place swap of the drawing image inside the Konva group
-        group.find('.drawing-img').forEach((n: any) => n.destroy());
-        if (this.node.content?.startsWith('data:image')) {
-          const img = new Image();
-          img.onload = () => {
-            const bg = group.findOne('.node-bg') as Konva.Rect;
-            const w  = bg?.width()  ?? this.node.width  ?? 400;
-            const h  = bg?.height() ?? this.node.height ?? 280;
-            const ki = new Konva.Image({ image: img, width: w, height: h, cornerRadius: 10, name: 'drawing-img', listening: false });
-            group.add(ki); ki.moveToBottom(); bg?.moveToBottom();
-            this.layer.batchDraw();
-          };
-          img.src = this.node.content;
+        // '__empty__' sentinel = fetch failed, keep placeholder visible
+        if (updated['content'] !== '__empty__') {
+          group.find('.drawing-img').forEach((n: any) => n.destroy());
+          if (this.node.content?.startsWith('data:image')) {
+            const img = new Image();
+            img.onload = () => {
+              const bg = group.findOne('.node-bg') as Konva.Rect;
+              const w  = bg?.width()  ?? this.node.width  ?? 400;
+              const h  = bg?.height() ?? this.node.height ?? 280;
+              const ki = new Konva.Image({ image: img, width: w, height: h, cornerRadius: 10, name: 'drawing-img', listening: false });
+              group.add(ki); ki.moveToBottom(); bg?.moveToBottom();
+              this.layer.batchDraw();
+            };
+            img.src = this.node.content;
+          }
+          dirty = true;
         }
-        dirty = true;
       }
     }
     if (dirty) this.layer.batchDraw();
@@ -304,6 +378,11 @@ export class NodeRenderer {
       background.width(nw); background.height(nh);
       handle.position({ x: nw, y: nh });
       this.node.width = nw; this.node.height = nh;
+      // Keep embedded images in sync so resize is visible without page reload
+      const uploadImg  = group.findOne<Konva.Image>('.upload-img');
+      const drawingImg = group.findOne<Konva.Image>('.drawing-img');
+      if (uploadImg)  { uploadImg.width(nw);  uploadImg.height(Math.max(30, nh - 36)); }
+      if (drawingImg) { drawingImg.width(nw);  drawingImg.height(nh); }
       const trig = group.findOne('.edge-trigger') as Konva.Circle;
       if (trig) { trig.x(nw); trig.y(nh / 2); }
       this.layer.batchDraw();
@@ -592,19 +671,27 @@ export class NodeRenderer {
   }
 
   // ─── Upload node ──────────────────────────────
+  // Content formats:
+  //   NEW: {"filename","mimeType","fileId","size"}   → file in NodeFiles table
+  //   OLD: {"filename","mimeType","dataUrl","size"}  → legacy inline base64
 
   private createUploadNode(): Konva.Group {
     const group = this.createBaseGroup(this.node);
     const w = this.node.width  || 220;
     const h = this.node.height || 180;
 
-    let meta: { filename?: string; mimeType?: string; dataUrl?: string; size?: number } = {};
+    type UploadMeta = { filename?: string; mimeType?: string; fileId?: string; dataUrl?: string; size?: number };
+    let meta: UploadMeta = {};
     try { meta = this.node.content ? JSON.parse(this.node.content) : {}; } catch {}
 
-    const isImg = meta.mimeType?.startsWith('image/') && !!meta.dataUrl;
+    const hasFileId  = !!meta.fileId;              // new format
+    const hasDataUrl = !!meta.dataUrl;              // old format
+    const hasContent = hasFileId || hasDataUrl || !!meta.mimeType;
+    const isImg      = meta.mimeType?.startsWith('image/');
 
     const bg = new Konva.Rect({
-      width: w, height: h, fill: NodeRenderer.isDark ? '#1e1e1e' : '#ffffff',
+      width: w, height: h,
+      fill:   NodeRenderer.isDark ? '#1e1e1e' : '#ffffff',
       stroke: NodeRenderer.isDark ? '#3f3f46' : '#e5e7eb', strokeWidth: 1,
       cornerRadius: 10, name: 'node-bg',
       shadowColor: '#000', shadowBlur: 8, shadowOpacity: 0.15, shadowOffset: { x: 0, y: 2 },
@@ -612,49 +699,85 @@ export class NodeRenderer {
     });
     group.add(bg);
 
-    if (isImg) {
-      const img = new Image();
-      img.onload = () => {
-        const ki = new Konva.Image({
-          image: img, width: w, height: h - 36, cornerRadius: [9, 9, 0, 0],
-          name: 'upload-img', listening: false,
-        });
-        group.add(ki); ki.moveToBottom(); bg.moveToBottom();
-        this.layer.batchDraw();
+    if (!hasContent) {
+      // ── Loading state: animated bar while file is being uploaded ──
+      this.buildUploadLoadingState(group, w, h);
+    } else if (isImg) {
+      // ── Image preview ──
+      const ph = new Konva.Text({
+        x: 0, y: (h - 36) / 2 - 18, width: w,
+        text: '🖼️', fontSize: 36, align: 'center',
+        listening: false, name: 'img-placeholder',
+      });
+      group.add(ph);
+
+      const showImage = (dataUrl: string) => {
+        const img = new Image();
+        img.onload = () => {
+          ph.destroy();
+          const ki = new Konva.Image({
+            image: img, width: w, height: h - 36, cornerRadius: [9, 9, 0, 0],
+            name: 'upload-img', listening: false,
+          });
+          group.add(ki); ki.moveToBottom(); bg.moveToBottom();
+          this.layer.batchDraw();
+        };
+        img.src = dataUrl;
       };
-      img.src = meta.dataUrl!;
+
+      if (hasDataUrl) {
+        // Old format — decode inline base64
+        setTimeout(() => showImage(meta.dataUrl!), 0);
+      } else if (hasFileId) {
+        // New format — fetch binary from backend lazily
+        setTimeout(() => {
+          this.nodeService.downloadFile(meta.fileId!).subscribe({
+            next: (res: any) => {
+              const b64 = res?.data?.fileDataBase64 ?? res?.data?.FileDataBase64 ?? '';
+              if (b64) showImage(`data:${meta.mimeType};base64,${b64}`);
+            },
+            error: () => { /* keep placeholder */ },
+          });
+        }, 0);
+      }
     } else {
-      const ext  = (meta.filename ?? 'file').split('.').pop()?.toUpperCase() ?? 'FILE';
-      const icon = new Konva.Text({
-        x: 0, y: h / 2 - 50, width: w,
-        text: this.fileIcon(meta.mimeType), fontSize: 38, align: 'center', listening: false,
-      });
-      const extLabel = new Konva.Text({
-        x: 0, y: h / 2 - 4, width: w,
-        text: ext, fontSize: 11, fontFamily: 'Inter', fontStyle: 'bold',
-        fill: '#6366f1', align: 'center', listening: false,
-      });
-      group.add(icon, extLabel);
+      // ── Document / non-image file ──
+      const ext = (meta.filename ?? 'file').split('.').pop()?.toUpperCase() ?? 'FILE';
+      group.add(
+        new Konva.Text({ x: 0, y: h / 2 - 50, width: w, text: this.fileIcon(meta.mimeType),
+          fontSize: 38, align: 'center', listening: false, name: 'node-icon' }),
+        new Konva.Text({ x: 0, y: h / 2 - 4, width: w, text: ext, fontSize: 11,
+          fontStyle: 'bold', fill: '#6366f1',
+          align: 'center', listening: false, name: 'ext-label' }),
+      );
     }
 
-    // Filename footer
-    const fnText = new Konva.Text({
+    // Filename footer (always visible)
+    group.add(new Konva.Text({
       x: 8, y: h - 30, width: w - 16,
-      text: meta.filename ?? 'File',
+      text: meta.filename ?? (hasContent ? 'File' : 'Uploading…'),
       fontSize: 12, fontFamily: 'Inter',
       fill: NodeRenderer.isDark ? '#9ca3af' : '#6b7280',
-      ellipsis: true, wrap: 'none', listening: false,
-    });
-    group.add(fnText);
+      ellipsis: true, wrap: 'none', listening: false, name: 'fn-text',
+    }));
 
-    // Click to download
-    group.on('click', (e) => {
-      if ((e as any).cancelBubble) return;
-      if (!meta.dataUrl) return;
-      const a = document.createElement('a');
-      a.href     = meta.dataUrl;
-      a.download = meta.filename ?? 'download';
-      a.click();
+    // Double-click to download — supports both old (dataUrl) and new (fileId) formats
+    group.on('dblclick', () => {
+      const triggerDownload = (dataUrl: string, filename: string) => {
+        const a = document.createElement('a');
+        a.href = dataUrl; a.download = filename; a.click();
+      };
+
+      if (meta.dataUrl) {
+        triggerDownload(meta.dataUrl, meta.filename ?? 'download');
+      } else if (meta.fileId) {
+        this.nodeService.downloadFile(meta.fileId).subscribe({
+          next: (res: any) => {
+            const b64 = res?.data?.fileDataBase64 ?? res?.data?.FileDataBase64 ?? '';
+            if (b64) triggerDownload(`data:${meta.mimeType ?? 'application/octet-stream'};base64,${b64}`, meta.filename ?? 'download');
+          },
+        });
+      }
     });
 
     this.addResizeHandle(group, bg);
@@ -671,6 +794,55 @@ export class NodeRenderer {
     if (mimeType.includes('word'))     return '📝';
     if (mimeType.includes('sheet') || mimeType.includes('excel')) return '📊';
     return '📎';
+  }
+
+  // ─── Upload loading animation ─────────────────
+
+  private buildUploadLoadingState(group: Konva.Group, w: number, h: number): void {
+    const isDark = NodeRenderer.isDark;
+    const imgH   = h - 36;
+    const barY   = imgH / 2 - 2;
+    const barW   = w - 32;
+    const dotW   = Math.max(40, barW * 0.25);
+
+    // Skeleton background for the image area
+    const skeleton = new Konva.Rect({
+      x: 0, y: 0, width: w, height: imgH,
+      fill: isDark ? '#252525' : '#f1f5f9',
+      cornerRadius: [9, 9, 0, 0], name: 'upload-skeleton', listening: false,
+    });
+    // Progress track
+    const track = new Konva.Rect({
+      x: 16, y: barY, width: barW, height: 4,
+      fill: isDark ? '#2a2a2a' : '#e2e8f0',
+      cornerRadius: 2, name: 'upload-track', listening: false,
+    });
+    // Animated dot
+    const dot = new Konva.Rect({
+      x: 16, y: barY, width: dotW, height: 4,
+      fill: '#6366f1', cornerRadius: 2,
+      name: 'upload-dot', listening: false,
+    });
+    group.add(skeleton, track, dot);
+
+    // Indeterminate sweep animation
+    const maxX = 16 + barW - dotW;
+    const anim = new Konva.Animation((frame) => {
+      if (!frame || !dot.getStage()) { anim.stop(); return; }
+      const t      = (frame.time % 1400) / 1400;
+      // ease-in-out
+      const eased  = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+      dot.x(16 + maxX * eased);
+    }, this.layer);
+    anim.start();
+    (group as any).__uploadAnim = anim;
+  }
+
+  /** Called from patch() when Upload content arrives — stops animation and clears loading UI. */
+  private stopUploadLoadingAnim(group: Konva.Group): void {
+    const anim = (group as any).__uploadAnim as Konva.Animation | undefined;
+    if (anim) { anim.stop(); delete (group as any).__uploadAnim; }
+    group.find('.upload-skeleton, .upload-track, .upload-dot').forEach((n: any) => n.destroy());
   }
 
   // ─── Todo helpers ────────────────────────────

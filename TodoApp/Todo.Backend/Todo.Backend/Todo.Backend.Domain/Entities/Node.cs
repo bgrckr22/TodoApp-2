@@ -28,5 +28,7 @@ namespace Todo.Backend.Domain.Entities
         public bool? IsCompleted { get; set; }
         public string? ImageUrl { get; set; }
         public string? Properties { get; set; }
+
+        public ICollection<NodeFile>? Files { get; set; }
     }
 }

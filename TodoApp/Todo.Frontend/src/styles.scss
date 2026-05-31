@@ -6,6 +6,13 @@
   - flags.css / badges.scss / code.scss: removed (unused)
 */
 
+/* Override PrimeNG Lara theme's Inter @font-face before layout.scss loads it.
+   Prevents the broken /media/Inter-roman.var.woff2 download. */
+:root {
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                 Helvetica, Arial, sans-serif !important;
+}
+
 $gutter: 1rem;
 @import "assets/layout/styles/layout/layout.scss";   /* 14 KB - layout structure */
 @import "../node_modules/primeng/resources/primeng.min.css"; /* 9 KB - component base CSS */

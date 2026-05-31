@@ -4,6 +4,7 @@ using Todo.Backend.Application.Features.Node.Command.Create;
 using Todo.Backend.Application.Features.Node.Command.Delete;
 using Todo.Backend.Application.Features.Node.Command.Move;
 using Todo.Backend.Application.Features.Node.Command.Update;
+using Todo.Backend.Application.Features.Node.Query.GetContent;
 using Todo.Backend.Application.Features.Node.Query.List;
 using Todo.Backend.WebAPI.Abstractions;
 
@@ -64,5 +65,16 @@ namespace Todo.Backend.WebAPI.Controllers
                 var response = await _mediator.Send(request, cancellationToken);
                 return StatusCode(response.StatusCode, response);
             }
+
+        /// <summary>
+        /// Returns only the Content field of a node — used for lazy-loading
+        /// large Upload/Drawing blobs after the initial board render.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> GetNodeContent([FromQuery] Guid id, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(new GetNodeContentQuery(id), cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
     }
 }
