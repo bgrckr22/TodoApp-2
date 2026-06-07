@@ -346,6 +346,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "GetBounds",
+    "RelativePath": "api/Node/GetBounds",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
     "Method": "GetList",
     "RelativePath": "api/Node/GetList",
     "HttpMethod": "GET",
@@ -370,6 +386,22 @@
     "Parameters": [
       {
         "Name": "id",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.NodeController",
+    "Method": "GetStats",
+    "RelativePath": "api/Node/GetStats",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardId",
         "Type": "System.Guid",
         "IsRequired": false
       }

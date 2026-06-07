@@ -16,6 +16,21 @@ public sealed class JwtTokenOptionsSetup(
         options.TokenValidationParameters.ValidateIssuerSigningKey = true;
         options.TokenValidationParameters.ValidIssuer = jwtOptions.Value.Issuer;
         options.TokenValidationParameters.ValidAudience = jwtOptions.Value.Audience;
-        options.TokenValidationParameters.IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Value.SecretKey));
+        options.TokenValidationParameters.IssuerSigningKey =
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Value.SecretKey));
+
+        // SignalR WebSocket connections cannot set HTTP headers.
+        // The client sends the JWT as ?access_token=... query parameter instead.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"].FirstOrDefault();
+                var path  = ctx.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(token) && path.StartsWithSegments("/hub"))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            }
+        };
     }
 }

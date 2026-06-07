@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Todo.Backend.WebAPI")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c25d3f411b9eb40649d0d5f9216bc4b60106517a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ca63d239b27e60ef61a1c27e5b6b069a1054e3e1")]
 [assembly: System.Reflection.AssemblyProductAttribute("Todo.Backend.WebAPI")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Todo.Backend.WebAPI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -12,10 +12,7 @@ import {
   OnDestroy,
   ViewEncapsulation,
 } from '@angular/core';
-import { Editor } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import TextAlign from '@tiptap/extension-text-align';
+import type { Editor as TipTapEditor } from '@tiptap/core';
 
 @Component({
   selector: 'app-document-modal',
@@ -29,14 +26,30 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
   @Input() doc!: any;
   @Input() isReadOnly = false;
   @Output() onClose = new EventEmitter<any>();
+  @Output() onTitleChange = new EventEmitter<string>();
+
+  private _titleTimer: any = null;
 
   @ViewChild('editorEl') editorEl!: ElementRef;
 
-  editor: Editor | null = null;
+  editor: TipTapEditor | null = null;
 
   constructor(private cdr: ChangeDetectorRef, private ngZone: NgZone) {}
 
-  ngAfterViewInit() {
+  async ngAfterViewInit() {
+    // Dynamic imports keep TipTap out of the initial bundle (~200 KB gzipped saved)
+    const [
+      { Editor },
+      { default: StarterKit },
+      { default: Underline },
+      { default: TextAlign },
+    ] = await Promise.all([
+      import('@tiptap/core'),
+      import('@tiptap/starter-kit'),
+      import('@tiptap/extension-underline'),
+      import('@tiptap/extension-text-align'),
+    ]);
+
     setTimeout(() => {
       this.editor = new Editor({
         element: this.editorEl.nativeElement,
@@ -63,71 +76,32 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
     this.editor?.destroy();
   }
 
-  // 🔥 SAFE RUN WRAPPER (ANA ÇÖZÜM)
-  run(command: (e: Editor) => void) {
+  run(command: (e: TipTapEditor) => void) {
     if (!this.editor) return;
     command(this.editor);
   }
 
-  // ACTIONS
-  bold() {
-    this.run(e => e.chain().focus().toggleBold().run());
-  }
+  bold()        { this.run(e => e.chain().focus().toggleBold().run()); }
+  italic()      { this.run(e => e.chain().focus().toggleItalic().run()); }
+  strike()      { this.run(e => e.chain().focus().toggleStrike().run()); }
+  h1()          { this.run(e => e.chain().focus().toggleHeading({ level: 1 }).run()); }
+  h2()          { this.run(e => e.chain().focus().toggleHeading({ level: 2 }).run()); }
+  bullet()      { this.run(e => e.chain().focus().toggleBulletList().run()); }
+  ordered()     { this.run(e => e.chain().focus().toggleOrderedList().run()); }
+  alignLeft()   { this.run(e => e.chain().focus().setTextAlign('left').run()); }
+  alignCenter() { this.run(e => e.chain().focus().setTextAlign('center').run()); }
+  alignRight()  { this.run(e => e.chain().focus().setTextAlign('right').run()); }
+  quote()       { this.run(e => e.chain().focus().toggleBlockquote().run()); }
+  hr()          { this.run(e => e.chain().focus().setHorizontalRule().run()); }
+  code()        { this.run(e => e.chain().focus().toggleCodeBlock().run()); }
+  undo()        { this.run(e => e.chain().focus().undo().run()); }
+  redo()        { this.run(e => e.chain().focus().redo().run()); }
 
-  italic() {
-    this.run(e => e.chain().focus().toggleItalic().run());
-  }
-
-  strike() {
-    this.run(e => e.chain().focus().toggleStrike().run());
-  }
-
-  h1() {
-    this.run(e => e.chain().focus().toggleHeading({ level: 1 }).run());
-  }
-
-  h2() {
-    this.run(e => e.chain().focus().toggleHeading({ level: 2 }).run());
-  }
-
-  bullet() {
-    this.run(e => e.chain().focus().toggleBulletList().run());
-  }
-
-  ordered() {
-    this.run(e => e.chain().focus().toggleOrderedList().run());
-  }
-
-  alignLeft() {
-    this.run(e => e.chain().focus().setTextAlign('left').run());
-  }
-
-  alignCenter() {
-    this.run(e => e.chain().focus().setTextAlign('center').run());
-  }
-
-  alignRight() {
-    this.run(e => e.chain().focus().setTextAlign('right').run());
-  }
-
-  quote() {
-    this.run(e => e.chain().focus().toggleBlockquote().run());
-  }
-
-  hr() {
-    this.run(e => e.chain().focus().setHorizontalRule().run());
-  }
-
-  code() {
-    this.run(e => e.chain().focus().toggleCodeBlock().run());
-  }
-
-  undo() {
-    this.run(e => e.chain().focus().undo().run());
-  }
-
-  redo() {
-    this.run(e => e.chain().focus().redo().run());
+  titleInput(value: string) {
+    this.doc.title = value;
+    this.doc._titleNode?.text(value);
+    clearTimeout(this._titleTimer);
+    this._titleTimer = setTimeout(() => this.onTitleChange.emit(value), 400);
   }
 
   autoSave() {
@@ -137,10 +111,6 @@ export class DocumentModalComponent implements AfterViewInit, OnDestroy {
 
   close() {
     if (!this.editor) return;
-
-    this.onClose.emit({
-      ...this.doc,
-      content: this.editor.getHTML(),
-    });
+    this.onClose.emit({ ...this.doc, content: this.editor.getHTML() });
   }
 }

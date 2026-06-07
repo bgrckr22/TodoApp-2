@@ -1,6 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { HTTP_INTERCEPTORS } from '@angular/common/http';
+import { BrowserModule } from '@angular/platform-browser';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { JwtModule, JwtHelperService } from '@auth0/angular-jwt';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { AppRoutingModule } from './app-rotuting.module';
@@ -17,32 +18,25 @@ import { DecodeService } from './todo/service/decode.service';
     AppComponent,
   ],
   imports: [
-    CommonModule,
+    BrowserModule,
+    BrowserAnimationsModule,
     AppRoutingModule,
     AppLayoutModule,
     JwtModule.forRoot({
       config: {
-        tokenGetter: () => localStorage.getItem("sbToken"),
+        tokenGetter: () => localStorage.getItem('sbToken'),
       },
     }),
   ],
   providers: [
     { provide: 'apiUrl', useValue: 'https://localhost:7054/api/' },
-    {
-      provide: HTTP_INTERCEPTORS,
-      useClass: AuthInterceptor,
-      multi: true
-    },
-    {
-      provide: HTTP_INTERCEPTORS,
-      useClass: ErrorInterceptor,
-      multi: true
-    },
-    MessageService,
-    DecodeService,
-    JwtHelperService,
+    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
+    { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
+    provideHttpClient(withInterceptorsFromDi()),
     MessageService,
     ConfirmationService,
+    DecodeService,
+    JwtHelperService,
     AuthGuard,
     RoleGuard,
   ],

@@ -13,9 +13,9 @@
   <div #topbarmenu class="layout-topbar-menu"
     [ngClass]="{'layout-topbar-menu-mobile-active': layoutService.state.profileSidebarVisible}">
 
-    <!-- Avatar stack: always visible when a board is open -->
+    <!-- Avatar stack: only when a board is open and not on dashboard -->
     <app-member-avatar-stack
-      *ngIf="activeBoardProjectId"
+      *ngIf="activeBoardProjectId && !isDashboard"
       (openModal)="openMemberModal()">
     </app-member-avatar-stack>
 

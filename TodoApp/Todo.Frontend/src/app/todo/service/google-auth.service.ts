@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 //  5. Copy the Client ID below
 // Replace with the Client ID from your NEW Google Cloud project (not the demo project)
 export const GOOGLE_CLIENT_ID =
-"";  
+  '157036385064-f3d26vj55beg7474iup1m6505beb7rbd.apps.googleusercontent.com';
 
 @Injectable({ providedIn: 'root' })
 export class GoogleAuthService {

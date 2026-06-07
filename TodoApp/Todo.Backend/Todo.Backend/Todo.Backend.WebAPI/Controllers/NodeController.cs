@@ -4,6 +4,8 @@ using Todo.Backend.Application.Features.Node.Command.Create;
 using Todo.Backend.Application.Features.Node.Command.Delete;
 using Todo.Backend.Application.Features.Node.Command.Move;
 using Todo.Backend.Application.Features.Node.Command.Update;
+using Todo.Backend.Application.Features.Node.Query.GetBounds;
+using Todo.Backend.Application.Features.Node.Query.GetStats;
 using Todo.Backend.Application.Features.Node.Query.GetContent;
 using Todo.Backend.Application.Features.Node.Query.List;
 using Todo.Backend.WebAPI.Abstractions;
@@ -65,6 +67,20 @@ namespace Todo.Backend.WebAPI.Controllers
                 var response = await _mediator.Send(request, cancellationToken);
                 return StatusCode(response.StatusCode, response);
             }
+
+        [HttpGet]
+        public async Task<IActionResult> GetStats([FromQuery] Guid boardId, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(new GetNodeStatsQuery(boardId), cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetBounds([FromQuery] Guid boardId, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(new GetNodeBoundsQuery(boardId), cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
 
         /// <summary>
         /// Returns only the Content field of a node — used for lazy-loading

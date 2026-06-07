@@ -13,6 +13,7 @@ import { EdgeSelectionService } from '../edge/services/edge-selection.service';
 import { ProjectService } from '../board/service/project.service';
 import { ProjectMemberService } from '../member/service/project-member.service';
 import { ProjectRole } from '../member/model/project-member.model';
+import { CollaborationService } from '../board/service/collaboration.service';
 
 @Component({
     selector: 'app-layout',
@@ -30,6 +31,7 @@ export class AppLayoutComponent implements OnDestroy {
     profileMenuOutsideClickListener: any;
     isNodeSelected: boolean = false;
     isEdgeSelected: boolean = false;
+    isDashboard: boolean = true;
     currentEditorDoc: any = null;
     showMemberModal = false;
     memberModalTab: 'members' | 'sent' | 'invitations' = 'members';
@@ -49,6 +51,7 @@ export class AppLayoutComponent implements OnDestroy {
         private edgeSelectionService: EdgeSelectionService,
         private projectService: ProjectService,
         private memberService: ProjectMemberService,
+        private collab: CollaborationService,
         public renderer: Renderer2,
         public router: Router,
         private cdr: ChangeDetectorRef,
@@ -72,7 +75,13 @@ export class AppLayoutComponent implements OnDestroy {
         });
 
         this.subs.add(this.router.events.pipe(filter(event => event instanceof NavigationEnd))
-            .subscribe(() => { this.hideMenu(); this.hideProfileMenu(); }));
+            .subscribe((event: any) => {
+                this.hideMenu();
+                this.hideProfileMenu();
+                this.isDashboard = this._isHome(event.urlAfterRedirects);
+                this.cdr.markForCheck();
+            }));
+        this.isDashboard = this._isHome(this.router.url);
 
         this.subs.add(this.selectionService.selectedNode$.subscribe(node => {
             this.isNodeSelected = !!node;
@@ -149,16 +158,21 @@ export class AppLayoutComponent implements OnDestroy {
     select(type: NodeType) {
         this.menuItemService.setTool(type);
     }
-    handleEditorClose(updatedDoc: any) {
+    broadcastTitle(title: string) {
+        const doc = this.layoutService.editorDoc;
+        if (doc?.id) this.collab.sendNodeUpdated(doc.id, title, undefined, undefined);
+    }
 
+    handleEditorClose(updatedDoc: any) {
         this.nodeService.updateContent({
             id: updatedDoc.id,
             title: updatedDoc.title,
-            content: updatedDoc.content
+            content: updatedDoc.content,
         }).subscribe(() => {
-            this.nodeService.notifyUpdate(updatedDoc); // 🔥 KRİTİK
+            this.nodeService.notifyUpdate(updatedDoc);
         });
-
+        // Broadcast title to remote users on close
+        this.collab.sendNodeUpdated(updatedDoc.id, updatedDoc.title, undefined, undefined);
         this.layoutService.closeEditor();
     }
 
@@ -219,6 +233,10 @@ export class AppLayoutComponent implements OnDestroy {
             'p-input-filled': this.layoutService.config.inputStyle === 'filled',
             'p-ripple-disabled': !this.layoutService.config.ripple
         }
+    }
+
+    private _isHome(url: string): boolean {
+        return !url || url === '/' || url === '' || (!url.startsWith('/board') && !url.startsWith('/todo'));
     }
 
     ngOnDestroy() {

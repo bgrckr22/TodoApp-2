@@ -1,3 +1,4 @@
+using Todo.Backend.WebAPI.Hubs;
 using DefaultCorsPolicyNugetPackage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -19,13 +20,21 @@ builder.Services.AddResponseCompression(options =>
     options.EnableForHttps = true;
 });
 
-// Explicit CORS — allows Angular dev server on both http and https
+// CORS — SignalR WebSockets require AllowCredentials + specific origin (no wildcard)
 builder.Services.AddCors(opt =>
 {
     opt.AddDefaultPolicy(policy =>
         policy.WithOrigins("http://localhost:4200", "https://localhost:4200")
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .AllowCredentials());          // ← required for SignalR WS
+});
+
+// SignalR — no extra NuGet needed (included in ASP.NET Core SDK)
+builder.Services.AddSignalR(opt =>
+{
+    opt.EnableDetailedErrors = true;        // remove in production
+    opt.MaximumReceiveMessageSize = 512_000; // 512 KB max per message
 });
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -87,16 +96,26 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
 app.UseResponseCompression();
 
+// CORS must come before authentication so preflight OPTIONS requests
+// always get Access-Control-Allow-Origin regardless of auth status.
 app.UseCors();
 
-app.UseRateLimiter();
+// Auth middleware — REQUIRED for [Authorize] attributes and RequireAuthorization()
+app.UseAuthentication();
+app.UseAuthorization();
 
+app.UseRateLimiter();
 app.UseExceptionHandler();
 
 app.MapControllers().RequireRateLimiting("fixed");
+
+// ── SignalR hub ──────────────────────────────────────────────────────────
+// JWT for WebSocket connections arrives as ?access_token=... query param
+// (browsers can't set Authorization header on WebSocket upgrades).
+// JwtTokenOptionsSetup.OnMessageReceived reads it from the query string.
+app.MapHub<BoardHub>("/hub/board").RequireAuthorization();
 
 ExtensionsMiddleware.CreateFirstUser(app);
 

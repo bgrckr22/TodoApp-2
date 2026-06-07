@@ -1,39 +1,39 @@
-<div class="app-container">
+<app-hyperspace></app-hyperspace>
+<div class="app-container" [class.no-sidebar]="isDashboard">
 
-  <app-topbar (openMembers)="openMembersModal($event)"></app-topbar>
+  <app-topbar (openMembers)="openMembersModal($event)" [isDashboard]="isDashboard"></app-topbar>
 
-  <div class="sidebar-mini">
+  <div class="sidebar-mini" *ngIf="!isDashboard">
 
-    <button (mousedown)="toggleSidebar('menu')">
-      <i class="pi pi-bars"></i>
+    <button aria-label="Toggle menu" (mousedown)="toggleSidebar('menu')">
+      <i class="pi pi-bars" aria-hidden="true"></i>
       <span class="label">Menu</span>
     </button>
 
     <div class="sidebar-mini-sep"></div>
 
-    <!-- Nothing selected: show tool buttons (hidden for Viewer role) -->
     <ng-container *ngIf="!isNodeSelected && !isEdgeSelected && !isViewerMode">
-      <button (mousedown)="toggleSidebar('tools')">
-        <i class="pi pi-plus"></i>
+      <button aria-label="Open node tools" (mousedown)="toggleSidebar('tools')">
+        <i class="pi pi-plus" aria-hidden="true"></i>
         <span class="label">Nodes</span>
       </button>
-      <button (mousedown)="startEdgeDrag()">
-        <span style="font-size:18px;line-height:1">→</span>
+      <button aria-label="Draw arrow / edge" (mousedown)="startEdgeDrag()">
+        <span aria-hidden="true" style="font-size:18px;line-height:1">→</span>
         <span class="label">Arrow</span>
       </button>
     </ng-container>
 
-    <!-- Something selected: gear only visible to editors/owners -->
     <button *ngIf="(isNodeSelected || isEdgeSelected) && !isViewerMode"
+      aria-label="Edit selected item"
       class="edit-gear-btn"
       (mousedown)="toggleSidebar(isNodeSelected ? 'nodes' : 'edges')">
-      <i class="pi pi-cog"></i>
+      <i class="pi pi-cog" aria-hidden="true"></i>
       <span class="label">Edit</span>
     </button>
 
   </div>
 
-  <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar">
+  <div class="sidebar-panel" #sidebarPanel [class.open]="activeSidebar" *ngIf="!isDashboard">
     <app-sidebar *ngIf="activeSidebar === 'menu'"></app-sidebar>
     <app-node-sidebar *ngIf="activeSidebar === 'tools' || activeSidebar === 'nodes' || activeSidebar === 'edges'">
     </app-node-sidebar>
@@ -45,7 +45,9 @@
   <div class="global-modal-host">
 
     <app-document-modal *ngIf="currentEditorDoc" [doc]="currentEditorDoc"
-      [isReadOnly]="isViewerMode" (onClose)="handleEditorClose($event)">
+      [isReadOnly]="isViewerMode"
+      (onTitleChange)="broadcastTitle($event)"
+      (onClose)="handleEditorClose($event)">
     </app-document-modal>
 
     <app-project-modal *ngIf="layoutService.projectModal" [config]="layoutService.projectModal">

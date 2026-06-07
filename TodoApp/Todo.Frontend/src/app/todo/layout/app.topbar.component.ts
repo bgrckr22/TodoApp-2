@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { LayoutService } from './service/app.layout.service';
 import { AuthService } from '../service/auth.service';
@@ -16,6 +16,7 @@ import { InvitationStatus, ProjectRole } from '../member/model/project-member.mo
 export class AppTopBarComponent implements OnInit, OnDestroy {
 
     @Output() openMembers = new EventEmitter<'members' | 'sent' | 'invitations'>();
+    @Input() isDashboard = false;
 
     @ViewChild('menubutton') menuButton!: ElementRef;
     @ViewChild('topbarmenubutton') topbarMenuButton!: ElementRef;

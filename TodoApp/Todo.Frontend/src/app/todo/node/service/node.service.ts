@@ -66,6 +66,14 @@ export class NodeService {
     return this.http.post<any>(`${this.apiUrl}NodeFile/Delete`, { fileId }, { headers: SILENT });
   }
 
+  getStats(boardId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}Node/GetStats?boardId=${boardId}`, { headers: SILENT });
+  }
+
+  getBounds(boardId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}Node/GetBounds?boardId=${boardId}`, { headers: SILENT });
+  }
+
   fetchLinkPreview(url: string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}LinkPreview/Preview?url=${encodeURIComponent(url)}`);
   }

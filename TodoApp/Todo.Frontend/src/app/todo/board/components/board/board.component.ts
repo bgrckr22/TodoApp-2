@@ -1,12 +1,13 @@
 import {
   Component,
   ElementRef,
+  Inject,
   ViewChild,
   AfterViewInit,
   NgZone,
   OnDestroy,
 } from '@angular/core';
-import { Subject, Subscription } from 'rxjs';
+import { forkJoin, Subject, Subscription } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { BoardService } from '../../service/board.service';
 import { NodeService } from '../../../node/service/node.service';
@@ -21,6 +22,8 @@ import { EdgeSelectionService } from '../../../edge/services/edge-selection.serv
 import { ThemeService } from '../../../service/theme.service';
 import { ProjectMemberService } from '../../../member/service/project-member.service';
 import { ProjectRole } from '../../../member/model/project-member.model';
+import { CollaborationService, NodeFocusInfo } from '../../service/collaboration.service';
+import { HistoryService } from '../../service/history.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
@@ -72,7 +75,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ── Edge renderer ─────────────────────────────
   private edgeRenderer: EdgeRenderer | null = null;
-  private edgesLoaded = false;   // load edges only once per board
+  private edgesLoaded = false;
 
   // ── Edge drag (from sidebar) ──────────────────
   private isDraggingEdge = false;
@@ -112,10 +115,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private _gridRaf: number | null = null;
   private viewportSave$ = new Subject<void>();
   private draggedGroups = new Set<Konva.Group>();
+  private _dragSnapshot: Konva.Group[] = [];
 
   // ── Viewport fetch guards ─────────────────────
   private lastViewportFetch = 0;
   private loadPending = false;
+  private _loadSeq = 0;          // incremented on every forced reload; stale responses are dropped
+  // nodeId → parentId set locally during column drop; blocks stale server data from overwriting it
+  private _pendingParentIds = new Map<string, string | null>();
 
   // ── Zoom guards ───────────────────────────────
   private _isZooming = false;
@@ -137,11 +144,26 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private _minimapOffY = 0;
   private _minimapHideTimer: any = null;
 
+  // ── Collaboration ─────────────────────────────
+  private _collabIndicatorRaf: number | null = null;
+  private _updateFocusTimer: ReturnType<typeof setTimeout> | null = null;
+
   // ── Board state ───────────────────────────────
   private _boardInitialized = false;
   private _fitAfterLoad = false;
   private _fitAnimRaf: number | null = null;
   private _bulkSelectMode = false;
+
+  // ── Collab drag throttle ──────────────────────
+  // Broadcast node-moved at most every 80 ms per node during drag (not every frame)
+  private _collabMoveThrottle = new Map<string, number>(); // nodeId → last broadcast ts
+  private readonly COLLAB_MOVE_INTERVAL_MS = 80;
+
+  // ── Undo / Redo ───────────────────────────────
+  private _dragStartPositions = new Map<string, { x: number; y: number }>();
+  private _suppressHistory = false;
+  private _nudgeTimer: any = null;
+  private _nudgeStart = new Map<string, { x: number; y: number }>();
 
   constructor(
     private boardService: BoardService,
@@ -154,6 +176,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     private layoutService: LayoutService,
     private projectService: ProjectService,
     private memberService: ProjectMemberService,
+    public  collab: CollaborationService,
+    private history: HistoryService,
+    @Inject('apiUrl') private apiUrl: string,
     private ngZone: NgZone,
     public themeService: ThemeService
   ) { }
@@ -263,32 +288,165 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       })
     );
 
-    // Sync initial state
     NodeRenderer.isDark   = this.themeService.isDark;
     NodeRenderer.isViewer = this.memberService.isViewer;
 
+    let _prevViewer: boolean | null = null;
     this.subs.add(
       this.memberService.myRole$.subscribe(role => {
         const isViewer = role === ProjectRole.Viewer;
         NodeRenderer.isViewer = isViewer;
+        if (isViewer === _prevViewer) return;
+        _prevViewer = isViewer;
         this.ngZone.runOutsideAngular(() => this.applyViewerMode(isViewer));
       })
     );
+
+    // ── SignalR ──────────────────────────────────────────────────────────────
+    const hubUrl = this.apiUrl.replace('/api/', '') + '/hub/board';
+    this.collab.connect(hubUrl).then(() => {
+      if (this.boardId) {
+        this.collab.joinBoard(this.boardId);
+      }
+    });
+
+    this.subs.add(
+      this.projectService.activeBoard$.subscribe(active => {
+        if (!active?.boardId) return;
+        const changed = active.boardId !== this.collab.currentBoardId;
+        if (changed) {
+          this.collab.joinBoard(active.boardId);
+        }
+      })
+    );
+
+    // ── Incoming remote focus → draw indicators ──────────────────────────────
+    this.subs.add(this.collab.focusedNodes$.subscribe(() => {
+      this.ngZone.runOutsideAngular(() => this.scheduleCollabIndicators());
+    }));
+
+    // ── Remote node moved ────────────────────────────────────────────────────
+    // FIX: also move column children when a column is moved remotely
+    this.subs.add(this.collab.nodeMoved$.subscribe(({ nodeId, x, y }) => {
+      this.ngZone.runOutsideAngular(() => {
+        const n = this.nodeMap.get(nodeId);
+        if (!n?._group) return;
+        const dx = x - n._group.x();
+        const dy = y - n._group.y();
+        n._group.position({ x, y });
+        n.positionX = x;
+        n.positionY = y;
+        // Move column children with the column
+        if (n.type === NodeType.Column && (dx !== 0 || dy !== 0)) {
+          this.nodes.filter(c => c.parentId === n.id && c._group).forEach(child => {
+            child._group.x(child._group.x() + dx);
+            child._group.y(child._group.y() + dy);
+          });
+        }
+        this.edgeRenderer?.refreshEdgesForNode(nodeId);
+        this.scheduleCollabIndicators();
+        this.layer?.batchDraw();
+      });
+    }));
+
+    // ── Remote node created ──────────────────────────────────────────────────
+    this.subs.add(this.collab.nodeCreated$.subscribe((data: any) => {
+      if (data?._type === 'edge' && data?.id) {
+        this.ngZone.runOutsideAngular(() => this.edgeRenderer?.addEdge(data as Edge));
+        return;
+      }
+      if (data?.id) {
+        this.ngZone.runOutsideAngular(() => {
+          if (this.nodeMap.has(data.id)) return;
+          this.mountNode(data);
+          // If the new node has a parent column, re-layout that column
+          if (data.parentId) {
+            const col = this.nodeMap.get(data.parentId);
+            if (col) {
+              requestAnimationFrame(() => { this.layoutColumns(); this.layer?.batchDraw(); });
+            }
+          }
+          this.layer?.batchDraw();
+        });
+      }
+    }));
+
+    // ── Remote node deleted ──────────────────────────────────────────────────
+    this.subs.add(this.collab.nodeDeleted$.subscribe(nodeId => {
+      this.ngZone.runOutsideAngular(() => {
+        const n = this.nodeMap.get(nodeId);
+        if (!n) return;
+        // Remove connected edges first
+        this.edges
+          .filter(e => e.sourceNodeId === nodeId || e.targetNodeId === nodeId)
+          .forEach(e => this.edgeRenderer?.removeEdge(e.id));
+        n._group?.destroy();
+        this.nodeMap.delete(nodeId);
+        this.loadedNodeIds.delete(nodeId);
+        this.nodes = this.nodes.filter(nd => nd.id !== nodeId);
+        // Re-layout parent column if applicable
+        if (n.parentId) {
+          const col = this.nodeMap.get(n.parentId);
+          if (col) requestAnimationFrame(() => { this.layoutColumns(); this.layer?.batchDraw(); });
+        }
+        this.layer?.batchDraw();
+      });
+    }));
+
+    // ── Remote node updated ──────────────────────────────────────────────────
+    this.subs.add(this.collab.nodeUpdated$.subscribe(({ nodeId, title, content, color }) => {
+      if (content?.startsWith('__col__')) return; // column reparent — handled below
+      // Edge color update encoded as __edge_color__<hex>
+      if (content?.startsWith('__edge_color__')) {
+        const edgeColor = content.slice(14);
+        this.ngZone.runOutsideAngular(() => this.edgeRenderer?.updateEdgeColor(nodeId, edgeColor));
+        return;
+      }
+      const n = this.nodeMap.get(nodeId);
+      n?._renderer?.patch({ title, content, color });
+    }));
+
+    // ── Remote column reparent — encoded in nodeUpdated content field ────────
+    // Format: __col__{"parentId":"...","orderIndex":0}
+    // Sent by onColumnChanged when a node is dropped into/out of a column.
+    this.subs.add(this.collab.nodeUpdated$.subscribe(({ nodeId, content }) => {
+      if (!content?.startsWith('__col__')) return;
+      try {
+        const { parentId, orderIndex } = JSON.parse(content.slice(7));
+        this.ngZone.runOutsideAngular(() => {
+          const n = this.nodeMap.get(nodeId);
+          if (!n) return;
+          const oldParentId = n.parentId;
+          n.parentId   = parentId   ?? null;
+          n.orderIndex = orderIndex ?? 0;
+          requestAnimationFrame(() => {
+            this.layoutColumns();
+            this.layer?.batchDraw();
+            this.edgeRenderer?.refreshEdgesForNode(nodeId);
+            if (oldParentId) this.edgeRenderer?.refreshEdgesForNode(oldParentId);
+            if (n.parentId)  this.edgeRenderer?.refreshEdgesForNode(n.parentId);
+          });
+        });
+      } catch { /* malformed payload */ }
+    }));
 
     this.projectService.loadProjects().subscribe();
   }
 
   ngOnDestroy(): void {
+    if (this._collabIndicatorRaf) cancelAnimationFrame(this._collabIndicatorRaf);
+    if (this._updateFocusTimer)   clearTimeout(this._updateFocusTimer);
+    this.collab.disconnect();
     this.subs.unsubscribe();
-    if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
-    if (this._gridRaf) cancelAnimationFrame(this._gridRaf);
-    if (this._fitAnimRaf) cancelAnimationFrame(this._fitAnimRaf);
-    if (this.minimapRaf) cancelAnimationFrame(this.minimapRaf);
+    if (this.rafHandle)    cancelAnimationFrame(this.rafHandle);
+    if (this._gridRaf)     cancelAnimationFrame(this._gridRaf);
+    if (this._fitAnimRaf)  cancelAnimationFrame(this._fitAnimRaf);
+    if (this.minimapRaf)   cancelAnimationFrame(this.minimapRaf);
     clearTimeout(this._minimapHideTimer);
     this.minimapCanvas?.remove();
     this.edgeRenderer?.destroy();
     this.stage?.destroy();
-    if (this._globalMouseUpHandler) window.removeEventListener('mouseup', this._globalMouseUpHandler);
+    if (this._globalMouseUpHandler)   window.removeEventListener('mouseup',   this._globalMouseUpHandler);
     if (this._globalMouseMoveHandler) window.removeEventListener('mousemove', this._globalMouseMoveHandler);
   }
 
@@ -302,8 +460,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.loadPending = false;
     this.lastViewportFetch = 0;
     this._fitAfterLoad = false;
+    this._collabMoveThrottle.clear();
+    this.history.reset();
 
-    // Destroy edge renderer so it re-wires cleanly for new board
     this.edgeRenderer?.destroy();
     this.edgeRenderer = null;
     this.edgesLoaded = false;
@@ -353,20 +512,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // Rendering helpers
   // ─────────────────────────────────────────────
 
-  /**
-   * Toggles Konva listening/draggable flags for ALL nodes at once.
-   * Called O(n) on mode change → O(0) per subsequent event (no handler guard needed).
-   */
   private applyViewerMode(isViewer: boolean): void {
     this.nodes.forEach(n => {
       const g = n._group as Konva.Group | null;
       if (!g) return;
-      isViewer
-        ? NodeRenderer.applyViewerGroup(g)
-        : NodeRenderer.restoreEditorGroup(g);
+      isViewer ? NodeRenderer.applyViewerGroup(g) : NodeRenderer.restoreEditorGroup(g);
     });
     this.edgeRenderer?.setViewerMode(isViewer);
-    this.layer?.batchDraw();
+    this.scheduleDraw();
   }
 
   private scheduleDraw(): void {
@@ -426,12 +579,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // Edge renderer bootstrap
   // ─────────────────────────────────────────────
 
-  /**
-   * Called after each loadVisibleNodes() success.
-   * First call: fetch edges from server, create EdgeRenderer, initialize.
-   * Subsequent calls: just wire any newly mounted nodes.
-   */
-
   private bootstrapEdgeRenderer(): void {
     if (!this.boardId) return;
 
@@ -453,8 +600,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
               getBoardId: () => this.boardId,
               onEdgeSelect: (edge) => {
                 this.edgeSelectionService.select(edge);
-                if (edge) this.sidebarService.open('edges');
-                else this.sidebarService.close();
+                if (!edge) this.sidebarService.close();
               },
             }
           );
@@ -470,18 +616,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       });
 
     } else if (this.edgeRenderer) {
-      // Sadece yeni mount edilen node'ları wire et.
-      // refreshEdge ÇAĞIRMA — EdgeRenderer kendi edges array'ini yönetiyor,
-      // board.component'in edges array'i ile senkron olmayabilir.
+      // FIX: only wire nodes that have not been wired yet (avoid duplicates)
       this.nodeMap.forEach(node => {
-        this.edgeRenderer!.wireNode(node);
-        this.edgeRenderer!.remountEdgesForNode(node.id);
+        if (!node._edgeWired) {
+          this.edgeRenderer!.wireNode(node);
+          this.edgeRenderer!.remountEdgesForNode(node.id);
+          node._edgeWired = true;
+        }
       });
       this.scheduleDraw();
     }
   }
-
-
 
 
   // ─────────────────────────────────────────────
@@ -492,6 +637,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (!toDelete?.length) return;
 
     const ids = [...new Set(toDelete.filter(n => !!n?.id).map(n => n.id))];
+
+    // Snapshot before deletion for undo
+    const suppressHistory = this._suppressHistory;
+    if (!suppressHistory) {
+      const snapshots = ids.map(id => {
+        const n = this.nodeMap.get(id);
+        return n ? { ...n, _group: undefined, _titleNode: undefined } : null;
+      }).filter(Boolean);
+      if (snapshots.length) this.history.push({ kind: 'delete', snapshots });
+    }
+
     this.selectedGroups = [];
     this.selectedNodeId = null;
     this.selectionService.clear();
@@ -500,6 +656,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     ids.forEach(id => {
       const connected = this.edges.filter(e => e.sourceNodeId === id || e.targetNodeId === id);
       connected.forEach(e => this.edgeRenderer?.removeEdge(e.id));
+    });
+
+    // Collect affected parent columns before deletion
+    const affectedColumnIds = new Set<string>();
+    ids.forEach(id => {
+      const n = this.nodeMap.get(id);
+      if (n?.parentId) affectedColumnIds.add(n.parentId);
     });
 
     let finished = 0;
@@ -524,26 +687,32 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           finished++;
           if (finished >= ids.length) {
             this.nodes = this.nodes.filter(n => !ids.includes(n.id));
+            // Re-layout any columns that lost children
+            affectedColumnIds.forEach(colId => {
+              if (!ids.includes(colId)) {
+                // Column itself was not deleted, just re-layout
+                requestAnimationFrame(() => { this.layoutColumns(); });
+              }
+            });
             this.layer.batchDraw();
           }
         },
       }).play();
 
       this.nodeService.delete(id).subscribe({ error: err => console.error(err) });
+      if (this.boardId) this.collab.sendNodeDeleted(id);
     });
   }
 
   createNodeFromDrag(x: number, y: number): void {
     if (!this.boardId) return;
 
-    // Upload node: open file picker first, then create node with file content
     if (this.draggingTool === NodeType.Upload) {
       this.pendingDropX = x; this.pendingDropY = y;
       this.ngZone.run(() => this.fileInput?.nativeElement.click());
       return;
     }
 
-    // Link node: prompt for URL then create
     if (this.draggingTool === NodeType.Link) {
       this.ngZone.run(() => {
         this.pendingDropX = x; this.pendingDropY = y;
@@ -569,17 +738,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
 
-    this.nodeService.create(payload).subscribe(res => {
+    this.nodeService.create(payload).subscribe((res: any) => {
+      const nodeId: string = res?.data ?? '';
       this.loadVisibleNodes();
-      // Drawing: open canvas immediately after creation
-      if (this.draggingTool === NodeType.Drawing) {
-        const newNode = (res as any)?.data ?? res;
-        if (newNode?.id) {
-          this.ngZone.run(() => { this.drawingNode = { id: newNode.id, content: '' }; });
-        } else {
-          // node ID not available in response — drawing will open on next dblclick
-        }
-      }
+      if (this.boardId && nodeId)
+        this.collab.sendNodeCreated(JSON.stringify({ ...payload, id: nodeId }));
+      if (this.draggingTool === NodeType.Drawing && nodeId)
+        this.ngZone.run(() => { this.drawingNode = { id: nodeId, content: '' }; });
+      if (!this._suppressHistory && nodeId)
+        this.history.push({ kind: 'create', nodeId, payload });
     });
   }
 
@@ -617,15 +784,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       n.width   = evt.width;
       n.height  = evt.height;
 
-      // Update Konva group in-place — no full reload
       this.ngZone.runOutsideAngular(() => {
         const g = n._group as Konva.Group | null;
         if (g) {
-          // Resize background + resize handle
           const bg = g.findOne('.node-bg') as Konva.Rect;
           bg?.width(evt.width); bg?.height(evt.height);
           g.find('.resize-handle').forEach((h: any) => { h.x(evt.width); h.y(evt.height); });
-          // Remove old image, push new one
           g.find('.drawing-img').forEach((i: any) => i.destroy());
           const img = new Image();
           img.onload = () => {
@@ -637,9 +801,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         }
       });
 
-      // Persist to backend
       this.nodeService.updateContent({ id: evt.id, content: evt.content }).subscribe();
       this.nodeService.updateLayout({ id: evt.id, width: evt.width, height: evt.height, positionX: n.positionX, positionY: n.positionY }).subscribe();
+      // Broadcast the new drawing to collaborators
+      if (this.boardId) this.collab.sendNodeUpdated(evt.id, undefined, evt.content, undefined);
     }
   }
 
@@ -663,7 +828,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       parentId: null, orderIndex: null, isCompleted: false,
       imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
-    this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+    this.nodeService.create(payload).subscribe((res: any) => {
+      this.loadVisibleNodes();
+      if (this.boardId)
+        this.collab.sendNodeCreated(JSON.stringify({ ...payload, id: res?.data }));
+    });
   }
 
   // ── Link input overlay ────────────────────────
@@ -684,7 +853,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       parentId: null, orderIndex: null, isCompleted: false,
       imageUrl: null, zIndex: 1, createdDate: new Date(), isActive: true,
     };
-    this.nodeService.create(payload).subscribe(() => this.loadVisibleNodes());
+    this.nodeService.create(payload).subscribe((res: any) => {
+      const nodeId: string = res?.data ?? '';
+      this.loadVisibleNodes();
+      if (this.boardId && nodeId)
+        this.collab.sendNodeCreated(JSON.stringify({ ...payload, id: nodeId }));
+    });
     this.ngZone.run(() => { this.showLinkInput = false; this.linkInputValue = ''; });
   }
 
@@ -693,19 +867,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   }
 
   // ── File upload ───────────────────────────────
-  // Flow:
-  //  ① Create node (metadata-only) → loadVisibleNodes → node shows with loading bar
-  //  ② Upload binary to NodeFiles table → get fileId
-  //  ③ updateContent with fileId → loadVisibleNodes
-  //  ④ loadVisibleNodes mounts node with content='' (GetVisibleCanvas strips Upload)
-  //  ⑤ heavyNodes picks it up → getNodeContent returns FULL content with fileId
-  //  ⑥ patch() sees fileId → calls downloadFile → image shows
-  //
-  // No direct patch() calls here — the loadVisibleNodes/heavyNodes chain handles display.
   onFileSelected(e: Event): void {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file || !this.boardId) return;
     (e.target as HTMLInputElement).value = '';
+    const MAX_MB = 10;
+    if (file.size > MAX_MB * 1024 * 1024) {
+      this.ngZone.run(() => alert(`Dosya boyutu ${MAX_MB}MB limitini aşıyor (${(file.size / 1024 / 1024).toFixed(1)} MB)`));
+      return;
+    }
 
     const w = file.type.startsWith('image/') ? 280 : 220;
     const h = file.type.startsWith('image/') ? 200 : 160;
@@ -723,7 +893,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.nodeService.create(payload).subscribe({
       next: (res: any) => {
         const nodeId: string = res?.data ?? '';
-        this.loadVisibleNodes(); // ① node appears with loading bar
+        this.loadVisibleNodes();
+        if (this.boardId && nodeId)
+          this.collab.sendNodeCreated(JSON.stringify({ ...payload, id: nodeId }));
 
         if (!nodeId) return;
 
@@ -741,16 +913,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
                 filename: file.name, mimeType: file.type, size: file.size, fileId,
               });
 
-              // ③ Persist fileId in the node's Content field, then re-fetch
               this.nodeService.updateContent({ id: nodeId, content: finalContent }).subscribe({
-                next:  () => this.loadVisibleNodes(), // ④→⑤→⑥ heavyNodes shows image
+                next:  () => this.loadVisibleNodes(),
                 error: () => this.loadVisibleNodes(),
               });
             },
-            error: () => {
-              // Upload failed — re-fetch so heavyNodes can show the fallback icon
-              this.loadVisibleNodes();
-            },
+            error: () => this.loadVisibleNodes(),
           });
         };
         reader.readAsDataURL(file);
@@ -784,7 +952,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
         const isDefault = v.offsetX === 0 && v.offsetY === 0 && v.zoomLevel === 1;
         if (isDefault) {
-          // First time this user opens this board — fit to content after nodes load
           this._fitAfterLoad = true;
         } else {
           this.stage?.position({ x: v.offsetX, y: v.offsetY });
@@ -833,7 +1000,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
 
   // ─────────────────────────────────────────────
-  // loadVisibleNodes  (uses GetVisibleCanvas → returns nodes + edges)
+  // loadVisibleNodes
   // ─────────────────────────────────────────────
 
   loadVisibleNodes(): void {
@@ -848,14 +1015,14 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.loadPending = true;
 
     const requestedBoardId = this.boardId;
+    const seq = this._loadSeq;  // capture sequence; stale responses will be discarded
 
     clearTimeout(this.viewportRequestTimeout);
     this.viewportRequestTimeout = setTimeout(() => {
-      const stagePos = this.stage.position();
+      const stagePos   = this.stage.position();
       const stageScale = this.stage.scaleX();
       const selectedIds = new Set<string>(this.selectedGroups.map(g => g.id()).filter(Boolean));
 
-      // ── Use GetVisibleCanvas which returns { nodes, edges } ──
       this.boardService.getVisibleCanvas({
         boardId: requestedBoardId,
         offsetX: this.stage.x(), offsetY: this.stage.y(),
@@ -864,32 +1031,35 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }).subscribe({
         next: (res: any) => {
           this.loadPending = false;
+          if (seq !== this._loadSeq) return;          // a newer forced reload is in flight — discard
           if (this.boardId !== requestedBoardId) return;
           if (this.isDragging || this._isZooming) return;
 
           const payload = res.data ?? res;
-          const incoming: any[] = payload.nodes ?? payload ?? [];
-          const incomingEdges: Edge[] = payload.edges ?? [];
+          const incoming: any[]   = payload.nodes ?? payload ?? [];
           const incomingIds = new Set<string>(incoming.map((n: any) => n.id));
 
           // ── Merge nodes ──────────────────────────────────────
           incoming.forEach((serverNode: any) => {
             if (this.nodeMap.has(serverNode.id)) {
               const ex = this.nodeMap.get(serverNode.id)!;
-              ex.title = serverNode.title;
-              // CRITICAL: do NOT pre-assign ex.content here for Upload nodes.
-              // patch() checks updated['content'] !== this.node.content.
-              // Pre-assigning makes them equal → patch skipped → animation never stops, image never loads.
-              // patch() assigns this.node.content internally.
-              if (ex.type !== NodeType.Upload) ex.content = serverNode.content;
-              ex.color = serverNode.color;
-              ex.width = serverNode.width;
-              ex.height = serverNode.height;
-              ex.parentId = serverNode.parentId;
+              ex.title      = serverNode.title;
+              ex.color      = serverNode.color;
+              ex.width      = serverNode.width;
+              ex.height     = serverNode.height;
+              if (ex.parentId !== serverNode.parentId)
+              // If this node has a locally-set parentId pending server confirmation,
+              // keep the local value — prevents snap-back while moveNode is in flight.
+              if (this._pendingParentIds.has(serverNode.id)) {
+                ex.parentId = this._pendingParentIds.get(serverNode.id) ?? null;
+              } else {
+                ex.parentId = serverNode.parentId;
+              }
               ex.orderIndex = serverNode.orderIndex;
+              if (ex.type !== NodeType.Upload) ex.content = serverNode.content;
               ex._renderer?.patch({
                 title: serverNode.title,
-                content: serverNode.content,
+                content: ex.type !== NodeType.Upload ? serverNode.content : undefined,
                 color: serverNode.color,
               });
             } else {
@@ -897,27 +1067,27 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             }
           });
 
+          // Remove nodes no longer in viewport
           for (const [id, node] of this.nodeMap.entries()) {
             if (!incomingIds.has(id)) {
               this.edges
                 .filter(e => e.sourceNodeId === id || e.targetNodeId === id)
                 .forEach(e => this.edgeRenderer?.removeEdgeVisual(e.id));
-
               node._group?.destroy();
               this.nodeMap.delete(id);
               this.nodeCache.delete(id);
               this.loadedNodeIds.delete(id);
             }
           }
-          // In-place mutation keeps NodeRenderer references pointing at the same array
+
+          // Rebuild nodes array from map (single source of truth)
           this.nodes.length = 0;
           this.nodeMap.forEach(n => this.nodes.push(n));
-
-          // ── Merge edges ──────────────────────────────────────
 
           this.stage.position(stagePos);
           this.stage.scale({ x: stageScale, y: stageScale });
 
+          // Restore selection
           this.selectedGroups = [];
           this.nodes.forEach(n => {
             const g = n._group as Konva.Group;
@@ -931,22 +1101,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
           this.ngZone.run(() => { this.isLoading = false; });
 
-          // ── Lazy-fetch for Upload nodes with empty content ──
-          // Uploads store binary in NodeFiles table; Content = metadata-only JSON.
-          // If content is empty (old backend still stripping), heavyNodes handles it.
-          // Drawing nodes now keep content in the initial response — no fetch needed.
-          const heavyNodes = this.nodes.filter(
-            n => n.type === NodeType.Upload && !n.content
-          );
+          // Heavy nodes: Upload with empty content
+          const heavyNodes = this.nodes.filter(n => n.type === NodeType.Upload && !n.content);
           if (heavyNodes.length > 0) {
             requestAnimationFrame(() => {
               heavyNodes.forEach(n => {
-                this.nodeService.getNodeContent(n.id).subscribe(res => {
-                  const content: string = res?.data ?? '';
-                  // CRITICAL: do NOT set n.content before patch().
-                  // patch() does: if (updated['content'] !== this.node.content)
-                  // Pre-assigning makes this.node.content === patchContent → check fails → patch skipped.
-                  // Let patch() assign this.node.content internally.
+                this.nodeService.getNodeContent(n.id).subscribe(r => {
+                  const content: string = r?.data ?? '';
                   const patchContent = content || '__empty__';
                   n._renderer?.patch({ content: patchContent });
                 });
@@ -954,13 +1115,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             });
           }
 
-          // Fit to content on first open (member with no saved viewport)
           if (this._fitAfterLoad && this.nodes.length > 0) {
             this._fitAfterLoad = false;
             this.fitToContent();
           }
 
-          // ── Bootstrap edge renderer after nodes are mounted ──
+          requestAnimationFrame(() => { this.layoutColumns(); this.layer.batchDraw(); });
+
           this.bootstrapEdgeRenderer();
         },
         error: () => { this.loadPending = false; },
@@ -971,15 +1132,19 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // mountNode
+  // FIX: guard against duplicate mounts; reset _edgeWired flag per node
   // ─────────────────────────────────────────────
 
   private mountNode(node: any): void {
     if (this.nodeMap.has(node.id)) return;
 
+    // Reset wiring flag so bootstrapEdgeRenderer wires this node
+    node._edgeWired = false;
+
     this.nodeMap.set(node.id, node);
     this.nodeCache.set(node.id, node);
     this.loadedNodeIds.add(node.id);
-    this.nodes.push(node);
+    // NOTE: do NOT push to this.nodes here — loadVisibleNodes rebuilds nodes[] from nodeMap after all mounts
 
     const renderer = new this.NodeRendererClass(
       node, this.layer, this.nodeService, this.selectionService, this.nodes,
@@ -1007,13 +1172,25 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.selectionService.select(n);
           this.updateSelectionStyles();
           this.edgeRenderer?.deselectAll();
+          this.scheduleFocusUpdate();
         },
 
         onDragStart: () => {
           this.isDragging = true;
+          this._dragSnapshot = [...this.selectedGroups];
           this.selectedGroups.forEach(g => this.draggedGroups.add(g));
           this.layer.listening(false);
           this.setShadowsEnabled(false);
+          this.scheduleFocusUpdate();
+
+          // Save start positions for undo
+          this._dragStartPositions.clear();
+          const primaryGrp = node._group as Konva.Group;
+          if (primaryGrp?.id()) this._dragStartPositions.set(primaryGrp.id(), { x: primaryGrp.x(), y: primaryGrp.y() });
+          this._dragSnapshot.forEach(g => {
+            if (g.id() && !this._dragStartPositions.has(g.id()))
+              this._dragStartPositions.set(g.id(), { x: g.x(), y: g.y() });
+          });
         },
 
         onDragEnd: () => {
@@ -1025,15 +1202,54 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
             if (!g) return;
             n.positionX = g.x(); n.positionY = g.y();
           });
-          const draggedNodeIds = this.nodes
-            .filter(n => n._group?.getAttr('selected'))
-            .map(n => n.id);
-          draggedNodeIds.forEach(id => this.edgeRenderer?.refreshEdgesForNode(id));
+          const snapshot = this._dragSnapshot;
+          this._dragSnapshot = [];
+          snapshot.forEach(g => this.edgeRenderer?.refreshEdgesForNode(g.id()));
           this.edgeRenderer?.refreshEdgesForNode(node.id);
 
           this.scheduleMinimapDraw();
           this.scheduleDraw();
           this.viewportChange$.next();
+
+          // FIX: broadcast final positions (throttle cleared after drag ends)
+          if (this.boardId && !this.memberService.isViewer) {
+            const primaryGroup = node._group as Konva.Group;
+            setTimeout(() => {
+              const toReport = new Map<string, Konva.Group>();
+              if (primaryGroup?.id()) toReport.set(primaryGroup.id(), primaryGroup);
+              snapshot.forEach(g => { if (g.id()) toReport.set(g.id(), g); });
+              toReport.forEach((g, id) => {
+                this._collabMoveThrottle.delete(id); // clear throttle so final pos always sends
+                this.collab.sendNodeMoved(id, g.x(), g.y());
+              });
+            }, 0);
+          }
+          this.scheduleCollabIndicators();
+
+          // Push move to undo history (skip if inside an undo/redo operation)
+          if (!this._suppressHistory) {
+            const moveEntries: Array<{ id: string; fromX: number; fromY: number; toX: number; toY: number }> = [];
+            this._dragStartPositions.forEach((from, nodeId) => {
+              const n = this.nodeMap.get(nodeId);
+              const g = n?._group as Konva.Group;
+              if (!g) return;
+              const toX = g.x(), toY = g.y();
+              if (Math.abs(from.x - toX) > 1 || Math.abs(from.y - toY) > 1)
+                moveEntries.push({ id: nodeId, fromX: from.x, fromY: from.y, toX, toY });
+            });
+            if (moveEntries.length) this.history.push({ kind: 'move', entries: moveEntries });
+          }
+          this._dragStartPositions.clear();
+        },
+
+        // FIX: throttled drag-move broadcast (not per-frame)
+        onDragMove: (nodeId: string, x: number, y: number) => {
+          if (!this.boardId || this.memberService.isViewer) return;
+          const now = performance.now();
+          const last = this._collabMoveThrottle.get(nodeId) ?? 0;
+          if (now - last < this.COLLAB_MOVE_INTERVAL_MS) return;
+          this._collabMoveThrottle.set(nodeId, now);
+          this.collab.sendNodeMoved(nodeId, x, y);
         },
 
         onStartEdit: (n: any, textNode: Konva.Text, pointer: any) => {
@@ -1048,6 +1264,48 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           this.ngZone.run(() => this.deleteNodes(toDelete));
         },
 
+        onContentUpdated: (nodeId: string, content: string) => {
+          if (this.memberService.isViewer) return;
+          this.collab.sendNodeUpdated(nodeId, undefined, content, undefined);
+        },
+
+        // FIX: broadcast parentId + orderIndex on column change so remote users re-layout
+        onColumnChanged: (colNode: any, movedNode?: any) => {
+          if (this.memberService.isViewer) return;
+          this.layoutColumns();
+          this.layer?.batchDraw();
+          // Broadcast new parentId/orderIndex for the moved node
+          if (movedNode && this.boardId) {
+            // Encode parentId+orderIndex into the content field as a __col__ payload
+            // (CollaborationService.sendNodeUpdated only accepts 4 args)
+            const colPayload = '__col__' + JSON.stringify({
+              parentId:   movedNode.parentId   ?? null,
+              orderIndex: movedNode.orderIndex ?? 0,
+            });
+            this.collab.sendNodeUpdated(movedNode.id, undefined, colPayload, undefined);
+          }
+          // Broadcast corrected child positions
+          if (this.boardId) {
+            this.nodes.filter(c => c.parentId === colNode.id && c._group).forEach(c => {
+              this.collab.sendNodeMoved(c.id, (c._group as Konva.Group).x(), (c._group as Konva.Group).y());
+            });
+          }
+        },
+
+        onMoveStart: () => {
+          // node.parentId was just set by handleColumnDrop — lock it in so that
+          // loadVisibleNodes merge can't overwrite it with stale server data
+          // while moveNode HTTP is still in flight (may take several seconds).
+          this._pendingParentIds.set(node.id, node.parentId ?? null);
+        },
+
+        onMoveComplete: () => {
+          // Server confirmed the change — release the lock and load fresh data.
+          this._pendingParentIds.delete(node.id);
+          this.lastViewportFetch = 0;
+          this.loadVisibleNodes();
+        },
+
         setCursor: (cursor: string) => {
           this.stage.container().style.cursor = cursor;
         },
@@ -1058,11 +1316,21 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     group.id(node.id);
     group.setAttr('selected', false);
     group.setAttr('isPrimaryDrag', false);
-    node._group = group;
+    node._group    = group;
     node._renderer = renderer;
     NodeRenderer.recolorGroup(node);
+    if (NodeRenderer.isViewer) NodeRenderer.applyViewerGroup(group);
+    else                       NodeRenderer.restoreEditorGroup(group);
 
-    // Entrance animation for newly created nodes (not on initial load)
+    // Z-ORDER: if this node belongs to a column, ensure the column group is
+    // below this child group. Push column to bottom, child stays on top.
+    if (node.parentId) {
+      const colNode = this.nodeMap.get(node.parentId);
+      if (colNode?._group) (colNode._group as Konva.Group).moveToBottom();
+      group.moveToTop();
+    }
+
+    // Entrance animation for new nodes only (not initial load)
     if (this._boardInitialized) {
       group.scale({ x: 0.82, y: 0.82 });
       group.opacity(0);
@@ -1073,8 +1341,10 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       }).play();
     }
 
-    // Wire edge anchor dot for this node immediately if renderer is ready
+    // Wire edge anchor — mark as wired
     this.edgeRenderer?.wireNode(node);
+    node._edgeWired = !!this.edgeRenderer;
+
     if (this._boardInitialized) this.scheduleMinimapDraw();
   }
 
@@ -1098,7 +1368,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
     this.stage.on('mousedown', (e: any) => this.onMouseDown(e));
     this.stage.on('mousemove', (e: any) => this.onMouseMove(e));
-    this.stage.on('mouseup', (e: any) => this.onMouseUp(e));
+    this.stage.on('mouseup',   (e: any) => this.onMouseUp(e));
 
     this._globalMouseUpHandler = () => {
       if (this.isDragging) {
@@ -1121,7 +1391,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (!this.isSelecting) return;
       const rect = (this.container.nativeElement as HTMLElement).getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right ||
-        e.clientY < rect.top || e.clientY > rect.bottom) {
+          e.clientY < rect.top  || e.clientY > rect.bottom) {
         this.resetSelectionBox();
       }
     };
@@ -1143,17 +1413,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
     if (clickedEmpty) {
       this.clearSelectionVisuals();
+      this.collab.clearFocus();
       this.selectedGroups = [];
       this.selectedNodeId = null;
       this.selectionService.clear();
       this.sidebarService.close();
-      // Deselect edges too
       this.edgeRenderer?.deselectAll();
     }
 
     if (e.evt.button === 1) {
       this.isPanning = true;
-      this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
+      this.panStart  = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
       return;
     }
@@ -1164,7 +1434,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     if (!pos) return;
 
     this.isSelecting = true;
-    this.startPos = pos;
+    this.startPos    = pos;
 
     this.selectionBox = new this.K.Rect({
       x: pos.x, y: pos.y, width: 0, height: 0,
@@ -1185,7 +1455,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         x: Math.min(this.startPos.x, pos.x),
         y: Math.min(this.startPos.y, pos.y),
         width: w, height: h,
-        // Only render the rectangle after 5px of movement — prevents 0-height "blue line" artifact
         visible: w > 5 || h > 5,
       });
       needsDraw = true;
@@ -1194,8 +1463,6 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const target = e.target;
     if (target?.name() === 'resize-handle' || target?.name() === 'resize-handle-x') {
       this.stage.container().style.cursor = 'nwse-resize';
-    } else if (target?.name() === 'edge-trigger') {
-      // cursor is set by the dot's own handler
     } else if (!this.isDragging && target?.getParent()?.className === 'Group') {
       this.stage.container().style.cursor = 'grab';
     } else if (!this.isDragging) {
@@ -1207,8 +1474,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (!pos) return;
       if (!this.ghost) {
         const colorMap: Record<any, string> = {
-          [NodeType.Note]: '#facc15',
-          [NodeType.Todo]: '#1f2937',
+          [NodeType.Note]:   '#facc15',
+          [NodeType.Todo]:   '#1f2937',
           [NodeType.Column]: '#111827',
         };
         this.ghost = new this.K.Rect({
@@ -1245,25 +1512,24 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   private onMouseUp(e: any): void {
     if (this.isDraggingEdge) {
+      if (this.memberService.isViewer) { this.cancelEdgeDrag(); this.menuItemService.stopEdgeDrag(); return; }
       const pos = this.getWorldPointer();
       if (pos && this.edgeDragStart && this.boardId) {
         const start = this.edgeDragStart;
         const payload: Partial<Edge> = {
           boardId: this.boardId,
-          sourceX: start.x,
-          sourceY: start.y,
-          targetX: pos.x,
-          targetY: pos.y,
-          style: 'bezier',
-          color: EDGE_COLOR,
-          thickness: 2,
-          arrowStart: false,
-          arrowEnd: true,
+          sourceX: start.x, sourceY: start.y,
+          targetX: pos.x,   targetY: pos.y,
+          style: 'bezier', color: EDGE_COLOR, thickness: 2,
+          arrowStart: false, arrowEnd: true,
         };
         this.edgeService.create(payload).subscribe({
           next: (res: any) => {
             const edge: Edge = res.data ?? res;
-            if (edge && typeof edge === 'object') this.edgeRenderer?.addEdge(edge);
+            if (edge && typeof edge === 'object') {
+              this.edgeRenderer?.addEdge(edge);
+              this.collab.sendNodeCreated(JSON.stringify({ _type: 'edge', ...edge }));
+            }
           },
         });
       }
@@ -1297,22 +1563,23 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    // const selRect = this.selectionBox.getClientRect();
-    // const newly: Konva.Group[] = [];
+    // FIX: selection box uses world-space rect — consistent across zoom levels
+    const selBox  = this.selectionBox.getClientRect();
+    const scale   = this.stage.scaleX();
+    const stageX  = this.stage.x();
+    const stageY  = this.stage.y();
 
-    // this.nodes.forEach(n => {
-    //   const g = n._group as Konva.Group;
-    //   if (!g) return;
-    //   const nr = g.getClientRect();
-    //   const hit =
-    //     nr.x < selRect.x + selRect.width && nr.x + nr.width > selRect.x &&
-    //     nr.y < selRect.y + selRect.height && nr.y + nr.height > selRect.y;
-    //   if (hit) { g.setAttr('selected', true); newly.push(g); }
-    // });
-    const selRect = this.selectionBox.getClientRect();
+    // Convert screen-space selBox back to world-space for hit testing
+    const selWorld = {
+      x: (selBox.x - stageX) / scale,
+      y: (selBox.y - stageY) / scale,
+      w: selBox.width  / scale,
+      h: selBox.height / scale,
+    };
+
     const newly: Konva.Group[] = [];
 
-    // Önce column içindeki child node ID'lerini topla
+    // Collect column child IDs to exclude from independent multi-select
     const columnChildIds = new Set<string>();
     this.nodes.forEach(n => {
       if (n.type === NodeType.Column) {
@@ -1321,17 +1588,17 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     });
 
     this.nodes.forEach(n => {
-      // Column'un içindeki child'ları multi-select'e EKLEME
       if (columnChildIds.has(n.id)) return;
-
       const g = n._group as Konva.Group;
       if (!g) return;
-      const nr = g.getClientRect();
+      const gx = g.x(), gy = g.y();
+      const gw = n.width ?? 180, gh = n.height ?? 100;
       const hit =
-        nr.x < selRect.x + selRect.width && nr.x + nr.width > selRect.x &&
-        nr.y < selRect.y + selRect.height && nr.y + nr.height > selRect.y;
+        gx < selWorld.x + selWorld.w && gx + gw > selWorld.x &&
+        gy < selWorld.y + selWorld.h && gy + gh > selWorld.y;
       if (hit) { g.setAttr('selected', true); newly.push(g); }
     });
+
     if (newly.length > 0) {
       this.selectedGroups = newly;
       const first = this.nodes.find(n => n._group === newly[0]);
@@ -1356,15 +1623,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (!pointer) return;
 
       const currentScale = this.stage.scaleX();
-      const rawTarget = e.evt.deltaY > 0 ? currentScale - STEP : currentScale + STEP;
-      const newTarget = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawTarget));
+      const rawTarget    = e.evt.deltaY > 0 ? currentScale - STEP : currentScale + STEP;
+      const newTarget    = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawTarget));
 
       const atMin = currentScale <= MIN_ZOOM && e.evt.deltaY > 0;
       const atMax = currentScale >= MAX_ZOOM && e.evt.deltaY < 0;
       if (atMin || atMax) return;
 
       if (Math.abs(newTarget - this.targetScale) < 0.0001 &&
-        Math.abs(newTarget - currentScale) < 0.0001) return;
+          Math.abs(newTarget - currentScale)     < 0.0001) return;
 
       this.targetScale = newTarget;
       if (!this._isZooming) { this.layer.listening(false); this.setShadowsEnabled(false); }
@@ -1378,7 +1645,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (this.zoomAnimationFrame) cancelAnimationFrame(this.zoomAnimationFrame);
 
       const animate = () => {
-        const old = this.stage.scaleX();
+        const old  = this.stage.scaleX();
         const diff = this.targetScale - old;
         const converged = Math.abs(diff) < 0.0008;
         const scale = converged ? this.targetScale : old + diff * 0.25;
@@ -1419,7 +1686,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.stage.on('mousedown', (e) => {
       if (e.evt.button !== 1) return;
       this.isPanning = true;
-      this.panStart = { x: e.evt.clientX, y: e.evt.clientY };
+      this.panStart  = { x: e.evt.clientX, y: e.evt.clientY };
       this.stage.container().style.cursor = 'grabbing';
       this.layer.listening(false);
       this.setShadowsEnabled(false);
@@ -1455,12 +1722,26 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private initKeyboard(): void {
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
-      const el = document.activeElement as HTMLElement | null;
-      const inInput = tag === 'input' || tag === 'textarea' || !!el?.isContentEditable;
+      const el  = document.activeElement as HTMLElement | null;
+      const inInput   = tag === 'input' || tag === 'textarea' || !!el?.isContentEditable;
       const modalOpen = !!this.layoutService.editorDoc;
+      const ctrl = e.ctrlKey || e.metaKey;
 
       if (modalOpen) return;
 
+      // ── Undo / Redo ───────────────────────────────────────────────────────
+      if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        this.undo();
+        return;
+      }
+      if (ctrl && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+        e.preventDefault();
+        this.redo();
+        return;
+      }
+
+      // ── Delete selected ───────────────────────────────────────────────────
       if ((e.key === 'Delete' || e.key === 'Backspace') && !inInput && !this.editingNodeId && !this.memberService.isViewer) {
         const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
         if (selected.length === 0) return;
@@ -1478,21 +1759,89 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
         });
       }
 
-      if ((e.key === 'f' || e.key === 'F') && !inInput && !e.ctrlKey && !e.metaKey) {
+      // ── Arrow nudge ───────────────────────────────────────────────────────
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) && !inInput && !this.editingNodeId && !this.memberService.isViewer) {
+        const selected = this.nodes.filter(n => n._group?.getAttr('selected'));
+        if (selected.length === 0) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp'   ? -step : e.key === 'ArrowDown'  ? step : 0;
+
+        // Save start positions on first key of this nudge batch
+        if (!this._nudgeTimer) {
+          this._nudgeStart.clear();
+          selected.forEach(n => {
+            const g = n._group as Konva.Group;
+            if (g) this._nudgeStart.set(n.id, { x: g.x(), y: g.y() });
+          });
+        }
+
+        // Move immediately on canvas
+        selected.forEach(n => {
+          const g = n._group as Konva.Group;
+          if (!g) return;
+          g.position({ x: g.x() + dx, y: g.y() + dy });
+          n.positionX = g.x(); n.positionY = g.y();
+          this.edgeRenderer?.refreshEdgesForNode(n.id);
+        });
+        this.scheduleDraw();
+
+        // Debounce: save + collab + history after 350 ms of no arrow keys
+        clearTimeout(this._nudgeTimer);
+        this._nudgeTimer = setTimeout(() => {
+          const moveEntries: Array<{ id: string; fromX: number; fromY: number; toX: number; toY: number }> = [];
+          this._nudgeStart.forEach((from, id) => {
+            const n = this.nodeMap.get(id);
+            if (!n) return;
+            const toX = n.positionX, toY = n.positionY;
+            if (Math.abs(from.x - toX) > 0 || Math.abs(from.y - toY) > 0)
+              moveEntries.push({ id, fromX: from.x, fromY: from.y, toX, toY });
+          });
+          moveEntries.forEach(entry => {
+            const n = this.nodeMap.get(entry.id);
+            if (!n) return;
+            this.nodeService.updateLayout({ id: entry.id, positionX: entry.toX, positionY: entry.toY, width: n.width, height: n.height }).subscribe();
+            this.collab.sendNodeMoved(entry.id, entry.toX, entry.toY);
+          });
+          if (moveEntries.length) this.history.push({ kind: 'move', entries: moveEntries });
+          this._nudgeStart.clear();
+          this._nudgeTimer = null;
+          this.viewportSave$.next();
+        }, 350);
+      }
+
+      // ── Zoom ──────────────────────────────────────────────────────────────
+      if ((e.key === '+' || e.key === '=') && !inInput && !ctrl) {
+        e.preventDefault(); this.zoomByKey(0.15);
+      }
+      if (e.key === '-' && !inInput && !ctrl) {
+        e.preventDefault(); this.zoomByKey(-0.15);
+      }
+      if (e.key === '0' && !inInput && !ctrl) {
+        e.preventDefault(); this.zoomToHundred();
+      }
+
+      // ── Fit ───────────────────────────────────────────────────────────────
+      if ((e.key === 'f' || e.key === 'F') && !inInput && !ctrl) {
         this.zoomToFit();
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !inInput) {
+      // ── Select all ────────────────────────────────────────────────────────
+      if (ctrl && e.key.toLowerCase() === 'a' && !inInput) {
         e.preventDefault();
         this.selectAll();
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      // ── Save viewport ─────────────────────────────────────────────────────
+      if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault(); this.saveViewport();
       }
 
+      // ── Escape ────────────────────────────────────────────────────────────
       if (e.key === 'Escape' && !inInput) {
         this.clearSelectionVisuals();
+        this.collab.clearFocus();
         this.selectedGroups = [];
         this.selectedNodeId = null;
         this.selectionService.clear();
@@ -1553,8 +1902,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private resetSelectionBox(): void {
     this.selectionBox?.destroy();
     this.selectionBox = null;
-    this.isSelecting = false;
-    this.startPos = null;
+    this.isSelecting  = false;
+    this.startPos     = null;
   }
 
 
@@ -1582,39 +1931,76 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   // ─────────────────────────────────────────────
   // Column helpers
+  // FIX: use world-space center of dragged node; ignore viewport scale
   // ─────────────────────────────────────────────
 
   findIntersectingColumn(group: Konva.Group): Konva.Group | null {
     if (!group) return null;
-    const rect = group.getClientRect();
+    const dragged = this.nodeMap.get(group.id());
+    const nw = dragged?.width  || 200;
+    const nh = dragged?.height || 100;
+    const cx0 = group.x() + nw / 2;
+    const cy0 = group.y() + nh / 2;
+
     for (const n of this.nodes) {
-      if (n.type !== NodeType.Column || !n._group) continue;
-      const cr = n._group.getClientRect();
-      if (rect.x < cr.x + cr.width && rect.x + rect.width > cr.x &&
-        rect.y < cr.y + cr.height && rect.y + rect.height > cr.y) return n._group;
+      if (n.type !== NodeType.Column || !n._group || n._group === group) continue;
+      // Skip if this column is a child we're currently dragging
+      if (group.getAttr('selected') && n._group.getAttr('selected')) continue;
+      const col = n._group as Konva.Group;
+      const cx = col.x(), cy = col.y();
+      const cw = n.width || 280, ch = n.height || 200;
+      if (cx0 >= cx && cx0 <= cx + cw && cy0 >= cy && cy0 <= cy + ch) return col;
     }
     return null;
   }
 
+  /**
+   * layoutColumns — single authoritative layout pass.
+   *
+   * Z-ORDER CONTRACT (critical):
+   *   Column groups must render BELOW their children on the Konva layer.
+   *   Children are independent groups on the same layer, so we:
+   *     1. Move every column group to the bottom of the layer first.
+   *     2. Move every child group to the top AFTER positioning.
+   *   This guarantees children are always visually above the column background.
+   */
   layoutColumns(): void {
-    const GAP = 10, PADDING_X = 10, HEADER_HEIGHT = 70;
+    const GAP = 10, PADDING_X = 10, HEADER_HEIGHT = 60;
 
+    // ── Step 1: push all column groups to the bottom ──────────────────────
+    // Do this before any child positioning so the z-order is deterministic.
+    this.nodes.filter(n => n.type === NodeType.Column && n._group).forEach(col => {
+      (col._group as Konva.Group).moveToBottom();
+    });
+
+    // ── Step 2: layout + z-lift children ─────────────────────────────────
     this.nodes.filter(n => n.type === NodeType.Column).forEach(col => {
       const colGroup = col._group as Konva.Group;
-      if (!colGroup || colGroup.isDragging()) return;
+      if (!colGroup) return;
+
+      const colX = colGroup.x();
+      const colY = colGroup.y();
 
       const children = this.nodes
         .filter(n => n.parentId === col.id)
         .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
 
-      let currentY = col.positionY + HEADER_HEIGHT;
+      let currentY = colY + HEADER_HEIGHT;
 
       children.forEach(child => {
         const g = child._group as Konva.Group;
-        if (!g || g.isDragging()) { currentY += (child.height || 60) + GAP; return; }
+        if (!g) { currentY += (child.height || 60) + GAP; return; }
 
-        const tx = col.positionX + PADDING_X, ty = currentY;
-        if (Math.abs(g.x() - tx) > 0.5 || Math.abs(g.y() - ty) > 0.5) g.position({ x: tx, y: ty });
+        // Position child
+        const tx = colX + PADDING_X, ty = currentY;
+        if (Math.abs(g.x() - tx) > 0.5 || Math.abs(g.y() - ty) > 0.5) {
+          g.position({ x: tx, y: ty });
+          child.positionX = tx;
+          child.positionY = ty;
+        }
+
+        // ── Z-ORDER: child must be ABOVE its column ──────────────────────
+        g.moveToTop();
 
         const cw = col.width - PADDING_X * 2;
         const bg = g.findOne('.node-bg') as Konva.Rect;
@@ -1628,16 +2014,22 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
           if (Math.abs(txt.width() - tw) > 1) txt.width(tw);
         });
 
-        currentY += (child.height || 60) + GAP;
+        // Read actual rendered height from Konva (model can be stale)
+        const renderedH = bg?.height() ?? child.height ?? 100;
+        child.height = renderedH;
+        currentY += renderedH + GAP;
       });
 
-      const newH = Math.max(140, currentY - col.positionY + GAP);
+      const newH = Math.max(140, currentY - colY + GAP);
       if (Math.abs(col.height - newH) > 1) {
         col.height = newH;
         (colGroup.findOne('.node-bg') as Konva.Rect)?.height(newH);
-        (colGroup.findOne('.column-content') as Konva.Rect)?.height(newH - 68);
+        (colGroup.findOne('.column-content') as Konva.Rect)?.height(newH - HEADER_HEIGHT);
       }
     });
+
+    // ── Step 3: insertion line always on top ─────────────────────────────
+    this.insertionLine?.moveToTop();
 
     this.scheduleDraw();
   }
@@ -1659,7 +2051,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private openEditor(node: any, textNode: Konva.Text, charIndex = 0): void {
     if (this.activeInput) return;
 
-    this.editingNodeId = node.id;
+    this.editingNodeId   = node.id;
     this.editingTextNode = textNode;
 
     const scale = this.stage.scaleX();
@@ -1668,9 +2060,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       const stageBox = this.stage.container().getBoundingClientRect();
       const pos = textNode.getAbsolutePosition();
       return {
-        left:   stageBox.left + pos.x,
-        top:    stageBox.top  + pos.y,
-        width:  textNode.width() * this.stage.scaleX(),
+        left:     stageBox.left + pos.x,
+        top:      stageBox.top  + pos.y,
+        width:    textNode.width() * this.stage.scaleX(),
         fontSize: textNode.fontSize() * this.stage.scaleX(),
       };
     };
@@ -1738,8 +2130,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private updateEditorPosition(): void {
     if (!this.activeInput || !this.editingTextNode) return;
     const stageBox = this.stage.container().getBoundingClientRect();
-    const scale = this.stage.scaleX();
-    const pos = this.editingTextNode.getAbsolutePosition();
+    const scale    = this.stage.scaleX();
+    const pos      = this.editingTextNode.getAbsolutePosition();
     Object.assign(this.activeInput.style, {
       left:     `${stageBox.left + pos.x}px`,
       top:      `${stageBox.top  + pos.y}px`,
@@ -1750,20 +2142,22 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
   finishEditing(node: any, textNode: Konva.Text | null | undefined): void {
     if (!node || !textNode) {
-      this.editingNodeId = null;
+      this.editingNodeId   = null;
       this.editingTextNode = null;
       return;
     }
     if (!this.activeInput) return;
     this._editFinishedAt = Date.now();
-    node.title = textNode.text();
+    node.title  = textNode.text();
     const input = this.activeInput;
-    this.activeInput = null;
+    this.activeInput     = null;
     this.editingTextNode = null;
-    this.editingNodeId = null;
+    this.editingNodeId   = null;
     input.remove();
     textNode.show();
-    this.nodeService.updateContent({ id: node.id, title: node.title }).subscribe();
+    this.nodeService.updateContent({ id: node.id, title: node.title }).subscribe(() => {
+      this.collab.sendNodeUpdated(node.id, node.title, undefined, undefined);
+    });
     this.layer.batchDraw();
   }
 
@@ -1811,6 +2205,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     Array.from(unique.values())
       .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
       .forEach(n => this.mountNode(n));
+    // Rebuild nodes[] from map after all mounts
+    this.nodes.length = 0;
+    this.nodeMap.forEach(n => this.nodes.push(n));
 
     this.clearSelectionVisuals();
     requestAnimationFrame(() => { this.layoutColumns(); this.layer.batchDraw(); });
@@ -1828,6 +2225,59 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     return { x: (pos.x - this.stage.x()) / scale, y: (pos.y - this.stage.y()) / scale };
   }
 
+  private scheduleFocusUpdate(): void {
+    if (this.memberService.isViewer) return;
+    if (this._updateFocusTimer) clearTimeout(this._updateFocusTimer);
+    this._updateFocusTimer = setTimeout(() => {
+      this._updateFocusTimer = null;
+      const ids = this.selectedGroups.map(g => g.id()).filter(Boolean);
+      this.collab.updateFocus(ids);
+    }, 80);
+  }
+
+  private scheduleCollabIndicators(): void {
+    if (this._collabIndicatorRaf) return;
+    this._collabIndicatorRaf = requestAnimationFrame(() => {
+      this._collabIndicatorRaf = null;
+      this.syncCollabIndicators(this.collab.focusedNodes$.value);
+    });
+  }
+
+  private syncCollabIndicators(focused: Map<string, NodeFocusInfo>): void {
+    if (!this.layer) return;
+    this.layer.find('.collab-ring, .collab-tag').forEach((n: any) => n.destroy());
+    focused.forEach(({ nodeId, userName, color }) => {
+      const node = this.nodeMap.get(nodeId);
+      if (!node?._group) return;
+      const bg = (node._group as any).findOne('.node-bg') as any;
+      const w  = bg?.width()  ?? node.width  ?? 200;
+      const h  = bg?.height() ?? node.height ?? 120;
+      const PAD = 4;
+      const ring = new this.K.Rect({
+        x: node._group.x() - PAD, y: node._group.y() - PAD,
+        width: w + PAD * 2, height: h + PAD * 2,
+        stroke: color, strokeWidth: 2,
+        cornerRadius: 14, dash: [6, 3],
+        listening: false, name: 'collab-ring',
+      });
+      const label = new this.K.Text({
+        x: node._group.x(), y: node._group.y() - 22,
+        text: ` ${userName} `,
+        fontSize: 11, fontFamily: 'Inter', fontStyle: 'bold',
+        fill: '#fff', padding: 3,
+        listening: false, name: 'collab-tag',
+      });
+      const labelBg = new this.K.Rect({
+        x: node._group.x(), y: node._group.y() - 22,
+        width: label.width(), height: 20,
+        fill: color, cornerRadius: 4,
+        listening: false, name: 'collab-tag',
+      });
+      this.layer.add(ring, labelBg, label);
+    });
+    this.layer.batchDraw();
+  }
+
   updateGrid(): void {
     const scale = this.stage.scaleX();
     const size  = 20 * scale;
@@ -1837,9 +2287,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const ox2 = (this.stage.x() + 30 * scale) % size2;
     const oy2 = (this.stage.y() + 30 * scale) % size2;
 
-    // Fade dots smoothly as user zooms out (fully gone below scale 0.15)
     const fade = Math.min(1, Math.max(0, (scale - 0.15) / 0.45));
-    const f = (v: number) => (v * fade).toFixed(3);
+    const f    = (v: number) => (v * fade).toFixed(3);
 
     const img = this.themeService.isDark
       ? `radial-gradient(circle, rgba(255,255,255,${f(0.20)}) 1px, transparent 1px),` +
@@ -1851,24 +2300,24 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     el.style.backgroundImage    = img;
     el.style.backgroundSize     = `${size}px ${size}px, ${size2}px ${size2}px`;
     el.style.backgroundPosition = `${ox}px ${oy}px, ${ox2}px ${oy2}px`;
+
+    this.scheduleCollabIndicators();
   }
 
-  /** Clamps the stage position so the node bounding box never scrolls entirely off-screen. */
   clampViewport(): void {
     if (!this.stage) return;
     const scale = this.stage.scaleX();
     const sw = this.stage.width();
     const sh = this.stage.height();
 
-    // Minimum world extent: ~140% of the current viewport (feels bounded, not cramped)
     let wMinX = -(sw / scale) * 0.7, wMinY = -(sh / scale) * 0.7;
     let wMaxX =  (sw / scale) * 1.4, wMaxY =  (sh / scale) * 1.4;
 
     for (const n of this.nodes) {
-      const g = n._group as Konva.Group | null;
-      const x = g ? g.x() : (n.positionX ?? 0);
-      const y = g ? g.y() : (n.positionY ?? 0);
-      const w = n.width ?? 200, h = n.height ?? 120;
+      const g   = n._group as Konva.Group | null;
+      const x   = g ? g.x() : (n.positionX ?? 0);
+      const y   = g ? g.y() : (n.positionY ?? 0);
+      const w   = n.width ?? 200, h = n.height ?? 120;
       const PAD = 350;
       if (x - PAD < wMinX) wMinX = x - PAD;
       if (y - PAD < wMinY) wMinY = y - PAD;
@@ -1876,8 +2325,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       if (y + h + PAD > wMaxY) wMaxY = y + h + PAD;
     }
 
-    // Screen-space margins: 8% of viewport
-    const M = 0.08;
+    const M    = 0.08;
     const maxX = sw * (1 - M) - wMinX * scale;
     const minX = sw * M       - wMaxX * scale;
     const maxY = sh * (1 - M) - wMinY * scale;
@@ -1913,7 +2361,130 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   // Zoom-to-fit
   // ─────────────────────────────────────────────
 
+  // ─────────────────────────────────────────────
+  // Undo / Redo
+  // ─────────────────────────────────────────────
+
+  private undo(): void {
+    const action = this.history.popUndo();
+    if (!action) return;
+    this._suppressHistory = true;
+
+    switch (action.kind) {
+      case 'move':
+        this.applyMovePositions(action.entries.map(e => ({ id: e.id, x: e.fromX, y: e.fromY })));
+        this.history.pushRedo(action);
+        break;
+      case 'create': {
+        const n = this.nodeMap.get(action.nodeId);
+        if (n) this.deleteNodes([n]);
+        // no redo for create-undo (redo stack not updated)
+        break;
+      }
+      case 'delete': {
+        const creates = action.snapshots
+          .filter((s: any) => s?.type != null)
+          .map((s: any) => this.nodeService.create({
+            boardId: s.boardId || this.boardId,
+            type: s.type, title: s.title || '', content: s.content || '',
+            color: s.color || '#ffffff',
+            positionX: s.positionX ?? 0, positionY: s.positionY ?? 0,
+            width: s.width || 180, height: s.height || 100,
+            parentId: s.parentId || null, orderIndex: null,
+            isCompleted: s.isCompleted || false, imageUrl: s.imageUrl || null,
+            zIndex: s.zIndex || 1, createdDate: new Date(), isActive: true,
+          }));
+        if (creates.length === 0) { this.loadVisibleNodes(); break; }
+        forkJoin(creates).subscribe(() => this.loadVisibleNodes());
+        // no redo for delete-undo
+        break;
+      }
+    }
+
+    this._suppressHistory = false;
+  }
+
+  private redo(): void {
+    const action = this.history.popRedo();
+    if (!action) return;
+    this._suppressHistory = true;
+
+    if (action.kind === 'move') {
+      this.applyMovePositions(action.entries.map(e => ({ id: e.id, x: e.toX, y: e.toY })));
+      this.history.pushUndo(action);
+    }
+
+    this._suppressHistory = false;
+  }
+
+  private applyMovePositions(items: { id: string; x: number; y: number }[]): void {
+    items.forEach(({ id, x, y }) => {
+      const n = this.nodeMap.get(id);
+      const g = n?._group as Konva.Group;
+      if (!g || !n) return;
+      g.position({ x, y });
+      n.positionX = x; n.positionY = y;
+      this.nodeService.updateLayout({ id, positionX: x, positionY: y, width: n.width, height: n.height }).subscribe();
+      this.edgeRenderer?.refreshEdgesForNode(id);
+      this.collab.sendNodeMoved(id, x, y);
+    });
+    this.scheduleDraw();
+    this.scheduleMinimapDraw();
+  }
+
+  // ─────────────────────────────────────────────
+  // Zoom helpers
+  // ─────────────────────────────────────────────
+
+  private zoomByKey(delta: number): void {
+    const MIN_ZOOM = 0.2, MAX_ZOOM = 3;
+    const current = this.stage.scaleX();
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current + delta));
+    if (next === current) return;
+    const cx = this.stage.width() / 2, cy = this.stage.height() / 2;
+    const wx = (cx - this.stage.x()) / current;
+    const wy = (cy - this.stage.y()) / current;
+    this.stage.scale({ x: next, y: next });
+    this.stage.position({ x: cx - wx * next, y: cy - wy * next });
+    this.clampViewport();
+    this.scheduleDraw();
+    this.updateGrid();
+    this.showZoomToast(Math.round(next * 100));
+    this.viewportSave$.next();
+  }
+
+  private zoomToHundred(): void {
+    const current = this.stage.scaleX();
+    const cx = this.stage.width() / 2, cy = this.stage.height() / 2;
+    const wx = (cx - this.stage.x()) / current;
+    const wy = (cy - this.stage.y()) / current;
+    this.animateViewport(cx - wx, cy - wy, 1);
+  }
+
   zoomToFit(): void {
+    if (!this.stage) return;
+    if (this.boardId) {
+      this.nodeService.getBounds(this.boardId).subscribe({
+        next: (res: any) => {
+          const d = res?.data ?? res;
+          const minX = d?.minX ?? d?.MinX;
+          const minY = d?.minY ?? d?.MinY;
+          const maxX = d?.maxX ?? d?.MaxX;
+          const maxY = d?.maxY ?? d?.MaxY;
+          if (minX != null && minY != null && maxX != null && maxY != null) {
+            this._applyZoomToFitBbox(minX, minY, maxX, maxY);
+          } else {
+            this._zoomToFitLocal();
+          }
+        },
+        error: () => this._zoomToFitLocal(),
+      });
+    } else {
+      this._zoomToFitLocal();
+    }
+  }
+
+  private _zoomToFitLocal(): void {
     if (!this.stage || this.nodes.length === 0) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     this.nodes.forEach(n => {
@@ -1924,6 +2495,11 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
     });
     if (!isFinite(minX)) return;
+    this._applyZoomToFitBbox(minX, minY, maxX, maxY);
+  }
+
+  private _applyZoomToFitBbox(minX: number, minY: number, maxX: number, maxY: number): void {
+    if (!this.stage) return;
     const PAD = 80, cw = this.stage.width(), ch = this.stage.height();
     const scale = Math.max(0.2, Math.min(1.5, Math.min(cw / (maxX - minX + PAD * 2), ch / (maxY - minY + PAD * 2))));
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
@@ -1937,9 +2513,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.layer.listening(false);
     this.setShadowsEnabled(false);
     const tick = (now: number) => {
-      const t = Math.min((now - t0) / dur, 1);
+      const t    = Math.min((now - t0) / dur, 1);
       const ease = 1 - Math.pow(1 - t, 3);
-      const sc = startS + (targetScale - startS) * ease;
+      const sc   = startS + (targetScale - startS) * ease;
       this.stage.scale({ x: sc, y: sc });
       this.stage.position({ x: startX + (targetX - startX) * ease, y: startY + (targetY - startY) * ease });
       this.stage.batchDraw();
@@ -2012,9 +2588,9 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     c.addEventListener('mouseleave', () => { c.style.border = '1px solid rgba(99,102,241,0.3)'; });
 
     c.addEventListener('click', (ev) => {
-      const r = c.getBoundingClientRect();
-      const mx = ((ev.clientX - r.left) / r.width) * c.width;
-      const my = ((ev.clientY - r.top) / r.height) * c.height;
+      const r  = c.getBoundingClientRect();
+      const mx = ((ev.clientX - r.left) / r.width)  * c.width;
+      const my = ((ev.clientY - r.top)  / r.height) * c.height;
       const worldX = (mx - this._minimapOffX) / this._minimapScale;
       const worldY = (my - this._minimapOffY) / this._minimapScale;
       const sc = this.stage.scaleX();
@@ -2062,14 +2638,15 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     });
     if (!isFinite(minX)) return;
 
-    const PAD = 14;
-    const worldW = maxX - minX + PAD * 2, worldH = maxY - minY + PAD * 2;
-    const sc = Math.min((W - 4) / worldW, (H - 4) / worldH);
-    const offX = (W - worldW * sc) / 2 - (minX - PAD) * sc;
-    const offY = (H - worldH * sc) / 2 - (minY - PAD) * sc;
+    const PAD   = 14;
+    const worldW = maxX - minX + PAD * 2;
+    const worldH = maxY - minY + PAD * 2;
+    const sc     = Math.min((W - 4) / worldW, (H - 4) / worldH);
+    const offX   = (W - worldW * sc) / 2 - (minX - PAD) * sc;
+    const offY   = (H - worldH * sc) / 2 - (minY - PAD) * sc;
     this._minimapScale = sc;
-    this._minimapOffX = offX;
-    this._minimapOffY = offY;
+    this._minimapOffX  = offX;
+    this._minimapOffY  = offY;
 
     const typeColor: Record<string, string> = {
       note: '#fbbf24', todo: '#818cf8', column: '#64748b', document: '#60a5fa',
@@ -2090,13 +2667,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
 
     const vx = (-this.stage.x() / this.stage.scaleX()) * sc + offX;
     const vy = (-this.stage.y() / this.stage.scaleY()) * sc + offY;
-    const vw = (this.stage.width() / this.stage.scaleX()) * sc;
+    const vw = (this.stage.width()  / this.stage.scaleX()) * sc;
     const vh = (this.stage.height() / this.stage.scaleY()) * sc;
 
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(99,102,241,0.1)';
+    ctx.fillStyle   = 'rgba(99,102,241,0.1)';
     ctx.strokeStyle = '#6366f1';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth   = 1.5;
     ctx.beginPath();
     const rr2 = (ctx as any).roundRect?.bind(ctx);
     if (rr2) rr2(vx, vy, vw, vh, 3); else ctx.rect(vx, vy, vw, vh);

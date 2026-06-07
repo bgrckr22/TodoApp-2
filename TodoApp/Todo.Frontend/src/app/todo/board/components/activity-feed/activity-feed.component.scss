@@ -1,0 +1,98 @@
+:host {
+  position: fixed;
+  bottom: 80px;        /* above any scrollbars */
+  right: 20px;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* ── Online badge ──────────────────────────── */
+.party-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(22,22,26,0.92);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #a3e635;
+  backdrop-filter: blur(10px);
+  animation: slideUp 0.3s ease;
+  transition: box-shadow 0.3s;
+}
+
+/* Pulse when party mode first activates */
+.party-badge--activated {
+  animation: partyPop 1.8s ease forwards;
+}
+
+@keyframes partyPop {
+  0%   { transform: scale(1);    box-shadow: none; }
+  20%  { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(163,230,53,0.25); }
+  50%  { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(163,230,53,0.12); }
+  100% { transform: scale(1);    box-shadow: none; }
+}
+
+.party-dot {
+  width: 7px;
+  height: 7px;
+  background: #a3e635;
+  border-radius: 50%;
+  animation: dot-pulse 2s ease-in-out infinite;
+}
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.45; transform: scale(0.8); }
+}
+
+/* ── Activity feed ─────────────────────────── */
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 260px;
+}
+
+.feed-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(22,22,26,0.9);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-left: 3px solid var(--ac, #6366f1);
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  animation: slideUp 0.25s cubic-bezier(0.22,1,0.36,1);
+  /* transition for fade-out */
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  opacity: 1;
+}
+
+/* Fade-out state — set by component after DISPLAY_MS */
+.feed-item--fading {
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+.feed-icon { font-size: 14px; flex-shrink: 0; }
+
+.feed-text {
+  font-size: 11px;
+  color: #d1d5db;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}

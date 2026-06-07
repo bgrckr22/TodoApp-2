@@ -3676,6 +3676,50 @@
         }
       }
     },
+    "/api/Node/GetStats": {
+      "get": {
+        "tags": [
+          "Node"
+        ],
+        "parameters": [
+          {
+            "name": "boardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Node/GetBounds": {
+      "get": {
+        "tags": [
+          "Node"
+        ],
+        "parameters": [
+          {
+            "name": "boardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Node/GetNodeContent": {
       "get": {
         "tags": [

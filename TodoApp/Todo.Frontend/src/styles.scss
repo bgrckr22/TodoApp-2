@@ -6,11 +6,17 @@
   - flags.css / badges.scss / code.scss: removed (unused)
 */
 
-/* Override PrimeNG Lara theme's Inter @font-face before layout.scss loads it.
-   Prevents the broken /media/Inter-roman.var.woff2 download. */
+/* Override PrimeNG Lara theme's Inter @font-face — use system fonts, no external download */
 :root {
   --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
                  Helvetica, Arial, sans-serif !important;
+}
+
+/* font-display: swap — prevents FOIT (Flash of Invisible Text) which tanks FCP/LCP.
+   Overrides primeicons @font-face to render text immediately with fallback font. */
+@font-face {
+  font-family: 'primeicons';
+  font-display: swap;
 }
 
 $gutter: 1rem;
@@ -194,7 +200,9 @@ html.dark-mode .editor-modal .editor .ProseMirror h2 { color: #f3f4f6 !important
 .main-content {
   position: fixed;
   top: 60px; left: 60px; right: 0; bottom: 0;
+  transition: left 0.18s ease;
 }
+.no-sidebar .main-content { left: 0; }
 
 .layout-wrapper  { zoom: 0.8; }
 .layout-sidebar  { height: 105vh; position: fixed; }

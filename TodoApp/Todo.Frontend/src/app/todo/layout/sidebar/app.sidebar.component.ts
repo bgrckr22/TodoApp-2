@@ -1,9 +1,10 @@
-import { Component, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef } from '@angular/core';
 import { LayoutService } from "../service/app.layout.service";
 
 @Component({
     selector: 'app-sidebar',
-    templateUrl: './app.sidebar.component.html'
+    templateUrl: './app.sidebar.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppSidebarComponent {
     constructor(public layoutService: LayoutService, public el: ElementRef) { }

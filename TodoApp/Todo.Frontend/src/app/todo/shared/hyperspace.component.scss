@@ -1,0 +1,123 @@
+// ─── Portal transition ─────────────────────────────────────────────────────────
+// Opens FROM the clicked card rect → expands to fill the screen.
+// Interior: heavy backdrop blur + frosted grain + slow iridescent shimmer.
+// Closes with a soft opacity dissolve — the glass quietly fades away.
+// ─────────────────────────────────────────────────────────────────────────────
+
+.portal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+
+  &.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  // Accent ring follows the clip-path boundary during entry.
+  // Fades to nothing once the portal is fully open.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2.5px solid rgba(var(--acc-rgb, 99,102,241), 0.80);
+    box-shadow:
+      inset 0 0 28px rgba(var(--acc-rgb, 99,102,241), 0.12),
+            0 0 44px rgba(var(--acc-rgb, 99,102,241), 0.08);
+    pointer-events: none;
+    transition: opacity 0.36s ease 0.12s;
+  }
+
+  &.expanding::after { opacity: 0; }
+
+  // During soft close the ring fades together with the glass
+  &.closing::after {
+    opacity: 0;
+    transition: opacity 0.60s ease;
+  }
+}
+
+// ── Frosted glass ─────────────────────────────────────────────────────────────
+.pg-glass {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 5, 18, 0.70);
+  backdrop-filter:          blur(36px) saturate(0.40) brightness(0.66);
+  -webkit-backdrop-filter:  blur(36px) saturate(0.40) brightness(0.66);
+  transition: opacity 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+
+  // Soft accent colour pooling behind the glass
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 55% at 38% 34%,
+        rgba(var(--acc-rgb, 99,102,241), 0.08) 0%, transparent 62%),
+      radial-gradient(ellipse 50% 42% at 72% 70%,
+        rgba(var(--acc-rgb, 99,102,241), 0.05) 0%, transparent 58%);
+    animation: pg-glow-breathe 3.5s ease-in-out infinite alternate;
+  }
+
+  // Subtle grain — gives frosted glass texture without visible lines
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+    opacity: 0.055;
+    mix-blend-mode: overlay;
+    pointer-events: none;
+  }
+
+  // Fade the glass out slightly ahead of the overlay during close
+  .portal-overlay.closing & {
+    opacity: 0;
+  }
+}
+
+@keyframes pg-glow-breathe {
+  from { opacity: 0.50; }
+  to   { opacity: 1.00; }
+}
+
+// ── Iridescent shimmer ─────────────────────────────────────────────────────────
+// A slow diagonal light band sweeping across the glass surface.
+.pg-shimmer {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    108deg,
+    transparent                                   0%,
+    transparent                                  37%,
+    rgba(255, 255, 255, 0.028)                   41%,
+    rgba(var(--acc-rgb, 99,102,241), 0.048)      45%,
+    rgba(255, 255, 255, 0.022)                   49%,
+    rgba(var(--acc-rgb, 99,102,241), 0.020)      53%,
+    transparent                                  57%,
+    transparent                                 100%
+  );
+  animation: shimmer-sweep 5.5s ease-in-out infinite alternate;
+  pointer-events: none;
+  transition: opacity 0.50s ease;
+
+  .portal-overlay.closing & { opacity: 0; }
+}
+
+@keyframes shimmer-sweep {
+  0%   { transform: rotate(-8deg) translateX(-28%); }
+  100% { transform: rotate( 8deg) translateX( 28%); }
+}
+
+// ── Light theme ────────────────────────────────────────────────────────────────
+:host-context(html:not(.dark-mode)) {
+  .pg-glass {
+    background: rgba(5, 5, 20, 0.82);
+    backdrop-filter:          blur(36px) saturate(0.28) brightness(0.50);
+    -webkit-backdrop-filter:  blur(36px) saturate(0.28) brightness(0.50);
+  }
+}

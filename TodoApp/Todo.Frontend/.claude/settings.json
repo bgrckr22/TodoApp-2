@@ -1,10 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "PowerShell(\\(Get-Content \"c:\\\\Users\\\\Emre\\\\Desktop\\\\FlyingDonkey\\\\FliingDonkey\\\\TodoApp\\\\Todo.Frontend\\\\src\\\\styles.scss\" | Measure-Object -Line\\).Lines)"
+      "PowerShell(\\(Get-Content \"c:\\\\Users\\\\Emre\\\\Desktop\\\\FlyingDonkey\\\\FliingDonkey\\\\TodoApp\\\\Todo.Frontend\\\\src\\\\styles.scss\" | Measure-Object -Line\\).Lines)",
+      "Bash(grep -v \"^todo$\")"
     ],
     "additionalDirectories": [
-      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\BoardViewport\\Query\\GetBy"
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\BoardViewport\\Query\\GetBy",
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Node\\Query\\GetBounds"
     ]
   }
 }

@@ -1,4 +1,4 @@
-import { RouterModule } from '@angular/router';
+import { RouterModule, PreloadAllModules } from '@angular/router';
 import { NgModule } from '@angular/core';
 import { AuthGuard } from './todo/login/guard/auth.guard';
 import { AppLayoutComponent } from './todo/layout/app.layout.component';
@@ -13,36 +13,11 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                 children: [
                     {
                         path: '',
-                        loadChildren: () => import('./todo/todo.module').then(m => m.TodoModule),
+                        loadChildren: () => import('./todo/dashboard/dashboard.module').then(m => m.DashboardModule),
                         canActivate: [AuthGuard],
                     },
                     {
-                        path: 'home',
-                        loadChildren: () => import('./todo/todo.module').then(m => m.TodoModule),
-                        canActivate: [AuthGuard],
-                    },
-                    {
-                        path: 'todo',
-                        //data: { roles: ["Kullanıcı"] },
-                        canActivate: [AuthGuard],
-                        children: [
-                            {
-                                path: '',
-                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule),
-                            },
-                            {
-                                path: 'form',
-                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule)
-                            },
-                            {
-                                path: 'form/:id',
-                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule)
-                            }
-                        ],
-                    },
-                   {
                         path: 'board',
-                        //data: { roles: ["Kullanıcı"] },
                         canActivate: [AuthGuard],
                         children: [
                             {
@@ -52,33 +27,43 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                         ],
                     },
                     {
-                        path: 'tag',
-                        //data: { roles: ["Kullanıcı"] },
+                        path: 'todo',
                         canActivate: [AuthGuard],
                         children: [
                             {
                                 path: '',
-                                loadChildren: () => import('./todo/tag/tag.module').then(m => m.TagModule),
+                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule),
                             },
+                            {
+                                path: 'form',
+                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule),
+                            },
+                            {
+                                path: 'form/:id',
+                                loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule),
+                            }
                         ],
                     },
                 ],
             },
             {
                 path: 'login',
-                loadChildren: () => import('./todo/login/login.module').then(m => m.LoginModule)
+                loadChildren: () => import('./todo/login/login.module').then(m => m.LoginModule),
             },
             {
                 path: 'register',
-                loadChildren: () => import('./todo/register/register.module').then(m => m.RegisterModule)
+                loadChildren: () => import('./todo/register/register.module').then(m => m.RegisterModule),
             },
             {
                 path: '**',
-                redirectTo: 'home',
+                redirectTo: '',
             }
-        ], { scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled', onSameUrlNavigation: 'reload' })
+        ], {
+            scrollPositionRestoration: 'enabled',
+            anchorScrolling: 'enabled',
+            preloadingStrategy: PreloadAllModules,
+        })
     ],
     exports: [RouterModule]
 })
-export class AppRoutingModule {
-}
+export class AppRoutingModule { }

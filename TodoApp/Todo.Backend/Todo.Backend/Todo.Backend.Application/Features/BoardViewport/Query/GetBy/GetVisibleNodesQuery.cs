@@ -51,7 +51,7 @@ namespace Todo.Backend.Application.Features.BoardViewport.Query.GetBy
                 (-request.OffsetX / scale) - PADDING;
 
             var top =
-                (-request.OffsetY / scale) - PADDING;
+                (-request.OffsetY / scale) - PADDING;       
 
             var right =
                 left + (request.Width / scale) + PADDING * 2;

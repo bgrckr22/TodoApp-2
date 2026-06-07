@@ -1,21 +1,19 @@
 import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from '@angular/core';
-import { BrowserModule } from '@angular/platform-browser';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { RouterModule } from '@angular/router';
 import { RippleModule } from 'primeng/ripple';
+import { ToastModule } from 'primeng/toast';
 import { AppMenuComponent } from './sidebar/app.menu.component';
 import { AppMenuitemComponent } from './sidebar/app.menuitem.component';
-import { RouterModule } from '@angular/router';
 import { AppFooterComponent } from './app.footer.component';
 import { AppSidebarComponent } from './sidebar/app.sidebar.component';
 import { AppLayoutComponent } from './app.layout.component';
-import { ToastModule } from 'primeng/toast';
-import { HttpClientModule } from '@angular/common/http';
-import { CommonModule } from '@angular/common';
 import { AppTopBarComponent } from './app.topbar.component';
 import { EditorModule } from '../editor/editor.module';
 import { MemberModule } from '../member/member.module';
 import { AppNodesidebarComponent } from './sidebar/app.nodesidebar.component';
+import { HyperspaceComponent } from '../shared/hyperspace.component';
 
 @NgModule({
     declarations: [
@@ -26,15 +24,13 @@ import { AppNodesidebarComponent } from './sidebar/app.nodesidebar.component';
         AppSidebarComponent,
         AppLayoutComponent,
         AppNodesidebarComponent,
+        HyperspaceComponent,
     ],
     imports: [
         CommonModule,
-        BrowserModule,
         FormsModule,
-        HttpClientModule,
-        BrowserAnimationsModule,
-        RippleModule,
         RouterModule,
+        RippleModule,
         ToastModule,
         EditorModule,
         MemberModule,

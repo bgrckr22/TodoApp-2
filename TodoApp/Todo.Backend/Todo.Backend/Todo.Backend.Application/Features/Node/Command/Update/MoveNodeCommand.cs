@@ -38,30 +38,32 @@ namespace Todo.Backend.Application.Features.Node.Command.Move
                 node.PositionX = request.PositionX;
                 node.PositionY = request.PositionY;
 
-                var oldSiblings = await nodeRepository
-                    .WhereWithTracking(x => x.ParentId == oldParentId && x.Id != node.Id)
-                    .ToListAsync(cancellationToken);
-
-                foreach (var s in oldSiblings
-                    .Where(x => x.OrderIndex > node.OrderIndex))
+                // Only reorder siblings when there is an actual parent column.
+                // Querying with ParentId == null would load ALL free-floating nodes → very slow.
+                if (oldParentId != null)
                 {
-                    s.OrderIndex--;
+                    var oldSiblings = await nodeRepository
+                        .WhereWithTracking(x => x.ParentId == oldParentId && x.Id != node.Id)
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var s in oldSiblings.Where(x => x.OrderIndex > node.OrderIndex))
+                        s.OrderIndex--;
                 }
 
-                var newSiblings = await nodeRepository
-                    .WhereWithTracking(x => x.ParentId == request.NewParentId && x.Id != node.Id)
-                    .OrderBy(x => x.OrderIndex)
-                    .ToListAsync(cancellationToken);
-
-                var newIndex = Math.Max(0, request.NewOrderIndex);
-                if (newIndex > newSiblings.Count)
-                    newIndex = newSiblings.Count;
-
-                // 🔥 yer aç
-                foreach (var s in newSiblings
-                    .Where(x => x.OrderIndex >= newIndex))
+                int newIndex = 0;
+                if (request.NewParentId != null)
                 {
-                    s.OrderIndex++;
+                    var newSiblings = await nodeRepository
+                        .WhereWithTracking(x => x.ParentId == request.NewParentId && x.Id != node.Id)
+                        .OrderBy(x => x.OrderIndex)
+                        .ToListAsync(cancellationToken);
+
+                    newIndex = Math.Max(0, request.NewOrderIndex);
+                    if (newIndex > newSiblings.Count)
+                        newIndex = newSiblings.Count;
+
+                    foreach (var s in newSiblings.Where(x => x.OrderIndex >= newIndex))
+                        s.OrderIndex++;
                 }
 
                 node.OrderIndex = newIndex;

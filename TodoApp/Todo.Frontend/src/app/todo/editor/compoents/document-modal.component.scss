@@ -114,6 +114,14 @@ html:not(.dark-mode) .header {
   border-bottom: 1px solid #e5e7eb;
 }
 
+html:not(.dark-mode) .header input {
+  color: #111827;
+}
+
+html:not(.dark-mode) .close-btn {
+  color: #374151;
+}
+
 html:not(.dark-mode) .editor {
   background: #ffffff;
 }

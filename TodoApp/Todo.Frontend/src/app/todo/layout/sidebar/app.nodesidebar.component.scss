@@ -1,118 +1,118 @@
+// ── Shell ────────────────────────────────────────────────────────────────────
 .node-sidebar {
-  padding: 16px;
+  padding: 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  color: #e5e7eb;
+  gap: 2px;
+}
+
+.tools-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #6b7280;
+  padding: 0 6px;
+  margin: 6px 0 4px;
 }
 
 .tool-divider {
   height: 1px;
-  background: rgba(255,255,255,0.08);
-  margin: 4px 0;
+  background: rgba(255,255,255,0.07);
+  margin: 6px 0 2px;
+
+  html:not(.dark-mode) & { background: rgba(0,0,0,0.07); }
 }
 
+// ── Tool row ─────────────────────────────────────────────────────────────────
 .tool-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 6px 8px;
   border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  cursor: grab;
+  user-select: none;
+  transition: background 0.15s ease;
+
+  &:active { cursor: grabbing; }
+
+  &:hover {
+    background: rgba(255,255,255,0.06);
+
+    html:not(.dark-mode) & { background: rgba(0,0,0,0.05); }
+  }
 }
 
-.tool-item i {
-  font-size: 16px;
-  width: 20px;
-  text-align: center;
-  color: #9ca3af;
-}
-
-.tool-item span {
-  font-size: 14px;
+.t-label {
+  font-size: 13px;
   font-weight: 500;
+  color: #d1d5db;
+
+  html:not(.dark-mode) & { color: #374151; }
 }
 
-/* 🔥 hover */
-.tool-item:hover {
-  background: #2a2a2a;
+// ── Icon tile ─────────────────────────────────────────────────────────────────
+// Coloured rounded-square background + centred PrimeNG icon.
+// Semi-transparent backgrounds read well on both dark and light sidebars.
+.t-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+
+  i { font-size: 15px; }
+
+  .tool-item:hover & { transform: scale(1.08); }
 }
 
-/* 🔥 selected */
-.tool-item.active {
-  background: #3b82f6;
-  color: white;
+// Each type gets its own accent colour
+.t-note     { background: rgba(250, 204,  21, 0.15); i { color: #f59e0b; } }
+.t-todo     { background: rgba( 52, 211, 153, 0.15); i { color: #10b981; } }
+.t-column   { background: rgba( 96, 165, 250, 0.15); i { color: #60a5fa; } }
+.t-document { background: rgba(167, 139, 250, 0.15); i { color: #a78bfa; } }
+.t-draw     { background: rgba(251, 146,  60, 0.15); i { color: #fb923c; } }
+.t-link     { background: rgba( 34, 211, 238, 0.15); i { color: #22d3ee; } }
+.t-upload   { background: rgba(148, 163, 184, 0.15); i { color: #94a3b8; } }
+
+// Slightly higher opacity in light theme so the tint is visible against a
+// light sidebar background
+html:not(.dark-mode) {
+  .t-note     { background: rgba(250, 204,  21, 0.14); }
+  .t-todo     { background: rgba( 52, 211, 153, 0.14); }
+  .t-column   { background: rgba( 96, 165, 250, 0.14); }
+  .t-document { background: rgba(167, 139, 250, 0.14); }
+  .t-draw     { background: rgba(251, 146,  60, 0.14); }
+  .t-link     { background: rgba( 34, 211, 238, 0.14); }
+  .t-upload   { background: rgba(148, 163, 184, 0.14); }
 }
 
-.tool-item.active i {
-  color: white;
-}
-
-.sidebar-panel {
-  backdrop-filter: blur(10px);
-  background: rgba(30, 30, 30, 0.8);
-}
-
-.tool-item i {
-  font-size: 18px;
-}
-
-.tool-item.active {
-  background: #3b82f6;
-  color: white;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
-}
-
-.color-panel {
-  padding: 16px;
-  background: #2a2a2a;
-  height: 100%;
-  color: #fff;
-}
-
+// ── Colour picker ─────────────────────────────────────────────────────────────
 .color-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
-  margin-top: 10px;
+  gap: 8px;
+  padding: 2px 4px;
 }
 
 .color-item {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   cursor: pointer;
-  transition: 0.2s;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
   border: 2px solid transparent;
-}
 
-.color-item:hover {
-  transform: scale(1.1);
-  border-color: #fff;
-}
+  &:hover {
+    transform: scale(1.12);
+  }
 
-.color-item--active {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px #6366f1;
-}
-
-.tool-item--arrow {
-  letter-spacing: 0.5px;
-  font-size: 15px;
-}
-.overlay {
-    position: fixed;
-    inset: 0;
-
-    background: rgba(0,0,0,.15);
-    backdrop-filter: blur(2px);
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    z-index: 999999;
-
-    pointer-events: all;
+  &--active {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px #6366f1;
+  }
 }

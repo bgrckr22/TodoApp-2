@@ -53,8 +53,9 @@
     <div class="editor-content">
 
       <div class="header">
-        <input [(ngModel)]="doc.title" placeholder="Title..."
-          [readOnly]="isReadOnly" [style.pointer-events]="isReadOnly ? 'none' : 'auto'" />
+        <input [value]="doc.title" (input)="titleInput($any($event.target).value)"
+               placeholder="Title..."
+               [readOnly]="isReadOnly" [style.pointer-events]="isReadOnly ? 'none' : 'auto'" />
         <button class="close-btn" (click)="close()">✕</button>
       </div>
 

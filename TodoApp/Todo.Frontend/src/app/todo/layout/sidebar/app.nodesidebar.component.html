@@ -1,32 +1,68 @@
 <div class="node-sidebar">
 
-  <!-- 🧰 TOOLS -->
+  <!-- TOOLS -->
   <ng-container *ngIf="mode === 'tools'">
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Note)">📝 Note</div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Todo)">✅ Todo</div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Column)">📊 Column</div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Document)">📄 Document</div>
+
+    <p class="tools-label">Nodes</p>
+
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Note)">
+      <span class="t-icon t-note"><i class="pi pi-file"></i></span>
+      <span class="t-label">Note</span>
+    </div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Todo)">
+      <span class="t-icon t-todo"><i class="pi pi-check-square"></i></span>
+      <span class="t-label">Todo</span>
+    </div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Column)">
+      <span class="t-icon t-column"><i class="pi pi-table"></i></span>
+      <span class="t-label">Column</span>
+    </div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Document)">
+      <span class="t-icon t-document"><i class="pi pi-file-edit"></i></span>
+      <span class="t-label">Document</span>
+    </div>
+
     <div class="tool-divider"></div>
-    <div class="tool-item" (click)="openDrawingMode()">✏️ Draw</div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Link)">🔗 Link</div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Upload)">📎 Upload</div>
+
+    <p class="tools-label">Other</p>
+
+    <div class="tool-item" (click)="openDrawingMode()">
+      <span class="t-icon t-draw"><i class="pi pi-pencil"></i></span>
+      <span class="t-label">Draw</span>
+    </div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Link)">
+      <span class="t-icon t-link"><i class="pi pi-link"></i></span>
+      <span class="t-label">Link</span>
+    </div>
+    <div class="tool-item" (mousedown)="startDrag(nodeType.Upload)">
+      <span class="t-icon t-upload"><i class="pi pi-cloud-upload"></i></span>
+      <span class="t-label">Upload</span>
+    </div>
+
   </ng-container>
 
-  <!-- ⚙️ NODE SETTINGS -->
+  <!-- NODE SETTINGS -->
   <ng-container *ngIf="mode === 'settings' && selectedNode">
-    <h4>Color</h4>
+    <p class="tools-label">Color</p>
     <div class="color-grid">
-      <div class="color-item" *ngFor="let c of colors; trackBy: trackColor" [style.background]="c" (click)="setColor(c)"></div>
+      <div class="color-item"
+           *ngFor="let c of colors; trackBy: trackColor"
+           [style.background]="c"
+           (click)="setColor(c)">
+      </div>
     </div>
   </ng-container>
 
-  <!-- 🎨 EDGE SETTINGS -->
+  <!-- EDGE SETTINGS -->
   <ng-container *ngIf="mode === 'edge-settings' && selectedEdge">
-    <h4>Arrow Color</h4>
+    <p class="tools-label">Arrow Color</p>
     <div class="color-grid">
-      <div class="color-item" *ngFor="let c of colors; trackBy: trackColor" [style.background]="c"
+      <div class="color-item"
+           *ngFor="let c of colors; trackBy: trackColor"
+           [style.background]="c"
            [class.color-item--active]="selectedEdge.color === c"
-           (click)="setEdgeColor(c)"></div>
+           (click)="setEdgeColor(c)">
+      </div>
     </div>
   </ng-container>
 

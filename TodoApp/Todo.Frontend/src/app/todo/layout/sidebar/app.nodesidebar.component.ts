@@ -8,6 +8,8 @@ import { MenuItemService } from '../service/app.menuitem.service';
 import { EdgeSelectionService } from '../../edge/services/edge-selection.service';
 import { EdgeService } from '../../edge/services/edge.service';
 import { Edge } from '../../edge/model/edge';
+import { CollaborationService } from '../../board/service/collaboration.service';
+import { ProjectMemberService } from '../../member/service/project-member.service';
 
 @Component({
   selector: 'app-node-sidebar',
@@ -37,6 +39,8 @@ export class AppNodesidebarComponent implements OnDestroy {
     private sidebarService: SidebarService,
     private menuItemService: MenuItemService,
     private edgeSelectionService: EdgeSelectionService,
+    private collab: CollaborationService,
+    private memberService: ProjectMemberService,
     private cdr: ChangeDetectorRef,
   ) {
     this.subs.add(this.selectionService.selectedNode$.subscribe(node => {
@@ -66,6 +70,8 @@ export class AppNodesidebarComponent implements OnDestroy {
 
   ngOnDestroy(): void { this.subs.unsubscribe(); }
 
+  get isViewer(): boolean { return this.memberService.isViewer; }
+
   openDrawingMode() {
     this.menuItemService.triggerDrawing();
     this.sidebarService.close();
@@ -78,20 +84,32 @@ export class AppNodesidebarComponent implements OnDestroy {
     this.menuItemService.stopDrag();
   }
   startEdgeDrag() {
+    if (this.memberService.isViewer) return;
     this.menuItemService.startEdgeDrag();
   }
 
   setColor(color: string) {
-    if (!this.selectedNode) return;
+    if (!this.selectedNode || this.memberService.isViewer) return;
     this.selectedNode.color = color;
     this.selectionService.update(this.selectedNode);
     this.nodeService.updateContent({ id: this.selectedNode.id, color }).subscribe();
+    // Broadcast color change to remote users
+    this.collab.sendNodeUpdated(this.selectedNode.id, undefined, undefined, color);
   }
 
   setEdgeColor(color: string) {
-    if (!this.selectedEdge) return;
+    if (!this.selectedEdge || this.memberService.isViewer) return;
     this.selectedEdge = { ...this.selectedEdge, color };
     this.edgeSelectionService.update(this.selectedEdge.id, { color });
     this.edgeService.update({ ...this.selectedEdge, color }).subscribe();
+    // Broadcast edge color change using __edge__ prefix so remote users distinguish it from node updates
+    if (this.selectedEdge.id) {
+      this.collab.sendNodeUpdated(
+        this.selectedEdge.id as any,
+        undefined,
+        '__edge_color__' + color,
+        undefined,
+      );
+    }
   }
 }

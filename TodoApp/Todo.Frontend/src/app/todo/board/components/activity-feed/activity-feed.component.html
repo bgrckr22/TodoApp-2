@@ -1,0 +1,19 @@
+<!-- Online badge — always shown when 2+ users active -->
+<div class="party-badge"
+     *ngIf="isPartyMode"
+     [class.party-badge--activated]="justActivated"
+     [title]="onlineCount + ' users online'">
+  <span class="party-dot"></span>
+  <span>{{ onlineCount }} online</span>
+</div>
+
+<!-- Transient activity toasts — auto-fade, no persistent list -->
+<div class="feed" *ngIf="displayed.length > 0">
+  <div class="feed-item"
+       *ngFor="let a of displayed; trackBy: trackId"
+       [class.feed-item--fading]="a.fading"
+       [style.--ac]="a.color">
+    <span class="feed-icon">{{ a.icon }}</span>
+    <span class="feed-text">{{ a.text }}</span>
+  </div>
+</div>

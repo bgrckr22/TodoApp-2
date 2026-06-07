@@ -1100,6 +1100,17 @@ export class EdgeRenderer {
     this.cb.onEdgeSelect(null);
   }
 
+  /** Update edge color from a remote collaborator's color change. */
+  updateEdgeColor(edgeId: string, color: string): void {
+    const edge = this.edges.find(e => e.id === edgeId);
+    if (!edge) return;
+    edge.color = color;
+    // Re-render the edge so the new color is applied visually
+    this.removeEdgeGroup(edgeId);
+    this.mountEdge(edge);
+    this.cb.scheduleDraw();
+  }
+
   private removeEdgeGroup(edgeId: string): void {
     this.edgeGroups.get(edgeId)?.destroy();
     this.edgeGroups.delete(edgeId);
