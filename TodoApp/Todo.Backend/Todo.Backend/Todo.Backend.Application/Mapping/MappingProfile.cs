@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Features.Edge.Command.Create;
 using Todo.Backend.Application.Features.Node.Command.Create;
 using Todo.Backend.Application.Features.Node.Command.Update;
@@ -75,6 +76,9 @@ public sealed class MappingProfile : Profile
         CreateMap<Project, ProjectDto>()
             .ForMember(d => d.BoardCount, o => o.MapFrom(s => s.Boards != null ? s.Boards.Count : 0))
             .ForMember(d => d.MemberCount, o => o.Ignore())
+            .ForMember(d => d.StarCount, o => o.MapFrom(s => s.Stars != null ? s.Stars.Count : 0))
+            .ForMember(d => d.IsStarred, o => o.Ignore())
+            .ForMember(d => d.Tags, o => o.MapFrom(s => TagHelper.Parse(s.Tags)))
             .ForMember(d => d.Boards, o => o.MapFrom(s => s.Boards));
     }
 }

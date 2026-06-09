@@ -1,5 +1,6 @@
 ﻿using GenericRepository;
 using MediatR;
+using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -9,7 +10,8 @@ namespace Todo.Backend.Application.Features.Project.Command.Update
     public sealed record UpdateProjectCommand(
       Guid Id,
       string Name,
-      string? Description
+      string? Description,
+      string? Tags = null
   ) : IRequest<Result<string>>;
 
     internal sealed class UpdateProjectCommandHandler(
@@ -35,6 +37,7 @@ namespace Todo.Backend.Application.Features.Project.Command.Update
 
             project.Name = request.Name;
             project.Description = request.Description;
+            project.Tags = TagHelper.Normalize(request.Tags);
 
             projectRepository.Update(project);
 

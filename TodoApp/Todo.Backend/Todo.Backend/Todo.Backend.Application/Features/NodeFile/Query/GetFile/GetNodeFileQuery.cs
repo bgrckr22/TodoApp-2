@@ -1,4 +1,5 @@
 using MediatR;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -15,7 +16,9 @@ public sealed record NodeFileDownloadDto(
 );
 
 internal sealed class GetNodeFileQueryHandler(
-    INodeFileRepository fileRepo
+    INodeFileRepository fileRepo,
+    IProjectAccessService projectAccess,
+    IUserContext userContext
 ) : IRequestHandler<GetNodeFileQuery, Result<NodeFileDownloadDto>>
 {
     public async Task<Result<NodeFileDownloadDto>> Handle(
@@ -26,6 +29,10 @@ internal sealed class GetNodeFileQueryHandler(
             f => f.Id == request.FileId && f.IsActive, cancellationToken);
 
         if (file is null)
+            return Result<NodeFileDownloadDto>.Failure("File not found.");
+
+        var access = await projectAccess.GetAccessForNodeAsync(file.NodeId, userContext.UserId, cancellationToken);
+        if (access == ProjectAccessLevel.None)
             return Result<NodeFileDownloadDto>.Failure("File not found.");
 
         return Result<NodeFileDownloadDto>.Succeed(new NodeFileDownloadDto(

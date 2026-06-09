@@ -1,0 +1,189 @@
+<div class="feed-root">
+
+  <!-- ── Slim header + search ─────────────────────────────────────────────── -->
+  <div class="feed-topline">
+    <div>
+      <p class="topline-eyebrow">
+        <span class="eyebrow-dot"></span>
+        Keşfet
+      </p>
+      <h1 class="topline-title">Discover</h1>
+    </div>
+
+    <div class="feed-search">
+      <i class="pi pi-search"></i>
+      <input
+        type="text"
+        placeholder="Kişi, proje veya #etiket ara..."
+        [ngModel]="searchTerm"
+        (ngModelChange)="onSearchInput($event)" />
+      <button class="search-clear" *ngIf="searchTerm" aria-label="Aramayı temizle" (click)="clearSearch()">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── 2-column shell ───────────────────────────────────────────────────── -->
+  <div class="feed-shell">
+
+    <!-- LEFT/CENTER: personalized feed -->
+    <main class="feed-main">
+      <div class="feed-main-head">
+        <div class="section-label">
+          <i class="pi" [class.pi-search]="isSearching" [class.pi-bolt]="!isSearching"></i>
+          {{ isSearching ? 'Proje sonuçları' : 'Senin için' }}
+        </div>
+
+        <div class="feed-controls" *ngIf="!isSearching">
+          <button
+            class="active-tag-chip"
+            *ngIf="activeTag"
+            [attr.title]="'Filtreyi kaldır'"
+            (click)="clearTagFilter()">
+            #{{ activeTag }}
+            <i class="pi pi-times"></i>
+          </button>
+
+          <div class="sort-toggle" role="group" aria-label="Sırala">
+            <button
+              type="button"
+              [class.active]="sortBy === 'date'"
+              (click)="setSortBy('date')">
+              <i class="pi pi-calendar"></i>
+              Tarihe göre
+            </button>
+            <button
+              type="button"
+              [class.active]="sortBy === 'name'"
+              (click)="setSortBy('name')">
+              <i class="pi pi-sort-alpha-down"></i>
+              Ada göre
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="feed-list" *ngIf="!mainLoading; else feedSkeleton">
+        <div
+          class="feed-card"
+          *ngFor="let project of mainProjects; trackBy: trackProject"
+          (click)="openProject(project)">
+
+          <span class="feed-avatar" [style.background]="avatarColor(project.ownerId || project.id)">
+            {{ initial(project.ownerName) }}
+          </span>
+
+          <div class="feed-card-body">
+            <div class="feed-card-head">
+              <span class="feed-owner">{{ project.ownerName || 'Bilinmiyor' }}</span>
+              <span class="feed-sep">/</span>
+              <span class="feed-project-name">{{ project.name }}</span>
+              <span class="feed-badge" [class.public]="project.isPublic">
+                {{ project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              </span>
+
+              <button
+                class="star-btn"
+                [class.starred]="project.isStarred"
+                [attr.aria-label]="project.isStarred ? 'Yıldızı kaldır' : 'Panoya ekle'"
+                [attr.title]="project.isStarred ? 'Panodan kaldır' : 'Panoma ekle'"
+                (click)="toggleStarProject(project, $event)">
+                <i class="pi" [class.pi-star-fill]="project.isStarred" [class.pi-star]="!project.isStarred"></i>
+              </button>
+            </div>
+
+            <p class="feed-desc" *ngIf="project.description">{{ project.description }}</p>
+
+            <div class="feed-tags" *ngIf="project.tags?.length">
+              <span class="tag-chip" *ngFor="let tag of project.tags">#{{ tag }}</span>
+            </div>
+
+            <div class="feed-meta">
+              <span><i class="pi pi-th-large"></i>{{ project.boards.length || 0 }} board</span>
+              <span *ngIf="project.starCount !== undefined"><i class="pi pi-star-fill"></i>{{ project.starCount }}</span>
+              <span *ngIf="project.memberCount"><i class="pi pi-users"></i>{{ project.memberCount }}</span>
+              <span *ngIf="project.createdDate"><i class="pi pi-calendar"></i>{{ timeAgo(project.createdDate) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="feed-empty" *ngIf="mainProjects.length === 0">
+          <i class="pi" [class.pi-search]="isSearching" [class.pi-compass]="!isSearching"></i>
+          <p>{{ isSearching ? 'Eşleşen proje bulunamadı.' : 'Henüz akışında bir şey yok.' }}</p>
+          <span>{{ isSearching ? 'Farklı bir anahtar kelime ya da #etiket dene.' : 'Yandan birilerini takip ederek akışını kişiselleştirebilirsin.' }}</span>
+        </div>
+      </div>
+
+      <ng-template #feedSkeleton>
+        <div class="feed-list">
+          <div class="feed-card feed-card-skeleton" *ngFor="let _ of [0,1,2,3]"></div>
+        </div>
+      </ng-template>
+    </main>
+
+    <!-- RIGHT: discover people -->
+    <aside class="feed-people">
+      <div class="section-label">
+        <i class="pi" [class.pi-search]="isSearching" [class.pi-sparkles]="!isSearching"></i>
+        {{ isSearching ? 'Arama sonuçları' : 'Keşfedilecek kişiler' }}
+      </div>
+
+      <div class="people-list" *ngIf="!loadingPeople || isSearching">
+
+        <div class="person-row" *ngFor="let person of sidePeople; trackBy: trackUser">
+          <span class="person-avatar" [style.background]="avatarColor(person.userId)">
+            {{ initial(person.fullName || person.userName) }}
+          </span>
+
+          <div class="person-body">
+            <span class="person-name">{{ person.fullName || person.userName }}</span>
+            <span class="person-handle" *ngIf="person.userName">&#64;{{ person.userName }}</span>
+          </div>
+
+          <button
+            class="follow-btn"
+            [class.following]="person.isFollowedByMe"
+            (click)="toggleFollow(person, $event)">
+            <i class="pi" [class.pi-check]="person.isFollowedByMe" [class.pi-plus]="!person.isFollowedByMe"></i>
+            {{ person.isFollowedByMe ? 'Takiptesin' : 'Takip et' }}
+          </button>
+        </div>
+
+        <div class="people-empty" *ngIf="sidePeople.length === 0 && !searching">
+          <i class="pi" [class.pi-search]="isSearching" [class.pi-users]="!isSearching"></i>
+          <p>{{ isSearching ? 'Eşleşen kullanıcı bulunamadı.' : 'Şu anda önerilecek kimse yok.' }}</p>
+        </div>
+
+        <div class="people-loading" *ngIf="searching">
+          <i class="pi pi-spin pi-spinner"></i>
+          Aranıyor...
+        </div>
+      </div>
+
+      <div class="people-list" *ngIf="loadingPeople && !isSearching">
+        <div class="person-row person-row-skeleton" *ngFor="let _ of [0,1,2,3,4]"></div>
+      </div>
+
+      <!-- Trending tags — clicking one filters the feed (not a text search) -->
+      <ng-container *ngIf="!isSearching && trendingTags.length">
+        <div class="section-label">
+          <i class="pi pi-hashtag"></i>
+          Gündemdeki etiketler
+        </div>
+
+        <div class="trending-tags">
+          <button
+            class="trend-tag-chip"
+            *ngFor="let item of trendingTags"
+            [class.active]="activeTag === item.tag"
+            (click)="toggleTagFilter(item.tag)">
+            #{{ item.tag }}
+            <span class="trend-tag-count">{{ item.count }}</span>
+          </button>
+        </div>
+      </ng-container>
+    </aside>
+
+  </div>
+
+</div>

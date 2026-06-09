@@ -1,5 +1,6 @@
 ﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -27,17 +28,27 @@ namespace Todo.Backend.Application.Features.BoardViewport.Query.GetBy
         : IRequestHandler<GetVisibleNodesQuery, Result<List<NodeDto>>>
     {
         private readonly INodeRepository _nodeRepository;
+        private readonly IProjectAccessService _projectAccess;
+        private readonly IUserContext _userContext;
 
         public GetVisibleNodesQueryHandler(
-            INodeRepository nodeRepository)
+            INodeRepository nodeRepository,
+            IProjectAccessService projectAccess,
+            IUserContext userContext)
         {
             _nodeRepository = nodeRepository;
+            _projectAccess = projectAccess;
+            _userContext = userContext;
         }
 
         public async Task<Result<List<NodeDto>>> Handle(
      GetVisibleNodesQuery request,
      CancellationToken cancellationToken)
         {
+            var access = await _projectAccess.GetAccessForBoardAsync(request.BoardId, _userContext.UserId, cancellationToken);
+            if (access == ProjectAccessLevel.None)
+                return Result<List<NodeDto>>.Failure("Board not found.");
+
             if (request.Zoom <= 0)
             {
                 request.Zoom = 1;

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Dtos;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
@@ -23,19 +24,29 @@ namespace Todo.Backend.Application.Features.BoardViewport.Query.GetBy
     {
         private readonly INodeRepository _nodeRepository;
         private readonly IEdgeRepository _edgeRepository;
+        private readonly IProjectAccessService _projectAccess;
+        private readonly IUserContext _userContext;
 
         public GetVisibleCanvasQueryHandler(
             INodeRepository nodeRepository,
-            IEdgeRepository edgeRepository)
+            IEdgeRepository edgeRepository,
+            IProjectAccessService projectAccess,
+            IUserContext userContext)
         {
             _nodeRepository = nodeRepository;
             _edgeRepository = edgeRepository;
+            _projectAccess = projectAccess;
+            _userContext = userContext;
         }
 
         public async Task<Result<VisibleCanvasDto>> Handle(
             GetVisibleCanvasQuery request,
             CancellationToken cancellationToken)
         {
+            var access = await _projectAccess.GetAccessForBoardAsync(request.BoardId, _userContext.UserId, cancellationToken);
+            if (access == ProjectAccessLevel.None)
+                return Result<VisibleCanvasDto>.Failure("Board not found.");
+
             if (request.Zoom <= 0) request.Zoom = 1;
 
             const int PADDING = 1400;

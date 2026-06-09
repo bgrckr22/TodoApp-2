@@ -1,5 +1,6 @@
 using GenericRepository;
 using MediatR;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -23,6 +24,8 @@ public sealed record NodeFileDto(
 internal sealed class UploadNodeFileCommandHandler(
     INodeFileRepository fileRepo,
     INodeRepository     nodeRepo,
+    IProjectAccessService projectAccess,
+    IUserContext        userContext,
     IUnitOfWork         unitOfWork
 ) : IRequestHandler<UploadNodeFileCommand, Result<NodeFileDto>>
 {
@@ -38,6 +41,10 @@ internal sealed class UploadNodeFileCommandHandler(
 
         if (node is null)
             return Result<NodeFileDto>.Failure("Node not found.");
+
+        var access = await projectAccess.GetAccessForBoardAsync(node.BoardId, userContext.UserId, cancellationToken);
+        if (access < ProjectAccessLevel.Editor)
+            return Result<NodeFileDto>.Failure("You do not have permission to upload files to this node.");
 
         byte[] bytes;
         try   { bytes = Convert.FromBase64String(request.FileDataBase64); }

@@ -73,7 +73,7 @@ export class LayoutService {
     }
     projectModal: {
         type: 'project' | 'board';
-        mode: 'create' | 'edit';
+        mode: 'create' | 'edit' | 'settings';
 
         projectId?: string;
         boardId?: string;
@@ -92,6 +92,15 @@ export class LayoutService {
         this.projectModal = {
             type: 'project',
             mode: 'edit',
+            projectId: project.id,
+            data: project
+        };
+    }
+
+    openProjectSettingsModal(project: any) {
+        this.projectModal = {
+            type: 'project',
+            mode: 'settings',
             projectId: project.id,
             data: project
         };

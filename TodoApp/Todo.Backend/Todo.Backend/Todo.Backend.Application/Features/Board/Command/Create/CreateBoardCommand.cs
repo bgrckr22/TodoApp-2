@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using GenericRepository;
 using MediatR;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -15,6 +16,8 @@ using TS.Result;
     internal sealed class CreateBoardCommandHandler(
        IBoardRepository boardRepository,
        IProjectRepository projectRepository,
+       IProjectAccessService projectAccess,
+       IUserContext userContext,
        IUnitOfWork unitOfWork,
        IMapper mapper)
        : IRequestHandler<CreateBoardCommand, Result<string>>
@@ -34,6 +37,10 @@ using TS.Result;
             {
                 return Result<string>.Failure("Project not found.");
             }
+
+            var access = await projectAccess.GetAccessForProjectAsync(request.ProjectId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to create boards in this project.");
 
             Board board = mapper.Map<Board>(request);
 

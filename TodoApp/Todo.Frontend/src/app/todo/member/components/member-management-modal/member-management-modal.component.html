@@ -70,6 +70,13 @@
         </div>
         <div class="mm-empty" *ngIf="acceptedMembers.length === 0">No accepted members yet</div>
       </div>
+
+      <div class="mm-leave-row" *ngIf="canLeaveProject">
+        <button class="mm-leave-btn" (click)="leaveProject()">
+          <i class="pi pi-sign-out"></i>
+          Leave Project
+        </button>
+      </div>
     </ng-container>
 
     <!-- ── Sent invitations tab ────────────────── -->

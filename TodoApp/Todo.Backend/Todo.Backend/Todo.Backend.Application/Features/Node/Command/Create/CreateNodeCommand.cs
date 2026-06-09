@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using GenericRepository;
 using MediatR;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -29,6 +30,8 @@ namespace Todo.Backend.Application.Features.Node.Command.Create
     internal sealed class CreateNodeCommandHandler(
        INodeRepository nodeRepository,
        IBoardRepository boardRepository,
+       IProjectAccessService projectAccess,
+       IUserContext userContext,
        IUnitOfWork unitOfWork,
        IMapper mapper)
        : IRequestHandler<CreateNodeCommand, Result<string>>
@@ -48,6 +51,10 @@ namespace Todo.Backend.Application.Features.Node.Command.Create
             {
                 return Result<string>.Failure("Board not found.");
             }
+
+            var access = await projectAccess.GetAccessForBoardAsync(request.BoardId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to create nodes on this board.");
 
             Domain.Entities.Node node = mapper.Map<Domain.Entities.Node>(request);
 

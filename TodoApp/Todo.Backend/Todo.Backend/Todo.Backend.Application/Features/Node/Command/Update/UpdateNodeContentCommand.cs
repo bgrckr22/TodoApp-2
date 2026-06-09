@@ -2,6 +2,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Todo.Backend.Application.Common.Helpers;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -17,6 +18,8 @@ namespace Todo.Backend.Application.Features.Node.Command.Update
 
     public sealed class UpdateNodeContentCommandHandler(
     INodeRepository nodeRepository,
+    IProjectAccessService projectAccess,
+    IUserContext userContext,
     IUnitOfWork unitOfWork
 ) : IRequestHandler<UpdateNodeContentCommand, Result<string>>
     {
@@ -28,6 +31,10 @@ namespace Todo.Backend.Application.Features.Node.Command.Update
 
             if (node is null)
                 return Result<string>.Failure("Node not found");
+
+            var access = await projectAccess.GetAccessForBoardAsync(node.BoardId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to modify this node.");
 
             UpdateHelper.SetIfNotNull(request.Title, v => node.Title = v);
             UpdateHelper.SetIfNotNull(request.Content, v => node.Content = v);

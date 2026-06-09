@@ -1,4 +1,5 @@
 using Todo.Backend.WebAPI.Hubs;
+using Todo.Backend.WebAPI.Json;
 using DefaultCorsPolicyNugetPackage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -43,7 +44,13 @@ builder.Services.AddExceptionHandler<ExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddHttpClient();
-builder.Services.AddControllers().AddOData(action =>
+builder.Services.AddControllers()
+    .AddJsonOptions(opt =>
+    {
+        opt.JsonSerializerOptions.Converters.Add(new UtcDateTimeConverter());
+        opt.JsonSerializerOptions.Converters.Add(new UtcNullableDateTimeConverter());
+    })
+    .AddOData(action =>
 {
     action.EnableQueryFeatures();
 });

@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Dtos;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -14,6 +15,8 @@ namespace Todo.Backend.Application.Features.Board.Query.GetBy
        IBoardRepository boardRepository,
        INodeRepository nodeRepository,
        IEdgeRepository edgeRepository,
+       IProjectAccessService projectAccess,
+       IUserContext userContext,
        IMapper mapper
    ) : IRequestHandler<GetBoardSpaceQuery, Result<BoardSpaceDto>>
     {
@@ -26,6 +29,10 @@ namespace Todo.Backend.Application.Features.Board.Query.GetBy
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (board == null)
+                return Result<BoardSpaceDto>.Failure("Board not found.");
+
+            var access = await projectAccess.GetAccessForProjectAsync(board.ProjectId, userContext.UserId, cancellationToken);
+            if (access == ProjectAccessLevel.None)
                 return Result<BoardSpaceDto>.Failure("Board not found.");
 
             var nodes = await nodeRepository

@@ -51,6 +51,10 @@
 
         <!-- Actions -->
         <div class="pd-section">
+          <button class="pd-item" (click)="goToProfile()">
+            <i class="pi pi-id-card"></i>
+            <span>Profilim</span>
+          </button>
           <button class="pd-item" *ngIf="activeBoardProjectId" (click)="openMemberModal('members')">
             <i class="pi pi-users"></i>
             <span>Manage Members</span>

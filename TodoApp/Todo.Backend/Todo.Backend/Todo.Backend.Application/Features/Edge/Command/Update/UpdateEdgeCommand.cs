@@ -1,6 +1,7 @@
 ﻿using GenericRepository;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -28,6 +29,8 @@ namespace Todo.Backend.Application.Features.Edge.Command.Update
 
     public sealed class UpdateEdgeCommandHandler(
        IEdgeRepository edgeRepository,
+       IProjectAccessService projectAccess,
+       IUserContext userContext,
        IUnitOfWork unitOfWork
    ) : IRequestHandler<UpdateEdgeCommand, Result<string>>
     {
@@ -41,6 +44,10 @@ namespace Todo.Backend.Application.Features.Edge.Command.Update
 
             if (edge is null)
                 return Result<string>.Failure("Edge not found");
+
+            var access = await projectAccess.GetAccessForBoardAsync(edge.BoardId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to modify this edge.");
 
             // Endpoint data: only update when explicitly flagged
             // (null can mean "not sent" or "intentionally floating" — flag disambiguates)

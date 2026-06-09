@@ -1,6 +1,7 @@
 ﻿using GenericRepository;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -19,6 +20,8 @@ namespace Todo.Backend.Application.Features.Node.Command.Move
     {
         public sealed class MoveNodeCommandHandler(
             INodeRepository nodeRepository,
+            IProjectAccessService projectAccess,
+            IUserContext userContext,
             IUnitOfWork unitOfWork
         ) : IRequestHandler<MoveNodeCommand, Result<string>>
         {
@@ -30,6 +33,10 @@ namespace Todo.Backend.Application.Features.Node.Command.Move
 
                 if (node is null)
                     return Result<string>.Failure("Node not found");
+
+                var access = await projectAccess.GetAccessForBoardAsync(node.BoardId, userContext.UserId, cancellationToken);
+                if (access < ProjectAccessLevel.Editor)
+                    return Result<string>.Failure("You do not have permission to move this node.");
 
                 var oldParentId = node.ParentId;
 

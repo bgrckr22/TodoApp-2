@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -10,13 +11,19 @@ public sealed record NodeBoundsDto(double MinX, double MinY, double MaxX, double
 public sealed record GetNodeBoundsQuery(Guid BoardId) : IRequest<Result<NodeBoundsDto>>;
 
 internal sealed class GetNodeBoundsQueryHandler(
-    INodeRepository nodeRepository
+    INodeRepository nodeRepository,
+    IProjectAccessService projectAccess,
+    IUserContext userContext
 ) : IRequestHandler<GetNodeBoundsQuery, Result<NodeBoundsDto>>
 {
     public async Task<Result<NodeBoundsDto>> Handle(
         GetNodeBoundsQuery request,
         CancellationToken cancellationToken)
     {
+        var access = await projectAccess.GetAccessForBoardAsync(request.BoardId, userContext.UserId, cancellationToken);
+        if (access == ProjectAccessLevel.None)
+            return Result<NodeBoundsDto>.Failure("Board not found.");
+
         var positions = await nodeRepository
             .GetAll()
             .Where(n => n.BoardId == request.BoardId && n.IsActive && n.ParentId == null)

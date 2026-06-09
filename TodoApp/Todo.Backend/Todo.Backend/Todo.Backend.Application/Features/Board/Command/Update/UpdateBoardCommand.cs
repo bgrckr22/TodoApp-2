@@ -1,6 +1,7 @@
 using GenericRepository;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -14,6 +15,8 @@ namespace Todo.Backend.Application.Features.Board.Command.Update
 
     internal sealed class UpdateBoardCommandHandler(
         IBoardRepository boardRepository,
+        IProjectAccessService projectAccess,
+        IUserContext userContext,
         IUnitOfWork unitOfWork
     ) : IRequestHandler<UpdateBoardCommand, Result<string>>
     {
@@ -25,6 +28,10 @@ namespace Todo.Backend.Application.Features.Board.Command.Update
 
             if (board is null)
                 return Result<string>.Failure("Board not found.");
+
+            var access = await projectAccess.GetAccessForProjectAsync(board.ProjectId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to modify this board.");
 
             board.Name = request.Name;
 

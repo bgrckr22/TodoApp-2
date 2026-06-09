@@ -79,6 +79,21 @@ export class MemberManagementModalComponent implements OnInit, OnChanges, OnDest
     return this.members.filter(m => m.status === InvitationStatus.Accepted);
   }
 
+  /** Current user can leave on their own — anyone but the owner ("sadece kendini"). */
+  get canLeaveProject(): boolean {
+    if (!this.currentUserId) return false;
+    const me = this.acceptedMembers.find(m => m.userId === this.currentUserId);
+    return !!me && me.role !== ProjectRole.Owner;
+  }
+
+  leaveProject(): void {
+    if (!this.currentUserId || !this.canLeaveProject) return;
+    this.memberService.remove(this.projectId, this.currentUserId).subscribe(() => {
+      this.projectService.loadProjects().subscribe();
+      this.close.emit();
+    });
+  }
+
   get pendingMembers(): ProjectMember[] {
     return this.members.filter(m => m.status === InvitationStatus.Pending);
   }

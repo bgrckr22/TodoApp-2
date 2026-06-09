@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using System.Collections.Concurrent;
+using Todo.Backend.Application.Common.Interfaces;
 
 namespace Todo.Backend.WebAPI.Hubs;
 
@@ -10,7 +11,7 @@ namespace Todo.Backend.WebAPI.Hubs;
 /// calls — cleaned up on disconnect.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Bearer")]
-public sealed class BoardHub : Hub
+public sealed class BoardHub(IProjectAccessService projectAccess) : Hub
 {
     // connectionId → boardIds joined in this connection
     private static readonly ConcurrentDictionary<string, HashSet<string>> _connBoards = new();
@@ -25,11 +26,19 @@ public sealed class BoardHub : Hub
 
     public async Task JoinBoard(string boardId)
     {
+        var (userId, userName) = GetCaller();
+
+        if (!Guid.TryParse(boardId, out var boardGuid) || !Guid.TryParse(userId, out var userGuid))
+            throw new HubException("Invalid board.");
+
+        var access = await projectAccess.GetAccessForBoardAsync(boardGuid, userGuid, Context.ConnectionAborted);
+        if (access == ProjectAccessLevel.None)
+            throw new HubException("You do not have access to this board.");
+
         await Groups.AddToGroupAsync(Context.ConnectionId, boardId);
         _connBoards.AddOrUpdate(Context.ConnectionId, _ => [boardId],
             (_, s) => { s.Add(boardId); return s; });
 
-        var (userId, userName) = GetCaller();
         var members = _boardMembers.GetOrAdd(boardId, _ => new());
 
         // Already registered — don't double-count, just rejoin the SignalR group

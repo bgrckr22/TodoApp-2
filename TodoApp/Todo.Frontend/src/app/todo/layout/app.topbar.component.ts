@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LayoutService } from './service/app.layout.service';
 import { AuthService } from '../service/auth.service';
@@ -35,6 +36,7 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
         public memberService: ProjectMemberService,
         private projectService: ProjectService,
         private decodeService: DecodeService,
+        private router: Router,
         private cdr: ChangeDetectorRef,
     ) {}
 
@@ -49,25 +51,42 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
             this.memberService.clearMembers();
 
             if (!active?.boardId) { this.activeBoardProjectId = null; this.cdr.markForCheck(); return; }
-            const project = this.projectService.projects.find(p =>
+
+            let project = this.projectService.projects.find(p =>
                 (p.boards ?? []).some(b => b.id === active.boardId));
+
+            // Not one of "my" projects — could be a public project opened from Discover/feed
+            // (the viewer is just a guest). Fall back to the project handed over by the feed
+            // so the topbar still shows correct info instead of stale data from the last board.
+            const guest = !project;
+            if (guest) {
+                const ext = this.projectService.externalProject;
+                if (ext && (ext.boards ?? []).some(b => b.id === active.boardId)) project = ext;
+            } else {
+                this.projectService.setExternalProject(null);
+            }
+
             this.activeBoardProjectId = project?.id ?? null;
 
             if (project) {
                 const myId = this.decodeService.getUserId();
-                // Owner: not in members list
+
                 if (project.ownerId === myId) {
+                    // Owner: not in members list
                     this.memberService.setMyRole('owner');
-                }
-                this.memberService.loadMembers(project.id).subscribe({
-                    next: () => {
-                        if (project.ownerId !== myId) {
+                    this.memberService.loadMembers(project.id).subscribe();
+                } else if (guest) {
+                    // Public project we don't belong to — backend grants read-only Viewer access.
+                    this.memberService.setMyRole(ProjectRole.Viewer);
+                } else {
+                    this.memberService.loadMembers(project.id).subscribe({
+                        next: () => {
                             const me = this.memberService.members.find(
                                 m => m.userId === myId && m.status === InvitationStatus.Accepted);
                             this.memberService.setMyRole(me?.role ?? null);
-                        }
-                    },
-                });
+                        },
+                    });
+                }
             }
             this.cdr.markForCheck();
         }));
@@ -94,8 +113,17 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
         if (this.profileMenuOpen) { this.profileMenuOpen = false; this.cdr.markForCheck(); }
     }
 
+    goToProfile(): void {
+        const username = this.decodeService.getUserName();
+        if (!username) return;
+        this.profileMenuOpen = false;
+        this.cdr.markForCheck();
+        this.router.navigate(['/u', username]);
+    }
+
     logout(): void {
         this.memberService.resetAll();
+        this.projectService.reset();
         this.profileMenuOpen = false;
         this.authService.logout();
     }

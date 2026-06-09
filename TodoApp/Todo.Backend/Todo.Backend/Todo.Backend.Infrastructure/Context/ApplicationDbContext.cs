@@ -23,6 +23,8 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<ProjectMembership> ProjectMemberships { get; set; }
     public DbSet<TodoItem> TodoItems { get; set; }
     public DbSet<NodeFile> NodeFiles { get; set; }
+    public DbSet<UserFollow> UserFollows { get; set; }
+    public DbSet<ProjectStar> ProjectStars { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder builder)

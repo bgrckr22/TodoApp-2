@@ -1,5 +1,6 @@
 using GenericRepository;
 using MediatR;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -9,6 +10,8 @@ public sealed record DeleteNodeFileCommand(Guid FileId) : IRequest<Result<string
 
 internal sealed class DeleteNodeFileCommandHandler(
     INodeFileRepository fileRepo,
+    IProjectAccessService projectAccess,
+    IUserContext        userContext,
     IUnitOfWork         unitOfWork
 ) : IRequestHandler<DeleteNodeFileCommand, Result<string>>
 {
@@ -21,6 +24,10 @@ internal sealed class DeleteNodeFileCommandHandler(
 
         if (file is null)
             return Result<string>.Failure("File not found.");
+
+        var access = await projectAccess.GetAccessForNodeAsync(file.NodeId, userContext.UserId, cancellationToken);
+        if (access < ProjectAccessLevel.Editor)
+            return Result<string>.Failure("You do not have permission to delete this file.");
 
         file.IsActive = false;
         await unitOfWork.SaveChangesAsync(cancellationToken);

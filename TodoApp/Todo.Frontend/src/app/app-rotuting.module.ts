@@ -27,6 +27,21 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                         ],
                     },
                     {
+                        path: 'feed',
+                        canActivate: [AuthGuard],
+                        children: [
+                            {
+                                path: '',
+                                loadChildren: () => import('./todo/feed/feed.module').then(m => m.FeedModule),
+                            },
+                        ],
+                    },
+                    {
+                        path: 'u',
+                        canActivate: [AuthGuard],
+                        loadChildren: () => import('./todo/profile/profile.module').then(m => m.ProfileModule),
+                    },
+                    {
                         path: 'todo',
                         canActivate: [AuthGuard],
                         children: [

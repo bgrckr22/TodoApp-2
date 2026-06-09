@@ -5,6 +5,7 @@
     public string? Description { get; set; }
     public string? CoverImageUrl { get; set; }
     public bool IsPublic { get; set; }
+    public List<string> Tags { get; set; } = new();
 
     public Guid OwnerId { get; set; }
     public string OwnerName { get; set; } = default!;
@@ -12,6 +13,8 @@
     public DateTime CreatedDate { get; set; }
     public int BoardCount { get; set; }
     public int MemberCount { get; set; }
+    public int StarCount { get; set; }
+    public bool IsStarred { get; set; }
     public List<BoardDto> Boards { get; set; } = new();
 
 }

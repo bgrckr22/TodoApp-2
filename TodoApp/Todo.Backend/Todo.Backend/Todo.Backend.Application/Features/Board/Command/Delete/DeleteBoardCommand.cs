@@ -1,6 +1,7 @@
 using GenericRepository;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -10,6 +11,8 @@ namespace Todo.Backend.Application.Features.Board.Command.Delete
 
     internal sealed class DeleteBoardCommandHandler(
         IBoardRepository boardRepository,
+        IProjectAccessService projectAccess,
+        IUserContext userContext,
         IUnitOfWork unitOfWork
     ) : IRequestHandler<DeleteBoardCommand, Result<string>>
     {
@@ -21,6 +24,10 @@ namespace Todo.Backend.Application.Features.Board.Command.Delete
 
             if (board is null)
                 return Result<string>.Failure("Board not found.");
+
+            var access = await projectAccess.GetAccessForProjectAsync(board.ProjectId, userContext.UserId, cancellationToken);
+            if (access < ProjectAccessLevel.Editor)
+                return Result<string>.Failure("You do not have permission to delete this board.");
 
             board.IsActive = false;
 

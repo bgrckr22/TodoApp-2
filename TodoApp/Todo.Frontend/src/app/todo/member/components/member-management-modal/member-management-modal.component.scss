@@ -180,6 +180,22 @@
   color: #4b5563; font-size: 14px;
 }
 
+.mm-leave-row {
+  display: flex; justify-content: flex-end;
+  padding: 12px 24px 20px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+.mm-leave-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 10px;
+  border: 1px solid rgba(248,113,113,0.3);
+  background: rgba(248,113,113,0.08); color: #f87171;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+  &:hover { background: rgba(248,113,113,0.16); color: #fca5a5; }
+}
+
 /* Light theme */
 html:not(.dark-mode) .mm-modal {
   background: #ffffff;
@@ -199,3 +215,4 @@ html:not(.dark-mode) .mm-name { color: #111827; }
 html:not(.dark-mode) .mm-invitation { border-bottom-color: #f1f5f9; }
 html:not(.dark-mode) .mm-inv-info strong { color: #111827; }
 html:not(.dark-mode) .mm-decline-btn { background: #f3f4f6; }
+html:not(.dark-mode) .mm-leave-row { border-top-color: #f1f5f9; }

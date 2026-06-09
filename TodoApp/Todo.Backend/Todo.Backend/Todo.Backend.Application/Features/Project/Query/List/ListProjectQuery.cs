@@ -1,7 +1,10 @@
 ﻿using AutoMapper;
 using MediatR;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
+using Todo.Backend.Domain.Entities;
 using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -14,6 +17,8 @@ namespace Todo.Backend.Application.Features.Project.Query.List
     public sealed class ListProjectQueryHandler(
         IProjectRepository projectRepository,
         IProjectMembershipRepository membershipRepository,
+        IProjectStarRepository starRepository,
+        UserManager<AppUser> userManager,
         IMapper mapper,
         IUserContext userContext)
         : IRequestHandler<ListProjectQuery, Result<List<ProjectDto>>>
@@ -38,14 +43,30 @@ namespace Todo.Backend.Application.Features.Project.Query.List
 
             var projects = await projectRepository
                 .GetAll()
-                .Include(p => p.Boards)
+                .Include(p => p.Boards!.Where(b => b.IsActive))
+                .Include(p => p.Members)
                 .Where(p =>
                     p.IsActive &&
                     (p.OwnerId == userId || memberProjectIds.Contains(p.Id)))
                 .OrderByDescending(p => p.CreatedDate)
                 .ToListAsync(cancellationToken);
 
+            var starredProjectIds = (await starRepository
+                .GetAll()
+                .Where(s => s.UserId == userId && s.IsActive)
+                .Select(s => s.ProjectId)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
             var dtoList = mapper.Map<List<ProjectDto>>(projects);
+            foreach (var dto in dtoList)
+            {
+                dto.IsStarred = starredProjectIds.Contains(dto.Id);
+                dto.MemberCount = projects.First(p => p.Id == dto.Id).Members?
+                    .Count(m => m.Status == Domain.Enums.InvitationStatus.Accepted && m.IsActive) ?? 0;
+            }
+
+            await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);
 
             return Result<List<ProjectDto>>.Succeed(dtoList);
         }

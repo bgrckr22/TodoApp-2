@@ -1,85 +1,371 @@
 <div class="dash-root">
 
-  <!-- ── Hero banner ──────────────────────────────────────────────────────── -->
-  <div class="dash-hero">
-    <div class="hero-bg">
-      <div class="hero-star s1"></div>
-      <div class="hero-star s2"></div>
-      <div class="hero-star s3"></div>
-      <div class="hero-star s4"></div>
-      <div class="hero-star s5"></div>
-      <div class="hero-orb"></div>
-    </div>
-    <div class="hero-content">
-      <p class="hero-eyebrow">
+  <!-- ── Slim header ──────────────────────────────────────────────────────── -->
+  <div class="dash-topline">
+    <div>
+      <p class="topline-eyebrow">
         <span class="eyebrow-dot"></span>
         Projeleriniz
       </p>
-      <h1 class="hero-title">Mission Control</h1>
+      <h1 class="topline-title">Mission Control</h1>
     </div>
-    <div class="hero-stat" *ngIf="cards.length">
-      <span class="stat-number">{{ cards.length }}</span>
-      <span class="stat-label">aktif proje</span>
+    <div class="topline-actions">
+      <button class="btn-feed-link" (click)="goToFeed($event)">
+        <i class="pi pi-compass"></i>
+        Keşfet
+      </button>
+
+      <div class="topline-stat" *ngIf="cards.length">
+        <b>{{ cards.length }}</b> aktif proje
+      </div>
     </div>
   </div>
 
-  <!-- ── Project grid ─────────────────────────────────────────────────────── -->
-  <div class="dash-grid">
-    <div
-      *ngFor="let card of cards; trackBy: trackCard; let ci = index"
-      class="project-card"
-      [class]="'card-accent-' + (ci % 5)"
-      (click)="openBoard(card, $event)">
+  <!-- ── 3-column shell ───────────────────────────────────────────────────── -->
+  <div class="dash-shell">
 
-      <!-- Space viewport -->
-      <div class="card-space">
-        <div class="stars stars-far"></div>
-        <div class="stars stars-near"></div>
-        <div class="nebula"></div>
+    <!-- LEFT: project list -->
+    <aside class="dash-projects">
+      <div class="panel-head">
+        <span><i class="pi pi-folder"></i>Projects</span>
+        <span class="panel-head-actions">
+          <span class="panel-count" *ngIf="projectListTab === 'mine' && cards.length">{{ cards.length }}</span>
+          <span class="panel-count" *ngIf="projectListTab === 'starred' && starredProjects.length">{{ starredProjects.length }}</span>
+          <button class="btn-new-project" aria-label="New project" (click)="layoutService.openCreateProjectModal()">
+            <i class="pi pi-plus"></i>
+          </button>
+        </span>
+      </div>
 
+      <div class="panel-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          [class.active]="projectListTab === 'mine'"
+          (click)="setProjectListTab('mine')">
+          <i class="pi pi-folder"></i>
+          Projelerin
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.active]="projectListTab === 'starred'"
+          (click)="setProjectListTab('starred')">
+          <i class="pi pi-star-fill"></i>
+          Yıldızladıkların
+        </button>
+      </div>
+
+      <!-- TAB: your own projects -->
+      <div class="project-list" *ngIf="projectListTab === 'mine'">
         <div
-          *ngFor="let sym of card.symbols"
-          [class]="'space-symbol drift-' + sym.animIndex"
-          [style.left]="sym.pos.left"
-          [style.top]="sym.pos.top"
-          [style.--clr]="sym.color"
-          [style.--dur]="sym.animDuration"
-          [style.--del]="sym.animDelay">
-          <i class="pi" [class]="sym.icon"></i>
-          <span class="sym-count">{{ sym.count }}</span>
+          *ngFor="let card of cards; trackBy: trackCard"
+          class="project-row"
+          [class.active]="selected?.project?.id === card.project.id"
+          (click)="selectProject(card)">
+
+          <span class="row-avatar">{{ initial(card.project.name) }}</span>
+
+          <div class="row-body">
+            <div class="row-main">
+              <span class="row-name">{{ card.project.name }}</span>
+              <span class="row-badge" [class.public]="card.project.isPublic">
+                {{ card.project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              </span>
+            </div>
+
+            <div class="row-meta">
+              <span>
+                <i class="pi pi-th-large"></i>
+                {{ card.project.boards.length || 0 }} board
+              </span>
+              <span *ngIf="card.project.memberCount">
+                <i class="pi pi-users"></i>
+                {{ card.project.memberCount }} üye
+              </span>
+              <span *ngIf="card.project.starCount">
+                <i class="pi pi-star-fill"></i>
+                {{ card.project.starCount }}
+              </span>
+            </div>
+
+            <div class="row-pills" *ngIf="card.project.tags && card.project.tags.length">
+              <span class="row-pill" *ngFor="let tag of card.project.tags.slice(0, 3)">
+                #{{ tag }}
+              </span>
+              <span class="row-pill row-pill-more" *ngIf="card.project.tags.length > 3">
+                +{{ card.project.tags.length - 3 }}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div *ngIf="card.loading" class="space-loading">
-          <span></span><span></span><span></span>
+        <div *ngIf="cards.length === 0" class="dash-empty-mini">
+          <i class="pi pi-inbox"></i>
+          <p>Henüz proje yok</p>
         </div>
       </div>
 
-      <!-- Card info -->
-      <div class="card-info">
-        <div class="card-name">{{ card.project.name }}</div>
-        <div class="card-desc" *ngIf="card.project.description">
-          {{ card.project.description }}
+      <!-- TAB: projects you starred — selecting one shows it in the same detail view as your own projects, in read-only "guest" mode -->
+      <div class="project-list" *ngIf="projectListTab === 'starred'">
+        <div
+          *ngFor="let project of starredProjects; trackBy: trackStarred"
+          class="project-row project-row-starred"
+          [class.active]="selectedIsForeign && selected?.project?.id === project.id"
+          (click)="selectStarredProject(project, $event)">
+
+          <span class="row-avatar">{{ initial(project.name) }}</span>
+
+          <div class="row-body">
+            <div class="row-main">
+              <span class="row-name">{{ project.name }}</span>
+              <span class="row-badge" [class.public]="project.isPublic">
+                {{ project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              </span>
+            </div>
+
+            <div class="row-meta">
+              <span class="row-owner">{{ project.ownerName || 'Bilinmiyor' }}</span>
+              <span>
+                <i class="pi pi-th-large"></i>
+                {{ project.boards.length || 0 }} board
+              </span>
+              <span *ngIf="project.starCount !== undefined">
+                <i class="pi pi-star-fill"></i>
+                {{ project.starCount }}
+              </span>
+            </div>
+
+            <div class="row-pills" *ngIf="project.tags && project.tags.length">
+              <span class="row-pill" *ngFor="let tag of project.tags.slice(0, 3)">
+                #{{ tag }}
+              </span>
+              <span class="row-pill row-pill-more" *ngIf="project.tags.length > 3">
+                +{{ project.tags.length - 3 }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            class="row-unstar-btn"
+            aria-label="Yıldızı kaldır"
+            title="Yıldızı kaldır"
+            (click)="unstarProject(project, $event)">
+            <i class="pi pi-star-fill"></i>
+          </button>
         </div>
-        <div class="card-meta">
-          <span>
-            <i class="pi pi-th-large"></i>
-            {{ card.project.boards.length || 0 }}
-            {{ card.project.boards.length === 1 ? 'board' : 'boards' }}
-          </span>
-          <span *ngIf="!card.loading">
-            <i class="pi pi-circle-fill" style="font-size:5px;vertical-align:middle"></i>
-            {{ card.totalNodes }} node
-          </span>
+
+        <div *ngIf="!loadingStarred && starredProjects.length === 0" class="dash-empty-mini">
+          <i class="pi pi-star"></i>
+          <p>Henüz hiç proje yıldızlamadın</p>
         </div>
-        <div class="card-open"><i class="pi pi-arrow-right"></i></div>
+
+        <div *ngIf="loadingStarred" class="dash-empty-mini">
+          <i class="pi pi-spin pi-spinner"></i>
+          <p>Yükleniyor...</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: selected project — space view + boards -->
+    <ng-container *ngIf="selected as card; else noSelection">
+      <main class="dash-detail">
+
+        <div class="detail-head">
+          <div class="detail-title-row">
+            <div class="detail-title-main">
+              <h1>{{ card.project.name }}</h1>
+              <span class="visibility-badge" [class.public]="card.project.isPublic">
+                {{ card.project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              </span>
+            </div>
+
+            <span class="foreign-owner-badge" *ngIf="selectedIsForeign">
+              <i class="pi pi-star-fill"></i>
+              {{ card.project.ownerName || 'Bilinmiyor' }} tarafından
+            </span>
+
+            <ng-container *ngIf="!selectedIsForeign">
+              <button class="btn-icon-ghost" aria-label="Project settings"
+                (click)="$event.stopPropagation(); layoutService.openProjectSettingsModal(card.project)">
+                <i class="pi pi-cog"></i>
+              </button>
+
+              <button class="btn-new-board" (click)="newBoard(card, $event)">
+                <i class="pi pi-plus"></i>
+                New Board
+              </button>
+            </ng-container>
+          </div>
+
+          <p class="detail-desc" *ngIf="card.project.description">{{ card.project.description }}</p>
+
+          <div class="detail-meta">
+            <span>
+              <i class="pi pi-th-large"></i>
+              {{ card.project.boards.length || 0 }} {{ card.project.boards.length === 1 ? 'board' : 'boards' }}
+            </span>
+            <span *ngIf="!card.loading">
+              <i class="pi pi-circle-fill" style="font-size:5px"></i>
+              {{ card.totalNodes }} node
+            </span>
+            <span *ngIf="card.project.memberCount">
+              <i class="pi pi-users"></i>
+              {{ card.project.memberCount }} üye
+            </span>
+            <span *ngIf="card.project.createdDate">
+              <i class="pi pi-calendar"></i>
+              {{ timeAgo(card.project.createdDate) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Board tiles — each one a miniature "uzay" viewport, as many as there are boards. This replaces the single large aggregate space view: per Emre's request, the center shows N small space-views (one per board) instead of one big one. -->
+        <div class="detail-boards">
+          <div class="section-label"><i class="pi pi-table"></i>Boards</div>
+          <div class="board-grid">
+            <div
+              *ngFor="let board of card.project.boards; trackBy: trackBoard; let bi = index"
+              class="board-space-tile"
+              [class]="'tile-accent-' + (bi % 6)"
+              (click)="openBoard(card, board, $event)">
+
+              <!-- The whole tile IS the mini "uzay" — same star/nebula/glowing-symbol language as the big viewport, just scaled down, with that board's own real content stats -->
+              <div class="tile-stars"></div>
+              <div class="tile-nebula"></div>
+
+              <div
+                *ngFor="let sym of getBoardSymbols(board.id)"
+                [class]="'mini-symbol mini-drift-' + (sym.animIndex % 4)"
+                [style.left]="sym.pos.left"
+                [style.top]="sym.pos.top"
+                [style.--clr]="sym.color"
+                [style.--dur]="sym.animDuration"
+                [style.--del]="sym.animDelay">
+                <i class="pi" [class]="sym.icon"></i>
+                <span class="mini-count">{{ sym.count }}</span>
+              </div>
+
+
+              <!-- Name overlaid as a soft caption on the space view, not a separate info card -->
+              <div class="tile-caption">
+                <span class="tile-name">{{ board.name }}</span>
+                <span class="tile-sub">
+                  <ng-container *ngIf="getBoardNodeTotal(board.id) !== undefined">{{ getBoardNodeTotal(board.id) }} node</ng-container>
+                  <ng-container *ngIf="getBoardNodeTotal(board.id) !== undefined && board.createdDate"> · </ng-container>
+                  <ng-container *ngIf="board.createdDate">{{ timeAgo(board.createdDate) }}</ng-container>
+                </span>
+              </div>
+
+              <button class="tile-menu-btn" *ngIf="!selectedIsForeign" [class.menu-open]="openedTileMenuId === board.id"
+                aria-label="Board options"
+                (click)="toggleTileMenu(board, card.project.id, $event)">
+                <i class="pi pi-ellipsis-v"></i>
+              </button>
+            </div>
+
+            <div class="board-space-tile board-tile-add" *ngIf="!selectedIsForeign" (click)="newBoard(card, $event)">
+              <i class="pi pi-plus"></i>
+              <span>New board</span>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </ng-container>
+
+    <ng-template #noSelection>
+      <main class="dash-detail dash-detail-empty">
+        <i class="pi pi-globe"></i>
+        <p>Henüz hiç proje yok.</p>
+      </main>
+    </ng-template>
+
+    <!-- RIGHT: real-data info panel -->
+    <aside class="dash-info" *ngIf="selected as card">
+
+      <div class="info-section">
+        <div class="section-label">Sahip</div>
+        <div class="owner-row">
+          <span class="owner-avatar">{{ initial(card.project.ownerName) }}</span>
+          <span class="owner-name">{{ card.project.ownerName || 'Bilinmiyor' }}</span>
+        </div>
       </div>
 
-    </div>
+      <div class="info-section" *ngIf="members.length">
+        <div class="section-label">
+          Takım
+          <button class="section-label-action" (click)="openMembersModal('members')">Yönet</button>
+        </div>
+        <div class="member-list">
+          <div class="member-row" *ngFor="let m of visibleMembers; trackBy: trackMember">
+            <span class="member-avatar">{{ initial(m.fullName || m.userName) }}</span>
+            <span class="member-name">{{ m.fullName || m.userName }}</span>
+            <span class="member-role" [style.--role-clr]="roleColor(m.role)">{{ roleLabel(m.role) }}</span>
+          </div>
 
-    <div *ngIf="cards.length === 0" class="dash-empty">
-      <i class="pi pi-globe"></i>
-      <p>Henüz hiç proje yok.</p>
-    </div>
+          <button class="member-row member-row-more" *ngIf="hiddenMemberCount > 0" (click)="openMembersModal('members')">
+            <span class="member-avatar member-avatar-more">+{{ hiddenMemberCount }}</span>
+            <span class="member-name">{{ hiddenMemberCount }} kişi daha</span>
+            <i class="pi pi-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="info-section" *ngIf="card.project.createdDate">
+        <div class="section-label">Oluşturulma</div>
+        <div class="info-row">
+          <i class="pi pi-calendar"></i>
+          {{ timeAgo(card.project.createdDate) }}
+        </div>
+      </div>
+
+      <div class="info-section">
+        <div class="section-label">İstatistikler</div>
+        <div class="stat-row">
+          <span>Board sayısı</span>
+          <span>{{ card.project.boards.length || 0 }}</span>
+        </div>
+        <div class="stat-row" *ngIf="!card.loading">
+          <span>Toplam node</span>
+          <span>{{ card.totalNodes }}</span>
+        </div>
+        <div class="stat-row" *ngIf="card.project.memberCount !== undefined">
+          <span>Üyeler</span>
+          <span>{{ card.project.memberCount }}</span>
+        </div>
+        <div class="stat-row" *ngIf="card.project.starCount !== undefined">
+          <span>Yıldızlar</span>
+          <span>{{ card.project.starCount }}</span>
+        </div>
+      </div>
+
+    </aside>
+
   </div>
 
 </div>
+
+<!-- Board tile context menu — rendered at root to avoid clipping by tile overflow -->
+<div class="context-menu fixed-menu"
+  *ngIf="openedTileMenuId && tileMenuAnchor"
+  [style.top.px]="tileMenuAnchor.top"
+  [style.left.px]="tileMenuAnchor.left"
+  (click)="$event.stopPropagation()">
+  <button class="edit" (click)="editTileBoard()">
+    <i class="pi pi-pencil"></i>
+    <span>Edit</span>
+  </button>
+  <button class="danger" (click)="deleteTileBoard()">
+    <i class="pi pi-trash"></i>
+    <span>Delete</span>
+  </button>
+</div>
+
+<app-member-management-modal
+  *ngIf="showMemberModal && selected"
+  [projectId]="selected.project.id"
+  [initialTab]="memberModalTab"
+  [isViewerMode]="memberService.isViewer"
+  (close)="closeMembersModal()">
+</app-member-management-modal>

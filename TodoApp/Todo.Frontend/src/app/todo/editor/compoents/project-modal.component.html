@@ -7,9 +7,11 @@
       <span>
 
         {{
-      isEditMode
-        ? 'Edit Project'
-        : (isBoardMode ? 'Create Board' : 'Create Project')
+      isSettingsMode
+        ? 'Project Settings'
+        : (isEditMode
+          ? (isBoardMode ? 'Edit Board' : 'Edit Project')
+          : (isBoardMode ? 'Create Board' : 'Create Project'))
     }}
 
       </span>
@@ -25,6 +27,67 @@
       <textarea [(ngModel)]="form.description" placeholder="Description...">
             </textarea>
 
+      <div *ngIf="!isBoardMode" class="tags-field">
+        <span class="tag-pill" *ngFor="let tag of tagChips; let i = index">
+          #{{ tag }}
+          <button type="button" class="tag-pill-remove" (click)="removeTag(i)" aria-label="Etiketi kaldır">✕</button>
+        </span>
+
+        <input
+          class="tags-input"
+          [(ngModel)]="tagInput"
+          (keydown)="onTagInputKeydown($event)"
+          (blur)="onTagInputBlur()"
+          [placeholder]="tagChips.length ? 'Etiket ekle…' : 'Etiketler — virgül veya enter ile ayırın (örn: tasarım, planlama)'" />
+      </div>
+
+      <ng-container *ngIf="isSettingsMode">
+
+        <div class="visibility-row">
+          <div class="visibility-info">
+            <span class="visibility-label">Visibility</span>
+            <span class="visibility-hint">
+              {{ form.isPublic ? 'Anyone can find and view this project.' : 'Only members can see this project.' }}
+            </span>
+          </div>
+
+          <button class="visibility-toggle" [class.on]="form.isPublic" (click)="toggleVisibility()">
+            <span class="visibility-toggle-knob"></span>
+          </button>
+        </div>
+        <span class="visibility-state" [class.public]="form.isPublic">
+          {{ form.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+        </span>
+
+        <div class="danger-zone">
+          <div class="danger-info">
+            <span class="danger-label">Delete this project</span>
+            <span class="danger-hint">All boards, nodes and members will be permanently removed. This cannot be undone.</span>
+          </div>
+
+          <ng-container *ngIf="!confirmingDelete">
+            <button class="danger-btn" (click)="toggleDeleteConfirm()">
+              <i class="pi pi-trash"></i>
+              Delete Project
+            </button>
+          </ng-container>
+
+          <ng-container *ngIf="confirmingDelete">
+            <div class="danger-confirm">
+              <span>Are you sure? This is permanent.</span>
+              <div class="danger-confirm-actions">
+                <button class="cancel-btn" (click)="toggleDeleteConfirm()">Cancel</button>
+                <button class="danger-btn" [disabled]="deleting" (click)="deleteProject()">
+                  <i class="pi pi-trash"></i>
+                  {{ deleting ? 'Deleting…' : 'Yes, delete it' }}
+                </button>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+      </ng-container>
+
     </div>
 
     <div class="footer">
@@ -36,9 +99,11 @@
       <button class="create-btn" (click)="submit()">
 
         {{
-      isEditMode
-        ? 'Save'
-        : (isBoardMode ? 'Create Board' : 'Create Project')
+      isSettingsMode
+        ? 'Save Changes'
+        : (isEditMode
+          ? 'Save'
+          : (isBoardMode ? 'Create Board' : 'Create Project'))
     }}
 
       </button>

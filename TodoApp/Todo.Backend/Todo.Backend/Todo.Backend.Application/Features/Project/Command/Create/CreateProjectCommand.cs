@@ -3,6 +3,7 @@ using GenericRepository;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
+using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
@@ -12,8 +13,9 @@ namespace Todo.Backend.Application.Features.Project.Command.Create
     public sealed record CreateProjectCommand(
            string Name,
            string? Description,
-           string? CoverImageUrl
-           //bool IsPublic
+           string? CoverImageUrl,
+           bool IsPublic = false,
+           string? Tags = null
        ) : IRequest<Result<string>>;
 
     internal sealed class CreateProjectCommandHandler(
@@ -55,7 +57,8 @@ namespace Todo.Backend.Application.Features.Project.Command.Create
                 Name = request.Name,
                 Description = request.Description,
                 CoverImageUrl = request.CoverImageUrl,
-                //IsPublic = request.IsPublic,
+                IsPublic = request.IsPublic,
+                Tags = TagHelper.Normalize(request.Tags),
 
                 OwnerId = userId,
 
