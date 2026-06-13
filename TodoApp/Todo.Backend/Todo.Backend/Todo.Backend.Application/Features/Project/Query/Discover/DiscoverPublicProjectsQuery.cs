@@ -18,6 +18,7 @@ namespace Todo.Backend.Application.Features.Project.Query.Discover
         IProjectRepository projectRepository,
         IProjectMembershipRepository membershipRepository,
         IProjectStarRepository starRepository,
+        IUserFollowRepository followRepository,
         UserManager<AppUser> userManager,
         IMapper mapper,
         IUserContext userContext
@@ -35,14 +36,17 @@ namespace Todo.Backend.Application.Features.Project.Query.Discover
                 .Select(m => m.ProjectId)
                 .ToListAsync(cancellationToken);
 
+            var friendIds = await followRepository.GetMutualFollowUserIdsAsync(userId, cancellationToken);
+
             var query = projectRepository
                 .GetAll()
                 .Include(p => p.Boards!.Where(b => b.IsActive))
                 .Where(p =>
                     p.IsActive &&
-                    p.IsPublic &&
                     p.OwnerId != userId &&
-                    !memberProjectIds.Contains(p.Id));
+                    !memberProjectIds.Contains(p.Id) &&
+                    (p.Visibility == ProjectVisibility.Public ||
+                     (p.Visibility == ProjectVisibility.FriendsOnly && friendIds.Contains(p.OwnerId))));
 
             if (!string.IsNullOrWhiteSpace(request.Search))
                 query = query.Where(p => p.Name.Contains(request.Search));

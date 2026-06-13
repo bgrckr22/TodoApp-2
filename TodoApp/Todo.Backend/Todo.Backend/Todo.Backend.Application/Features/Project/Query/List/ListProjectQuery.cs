@@ -45,6 +45,7 @@ namespace Todo.Backend.Application.Features.Project.Query.List
                 .GetAll()
                 .Include(p => p.Boards!.Where(b => b.IsActive))
                 .Include(p => p.Members)
+                .Include(p => p.Stars!.Where(s => s.IsActive))
                 .Where(p =>
                     p.IsActive &&
                     (p.OwnerId == userId || memberProjectIds.Contains(p.Id)))

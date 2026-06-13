@@ -62,8 +62,14 @@ export class LoginComponent implements OnInit {
     this.data.password        = (this.data.password ?? '').trim();
     if (!this.validateField()) return;
     this.loading = true;
-    try   { await this.authService.login(this.data); }
-    finally { this.loading = false; }
+    delete this.errors['server'];
+    try {
+      await this.authService.login(this.data);
+    } catch (err: any) {
+      this.errors['server'] = typeof err === 'string' ? err : 'Giriş başarısız. Bilgilerinizi kontrol edin.';
+    } finally {
+      this.loading = false;
+    }
   }
 
   loginWithGoogle(): void {

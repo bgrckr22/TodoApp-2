@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component,
   EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ProjectMemberService } from '../../service/project-member.service';
 import { InvitationStatus, MyInvitation, ProjectMember, ProjectRole, ROLE_LABELS } from '../../model/project-member.model';
@@ -49,8 +50,16 @@ export class MemberManagementModalComponent implements OnInit, OnChanges, OnDest
     private memberService: ProjectMemberService,
     private projectService: ProjectService,
     private decodeService: DecodeService,
+    private router: Router,
     private cdr: ChangeDetectorRef,
   ) {}
+
+  navigateToProfile(userName: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (!userName) return;
+    this.close.emit();
+    this.router.navigate(['/u', userName]);
+  }
 
   ngOnInit(): void {
     this.currentUserId = this.decodeService.getUserId();

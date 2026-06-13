@@ -6,12 +6,14 @@ using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Dtos;
 using Todo.Backend.Domain.Entities;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
 namespace Todo.Backend.Application.Features.Project.Query.Feed;
 
-public sealed record GetProjectFeedQuery() : IRequest<Result<List<ProjectDto>>>;
+public sealed record GetProjectFeedQuery(int Page = 1, int PageSize = 20, string? Tag = null)
+    : IRequest<Result<PagedResult<ProjectDto>>>;
 
 internal sealed class GetProjectFeedQueryHandler(
     IProjectRepository projectRepository,
@@ -20,13 +22,17 @@ internal sealed class GetProjectFeedQueryHandler(
     UserManager<AppUser> userManager,
     IMapper mapper,
     IUserContext userContext
-) : IRequestHandler<GetProjectFeedQuery, Result<List<ProjectDto>>>
+) : IRequestHandler<GetProjectFeedQuery, Result<PagedResult<ProjectDto>>>
 {
-    private const int FeedSize = 20;
+    private const int DefaultPageSize = 20;
+    private const int MaxPageSize = 50;
 
-    public async Task<Result<List<ProjectDto>>> Handle(GetProjectFeedQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ProjectDto>>> Handle(GetProjectFeedQuery request, CancellationToken cancellationToken)
     {
         var userId = userContext.UserId;
+        var page = Math.Max(1, request.Page);
+        var pageSize = request.PageSize <= 0 ? DefaultPageSize : Math.Min(request.PageSize, MaxPageSize);
+        var tag = request.Tag?.Trim();
 
         // EF Core's DbContext isn't thread-safe, so these stay sequential — but the
         // project query below now does in one round trip what used to take two.
@@ -36,6 +42,8 @@ internal sealed class GetProjectFeedQueryHandler(
             .Select(f => f.FollowingId)
             .ToListAsync(cancellationToken);
 
+        var friendIds = await followRepository.GetMutualFollowUserIdsAsync(userId, cancellationToken);
+
         var starredProjectIds = (await starRepository
             .GetAll()
             .Where(s => s.UserId == userId && s.IsActive)
@@ -43,15 +51,29 @@ internal sealed class GetProjectFeedQueryHandler(
             .ToListAsync(cancellationToken))
             .ToHashSet();
 
-        // Single ranked query: newest projects from followed people surface first,
-        // backfilled with other recent public projects so the feed never feels empty.
-        var projects = await projectRepository
+        var query = projectRepository
             .GetAll()
             .Include(p => p.Boards!.Where(b => b.IsActive))
-            .Where(p => p.IsActive && p.IsPublic && p.OwnerId != userId)
+            .Where(p => p.IsActive && p.OwnerId != userId &&
+                (p.Visibility == ProjectVisibility.Public ||
+                 (p.Visibility == ProjectVisibility.FriendsOnly && friendIds.Contains(p.OwnerId))));
+
+        if (!string.IsNullOrWhiteSpace(tag))
+            query = query.Where(p => p.Tags != null && (
+                p.Tags == tag
+                || p.Tags.StartsWith(tag + ",")
+                || p.Tags.EndsWith("," + tag)
+                || p.Tags.Contains("," + tag + ",")));
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        // Ranked + paged: newest projects from followed people surface first,
+        // backfilled with other recent public projects so the feed never feels empty.
+        var projects = await query
             .OrderByDescending(p => followingIds.Contains(p.OwnerId))
             .ThenByDescending(p => p.CreatedDate)
-            .Take(FeedSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
         var dtoList = mapper.Map<List<ProjectDto>>(projects);
@@ -60,6 +82,12 @@ internal sealed class GetProjectFeedQueryHandler(
 
         await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);
 
-        return Result<List<ProjectDto>>.Succeed(dtoList);
+        return Result<PagedResult<ProjectDto>>.Succeed(new PagedResult<ProjectDto>
+        {
+            Items = dtoList,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+        });
     }
 }

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scrutor;
 using System.Reflection;
+using Microsoft.AspNetCore.Builder;
 
 namespace Todo.Backend.Infrastructure;
 public static class DependencyInjection
@@ -25,11 +26,11 @@ public static class DependencyInjection
         services
             .AddIdentity<AppUser, IdentityRole<Guid>>(cfr =>
             {
-                cfr.Password.RequiredLength = 1;
+                cfr.Password.RequiredLength = 6;
                 cfr.Password.RequireNonAlphanumeric = false;
                 cfr.Password.RequireUppercase = false;
                 cfr.Password.RequireLowercase = false;
-                cfr.Password.RequireDigit = false;
+                cfr.Password.RequireDigit = true;
                 cfr.SignIn.RequireConfirmedEmail = true;
                 cfr.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 cfr.Lockout.MaxFailedAccessAttempts = 3;
@@ -62,5 +63,12 @@ public static class DependencyInjection
         ;
 
         return services;
+    }
+
+    public static void ApplyMigrations(this IApplicationBuilder app)
+    {
+        using var scope = app.ApplicationServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Database.Migrate();
     }
 }

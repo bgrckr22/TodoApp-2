@@ -10,9 +10,9 @@ import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { ProfileService, UserProfile, ActivityDay } from './profile.service';
 import { UserFollowService } from '../feed/service/user-follow.service';
-import { ProjectService, Project } from '../board/service/project.service';
+import { ProjectService, Project, ProjectVisibility } from '../board/service/project.service';
 
-export type ProfileTab = 'projects' | 'activity';
+export type ProfileTab = 'projects' | 'activity' | 'starred';
 
 const AVATAR_PALETTE = ['#6366f1', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#a855f7'];
 const COVER_GRADIENTS = [
@@ -31,6 +31,8 @@ const COVER_GRADIENTS = [
 })
 export class ProfileComponent implements OnInit, OnDestroy {
 
+  readonly ProjectVisibility = ProjectVisibility;
+
   username = '';
   profile: UserProfile | null = null;
   projects: Project[] = [];
@@ -40,6 +42,10 @@ export class ProfileComponent implements OnInit, OnDestroy {
   loadingProjects = true;
   activeTab: ProfileTab = 'projects';
   editMode = false;
+
+  starredProjects: Project[] = [];
+  loadingStarred = false;
+  private starredLoadedFor: string | null = null;
 
   // Edit form fields
   editBio = '';
@@ -69,6 +75,8 @@ export class ProfileComponent implements OnInit, OnDestroy {
           this.profile = null;
           this.projects = [];
           this.activityDays = [];
+          this.starredProjects = [];
+          this.starredLoadedFor = null;
           this.cdr.markForCheck();
 
           return forkJoin({
@@ -188,24 +196,31 @@ export class ProfileComponent implements OnInit, OnDestroy {
 
   // ── Activity heatmap helpers ─────────────────────────────────────────────
 
-  get activityGrid(): { date: string; count: number; level: number }[] {
+  get heatmapWeeks(): { date: string; count: number; opacity: number }[][] {
     const today = new Date();
     const start = new Date(today);
     start.setMonth(start.getMonth() - 6);
+    // rewind to Monday of start week
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
 
     const byDate = new Map(this.activityDays.map(d => [d.date.split('T')[0], d.count]));
     const maxCount = Math.max(...this.activityDays.map(d => d.count), 1);
 
-    const days: { date: string; count: number; level: number }[] = [];
+    const weeks: { date: string; count: number; opacity: number }[][] = [];
     const cur = new Date(start);
     while (cur <= today) {
-      const key = cur.toISOString().split('T')[0];
-      const count = byDate.get(key) ?? 0;
-      const level = count === 0 ? 0 : Math.ceil((count / maxCount) * 4);
-      days.push({ date: key, count, level });
-      cur.setDate(cur.getDate() + 1);
+      const week: { date: string; count: number; opacity: number }[] = [];
+      for (let d = 0; d < 7; d++) {
+        const key = cur.toISOString().split('T')[0];
+        const count = byDate.get(key) ?? 0;
+        const ratio = count / maxCount;
+        const opacity = count === 0 ? 0.07 : ratio > 0.75 ? 0.9 : ratio > 0.5 ? 0.55 : ratio > 0.25 ? 0.3 : 0.15;
+        week.push({ date: key, count, opacity });
+        cur.setDate(cur.getDate() + 1);
+      }
+      weeks.push(week);
     }
-    return days;
+    return weeks;
   }
 
   // ── Display helpers ──────────────────────────────────────────────────────
@@ -244,7 +259,24 @@ export class ProfileComponent implements OnInit, OnDestroy {
     return `${Math.floor(diffSec / (86400 * 365))} yıl önce`;
   }
 
+  setTab(tab: ProfileTab): void {
+    this.activeTab = tab;
+    if (tab === 'starred' && this.starredLoadedFor !== this.username) {
+      this.loadingStarred = true;
+      this.starredLoadedFor = this.username;
+      this.subs.add(
+        this.profileService.getStarredProjects(this.username).pipe(catchError(() => of(null))).subscribe(res => {
+          this.starredProjects = res?.data ?? res ?? [];
+          this.loadingStarred = false;
+          this.cdr.markForCheck();
+        })
+      );
+    }
+    this.cdr.markForCheck();
+  }
+
   trackProject(_i: number, p: Project): string { return p.id; }
+  trackStarred(_i: number, p: Project): string { return p.id; }
 
   getCoverStyle(url?: string, username?: string): { [key: string]: string } {
     if (url) return { background: `url(${url}) center/cover` };

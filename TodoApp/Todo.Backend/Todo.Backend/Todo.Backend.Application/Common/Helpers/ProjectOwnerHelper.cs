@@ -17,12 +17,18 @@ public static class ProjectOwnerHelper
     {
         var ownerIds = dtoList.Select(d => d.OwnerId).Distinct().ToList();
 
-        var ownerNamesById = await userManager.Users
+        var ownersById = await userManager.Users
             .Where(u => ownerIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.FirstName, u.LastName })
-            .ToDictionaryAsync(u => u.Id, u => string.Join(" ", u.FirstName, u.LastName).Trim(), cancellationToken);
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.UserName })
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
 
         foreach (var dto in dtoList)
-            dto.OwnerName = ownerNamesById.GetValueOrDefault(dto.OwnerId, string.Empty);
+        {
+            if (ownersById.TryGetValue(dto.OwnerId, out var owner))
+            {
+                dto.OwnerName     = string.Join(" ", owner.FirstName, owner.LastName).Trim();
+                dto.OwnerUserName = owner.UserName ?? string.Empty;
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Todo.Backend.Domain.Constants;
 using Todo.Backend.Domain.Entities;
 using TS.Result;
 
@@ -44,6 +45,8 @@ internal sealed class CreateUserCommandHandler(
         {
             return Result<bool>.Failure(string.Join(", ", result.Errors.Select(e => e.Description)));
         }
+
+        await userManager.AddToRoleAsync(user, Roles.User);
 
         return Result<bool>.Succeed(true);
     }

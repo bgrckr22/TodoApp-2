@@ -70,6 +70,14 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                 loadChildren: () => import('./todo/register/register.module').then(m => m.RegisterModule),
             },
             {
+                path: 'forgot-password',
+                loadChildren: () => import('./todo/forgot-password/forgot-password.module').then(m => m.ForgotPasswordModule),
+            },
+            {
+                path: 'reset-password',
+                loadChildren: () => import('./todo/reset-password/reset-password.module').then(m => m.ResetPasswordModule),
+            },
+            {
                 path: '**',
                 redirectTo: '',
             }

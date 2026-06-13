@@ -29,9 +29,11 @@ export class UserFollowService {
     return this.http.get<any>(`${this.apiUrl}UserFollow/GetSuggestions`);
   }
 
-  /** Personalized project feed — newest from people you follow, filled with discovery */
-  getFeed(): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}Project/GetFeed`);
+  /** Personalized project feed — newest from people you follow, filled with discovery. Paginated + optionally filtered by tag. */
+  getFeed(page: number = 1, pageSize: number = 20, tag?: string): Observable<any> {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (tag) params['tag'] = tag;
+    return this.http.get<any>(`${this.apiUrl}Project/GetFeed`, { params });
   }
 
   follow(targetUserId: string): Observable<any> {

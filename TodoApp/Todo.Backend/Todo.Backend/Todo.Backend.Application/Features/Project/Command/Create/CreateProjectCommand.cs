@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
 using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -14,7 +15,7 @@ namespace Todo.Backend.Application.Features.Project.Command.Create
            string Name,
            string? Description,
            string? CoverImageUrl,
-           bool IsPublic = false,
+           ProjectVisibility Visibility = ProjectVisibility.Private,
            string? Tags = null
        ) : IRequest<Result<string>>;
 
@@ -57,7 +58,7 @@ namespace Todo.Backend.Application.Features.Project.Command.Create
                 Name = request.Name,
                 Description = request.Description,
                 CoverImageUrl = request.CoverImageUrl,
-                IsPublic = request.IsPublic,
+                Visibility = request.Visibility,
                 Tags = TagHelper.Normalize(request.Tags),
 
                 OwnerId = userId,

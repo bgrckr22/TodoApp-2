@@ -24,6 +24,9 @@ internal class JwtProvider(
             new Claim("UserName", user.UserName ?? "")
         };
 
+        var roles = await userManager.GetRolesAsync(user);
+        claims.AddRange(roles.Select(role => new Claim("Role", role)));
+
         DateTime expires = DateTime.UtcNow.AddMonths(1);
 
        

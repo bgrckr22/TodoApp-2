@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { JwtHelperService } from '@auth0/angular-jwt';
 import { DecodeService } from './decode.service';
 import { Register } from '../register/model/register';
+import { NotificationService } from '../notification/service/notification.service';
 
 @Injectable({
   providedIn: 'root'
@@ -22,6 +23,7 @@ export class AuthService {
     private messageService: MessageService,
     private jwtHelper: JwtHelperService,
     private decoder: DecodeService,
+    private notificationService: NotificationService,
   ) { }
 
   isAuthenticate() {
@@ -31,42 +33,80 @@ export class AuthService {
     return false;
   }
 
-  login(adminLogin: Login): Promise<boolean> {
-    return new Promise<boolean>((resolve, reject) => {
-      let api = this.apiUrl + "Auth/Login";
-      this.httpClient.post(api, adminLogin).subscribe((res: any) => {
-        this.adminToken = res.data;
-        localStorage.setItem("sbToken", this.adminToken.token);
-        this.messageService.add({ severity: 'info', summary: 'Bilgi', detail: "Loing is Succeed" });
-        setTimeout(() => {
+  login(adminLogin: Login): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.httpClient.post<any>(this.apiUrl + "Auth/Login", adminLogin).subscribe({
+        next: (res) => {
+          const token = res?.data?.token ?? res?.data?.Token ?? '';
+          if (!token) {
+            reject(res?.errorMessages?.[0] ?? 'Giriş başarısız.');
+            return;
+          }
+          this.adminToken = res.data;
+          localStorage.setItem("sbToken", token);
+          const hubUrl = this.apiUrl.replace('/api/', '') + '/hub/notifications';
+          this.notificationService.connect(hubUrl);
+          this.notificationService.loadUnreadCount().subscribe();
           this.router.navigate(["/home"]);
-        }, 1500);
-        resolve(true);
-      }, (err) => {
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error })
-        resolve(false);
+          resolve();
+        },
+        error: (err) => {
+          const msg = err?.error?.errorMessages?.[0]
+            ?? err?.error?.title
+            ?? err?.error
+            ?? 'Giriş başarısız. Bilgilerinizi kontrol edin.';
+          reject(typeof msg === 'string' ? msg : JSON.stringify(msg));
+        },
       });
     });
   }
 
-  register(data: Register): Promise<boolean> {
-    return new Promise<boolean>((resolve, reject) => {
-      let api = this.apiUrl + "Auth/Register";
-      this.httpClient.post(api, data).subscribe((res: any) => {
-        this.adminToken = res.data;
-        localStorage.setItem("sbToken", this.adminToken.token);
-        this.messageService.add({ severity: 'info', summary: 'Bilgi', detail: "Register is Succeed" });
-        setTimeout(() => {
-          this.router.navigate(["/home"]);
-        }, 1500);
-        resolve(true);
-      }
-        , (err) => {
-          this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error })
-          resolve(false);
-        }
-      );
-    })
+  register(data: Register): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.httpClient.post<any>(this.apiUrl + "Auth/Register", data).subscribe({
+        next: (res) => {
+          if (!res?.isSuccessful) {
+            reject(res?.errorMessages?.[0] ?? 'Kayıt başarısız.');
+            return;
+          }
+          resolve();
+        },
+        error: (err) => {
+          const msg = err?.error?.errorMessages?.[0]
+            ?? err?.error?.title
+            ?? err?.error
+            ?? 'Kayıt başarısız. Lütfen tekrar deneyin.';
+          reject(typeof msg === 'string' ? msg : JSON.stringify(msg));
+        },
+      });
+    });
+  }
+
+  forgotPassword(email: string): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      this.httpClient.post<any>(this.apiUrl + "Auth/ForgotPassword", { email }).subscribe({
+        next: (res) => resolve(res?.data ?? ''),
+        error: (err) => {
+          const msg = err?.error?.errorMessages?.[0] ?? 'İstek gönderilemedi.';
+          reject(typeof msg === 'string' ? msg : 'İstek gönderilemedi.');
+        },
+      });
+    });
+  }
+
+  resetPassword(email: string, token: string, newPassword: string): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.httpClient.post<any>(this.apiUrl + "Auth/ResetPassword", { email, token, newPassword }).subscribe({
+        next: (res) => {
+          if (!res?.isSuccessful) { reject(res?.errorMessages?.[0] ?? 'Sıfırlama başarısız.'); return; }
+          resolve();
+        },
+        error: (err) => {
+          const msg = err?.error?.errorMessages?.[0] ?? 'Şifre sıfırlanamadı.';
+          reject(typeof msg === 'string' ? msg : 'Şifre sıfırlanamadı.');
+        },
+      });
+    });
   }
 
   logout() {

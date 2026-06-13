@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnIni
 import { Router } from '@angular/router';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
-import { ProjectService, Project } from '../board/service/project.service';
+import { ProjectService, Project, ProjectVisibility } from '../board/service/project.service';
 import { UserFollowService, UserFollowSummary } from './service/user-follow.service';
 
 const AVATAR_PALETTE = ['#6366f1', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#a855f7'];
@@ -18,6 +18,8 @@ export type FeedSortBy = 'date' | 'name';
 })
 export class FeedComponent implements OnInit, OnDestroy {
 
+  readonly ProjectVisibility = ProjectVisibility;
+
   searchTerm = '';
   searchResults: UserFollowSummary[] = [];
   searchProjects: Project[] = [];
@@ -31,6 +33,13 @@ export class FeedComponent implements OnInit, OnDestroy {
   searching = false;
   loadingFeed = true;
   loadingPeople = true;
+  loadingMore = false;
+  feedHasMore = false;
+  searchHasMore = false;
+
+  private readonly pageSize = 20;
+  private feedPage = 1;
+  private searchPage = 1;
 
   private searchTerms = new Subject<string>();
   private subs = new Subscription();
@@ -55,19 +64,22 @@ export class FeedComponent implements OnInit, OnDestroy {
           if (trimmed.length < 2) return of(null);
 
           this.searching = true;
+          this.searchPage = 1;
           return forkJoin({
             users: this.followService.searchUsers(trimmed).pipe(
               catchError(() => of({ data: [] as UserFollowSummary[] })),
             ),
-            projects: this.projectService.search(trimmed).pipe(
-              catchError(() => of({ data: [] as Project[] })),
+            projects: this.projectService.search(trimmed, 1, this.pageSize, this.activeTag ?? undefined).pipe(
+              catchError(() => of({ data: { items: [] as Project[], hasMore: false, totalCount: 0 } })),
             ),
           });
         }),
       ).subscribe(res => {
         if (res !== null) {
           this.searchResults = res.users?.data ?? res.users ?? [];
-          this.searchProjects = res.projects?.data ?? res.projects ?? [];
+          const projectsResult = res.projects?.data ?? res.projects ?? { items: [], hasMore: false };
+          this.searchProjects = projectsResult.items ?? [];
+          this.searchHasMore = projectsResult.hasMore ?? false;
         }
         this.searching = false;
         this.cdr.markForCheck();
@@ -103,31 +115,78 @@ export class FeedComponent implements OnInit, OnDestroy {
     return this.isSearching ? this.searchResults : this.suggestions;
   }
 
-  /** Main column shows matching projects (by name/description/tag) while searching, the personalized feed otherwise. */
+  /** Main column shows matching projects (by name/description/tag) while searching, the personalized feed otherwise. Filtering by tag is done backend-side. */
   get mainProjects(): Project[] {
     const base = this.isSearching ? this.searchProjects : this.feed;
-    const filtered = this.activeTag
-      ? base.filter(p => p.tags?.some(t => t.toLowerCase() === this.activeTag))
-      : base;
-    return this.sortProjects(filtered);
+    return this.sortProjects(base);
   }
 
   get mainLoading(): boolean {
     return this.isSearching ? this.searching : this.loadingFeed;
   }
 
+  /** Whether a "load more" page exists for the currently visible list. */
+  get mainHasMore(): boolean {
+    return this.isSearching ? this.searchHasMore : this.feedHasMore;
+  }
+
   // ── Data loading ─────────────────────────────────────────────────────────
 
   private loadFeed(): void {
     this.loadingFeed = true;
+    this.feedPage = 1;
+    const tag = this.activeTag ?? undefined;
     this.subs.add(
-      this.followService.getFeed().pipe(catchError(() => of({ data: [] as Project[] }))).subscribe(res => {
-        this.feed = res?.data ?? res ?? [];
-        this.trendingTags = this.computeTrendingTags(this.feed);
-        this.loadingFeed = false;
-        this.cdr.markForCheck();
-      })
+      this.followService.getFeed(1, this.pageSize, tag)
+        .pipe(catchError(() => of({ data: { items: [] as Project[], hasMore: false, totalCount: 0 } })))
+        .subscribe(res => {
+          const result = res?.data ?? res ?? { items: [], hasMore: false, totalCount: 0 };
+          this.feed = result.items ?? [];
+          this.feedHasMore = result.hasMore ?? false;
+          // Trending tags are computed from the unfiltered feed only, so the chip list
+          // doesn't collapse to a single entry once a tag filter is applied.
+          if (!tag) this.trendingTags = this.computeTrendingTags(this.feed);
+          this.loadingFeed = false;
+          this.cdr.markForCheck();
+        })
     );
+  }
+
+  /** Fetches the next page for whichever list (feed or search results) is currently visible. */
+  loadMore(): void {
+    if (this.loadingMore || !this.mainHasMore) return;
+    this.loadingMore = true;
+    const tag = this.activeTag ?? undefined;
+
+    if (this.isSearching) {
+      const nextPage = this.searchPage + 1;
+      this.subs.add(
+        this.projectService.search(this.searchTerm.trim(), nextPage, this.pageSize, tag)
+          .pipe(catchError(() => of({ data: { items: [] as Project[], hasMore: false, totalCount: 0 } })))
+          .subscribe(res => {
+            const result = res?.data ?? res ?? { items: [], hasMore: false, totalCount: 0 };
+            this.searchProjects = [...this.searchProjects, ...(result.items ?? [])];
+            this.searchHasMore = result.hasMore ?? false;
+            this.searchPage = nextPage;
+            this.loadingMore = false;
+            this.cdr.markForCheck();
+          })
+      );
+    } else {
+      const nextPage = this.feedPage + 1;
+      this.subs.add(
+        this.followService.getFeed(nextPage, this.pageSize, tag)
+          .pipe(catchError(() => of({ data: { items: [] as Project[], hasMore: false, totalCount: 0 } })))
+          .subscribe(res => {
+            const result = res?.data ?? res ?? { items: [], hasMore: false, totalCount: 0 };
+            this.feed = [...this.feed, ...(result.items ?? [])];
+            this.feedHasMore = result.hasMore ?? false;
+            this.feedPage = nextPage;
+            this.loadingMore = false;
+            this.cdr.markForCheck();
+          })
+      );
+    }
   }
 
   private loadSuggestions(): void {
@@ -198,11 +257,34 @@ export class FeedComponent implements OnInit, OnDestroy {
   /** Clicking a trending tag filters the feed by it instead of triggering a text search; clicking it again clears the filter. */
   toggleTagFilter(tag: string): void {
     this.activeTag = this.activeTag === tag ? null : tag;
-    this.cdr.markForCheck();
+    this.refreshForTagChange();
   }
 
   clearTagFilter(): void {
+    if (this.activeTag === null) return;
     this.activeTag = null;
+    this.refreshForTagChange();
+  }
+
+  /** Re-runs the currently visible list (feed or search results) from page 1 with the new tag filter applied backend-side. */
+  private refreshForTagChange(): void {
+    if (this.isSearching) {
+      this.searching = true;
+      this.searchPage = 1;
+      this.subs.add(
+        this.projectService.search(this.searchTerm.trim(), 1, this.pageSize, this.activeTag ?? undefined)
+          .pipe(catchError(() => of({ data: { items: [] as Project[], hasMore: false, totalCount: 0 } })))
+          .subscribe(res => {
+            const result = res?.data ?? res ?? { items: [], hasMore: false, totalCount: 0 };
+            this.searchProjects = result.items ?? [];
+            this.searchHasMore = result.hasMore ?? false;
+            this.searching = false;
+            this.cdr.markForCheck();
+          })
+      );
+    } else {
+      this.loadFeed();
+    }
     this.cdr.markForCheck();
   }
 
@@ -249,5 +331,11 @@ export class FeedComponent implements OnInit, OnDestroy {
   }
 
   trackUser(_i: number, u: UserFollowSummary): string { return u.userId; }
+
+  navigateToProfile(userName: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (!userName) return;
+    this.router.navigate(['/u', userName]);
+  }
   trackProject(_i: number, p: Project): string { return p.id; }
 }

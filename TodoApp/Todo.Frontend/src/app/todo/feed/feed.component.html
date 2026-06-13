@@ -1,33 +1,23 @@
 <div class="feed-root">
 
-  <!-- ── Slim header + search ─────────────────────────────────────────────── -->
-  <div class="feed-topline">
-    <div>
-      <p class="topline-eyebrow">
-        <span class="eyebrow-dot"></span>
-        Keşfet
-      </p>
-      <h1 class="topline-title">Discover</h1>
-    </div>
-
-    <div class="feed-search">
-      <i class="pi pi-search"></i>
-      <input
-        type="text"
-        placeholder="Kişi, proje veya #etiket ara..."
-        [ngModel]="searchTerm"
-        (ngModelChange)="onSearchInput($event)" />
-      <button class="search-clear" *ngIf="searchTerm" aria-label="Aramayı temizle" (click)="clearSearch()">
-        <i class="pi pi-times"></i>
-      </button>
-    </div>
-  </div>
-
   <!-- ── 2-column shell ───────────────────────────────────────────────────── -->
   <div class="feed-shell">
 
     <!-- LEFT/CENTER: personalized feed -->
     <main class="feed-main">
+      <!-- Search bar lives here, inside the content column — no separate band -->
+      <div class="feed-search">
+        <i class="pi pi-search"></i>
+        <input
+          type="text"
+          placeholder="Kişi, proje veya #etiket ara..."
+          [ngModel]="searchTerm"
+          (ngModelChange)="onSearchInput($event)" />
+        <button class="search-clear" *ngIf="searchTerm" aria-label="Aramayı temizle" (click)="clearSearch()">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
       <div class="feed-main-head">
         <div class="section-label">
           <i class="pi" [class.pi-search]="isSearching" [class.pi-bolt]="!isSearching"></i>
@@ -78,8 +68,8 @@
               <span class="feed-owner">{{ project.ownerName || 'Bilinmiyor' }}</span>
               <span class="feed-sep">/</span>
               <span class="feed-project-name">{{ project.name }}</span>
-              <span class="feed-badge" [class.public]="project.isPublic">
-                {{ project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              <span class="feed-badge" [class.public]="project.visibility === ProjectVisibility.Public" [class.friends]="project.visibility === ProjectVisibility.FriendsOnly">
+                {{ project.visibility === ProjectVisibility.Public ? 'PUBLIC' : (project.visibility === ProjectVisibility.FriendsOnly ? 'FRIENDS' : 'PRIVATE') }}
               </span>
 
               <button
@@ -112,6 +102,15 @@
           <p>{{ isSearching ? 'Eşleşen proje bulunamadı.' : 'Henüz akışında bir şey yok.' }}</p>
           <span>{{ isSearching ? 'Farklı bir anahtar kelime ya da #etiket dene.' : 'Yandan birilerini takip ederek akışını kişiselleştirebilirsin.' }}</span>
         </div>
+
+        <button
+          class="load-more-btn"
+          *ngIf="mainHasMore"
+          [disabled]="loadingMore"
+          (click)="loadMore()">
+          <i class="pi" [class.pi-spin]="loadingMore" [class.pi-spinner]="loadingMore" [class.pi-chevron-down]="!loadingMore"></i>
+          {{ loadingMore ? 'Yükleniyor...' : 'Daha fazla yükle' }}
+        </button>
       </div>
 
       <ng-template #feedSkeleton>
@@ -131,11 +130,12 @@
       <div class="people-list" *ngIf="!loadingPeople || isSearching">
 
         <div class="person-row" *ngFor="let person of sidePeople; trackBy: trackUser">
-          <span class="person-avatar" [style.background]="avatarColor(person.userId)">
+          <span class="person-avatar person-avatar--link" [style.background]="avatarColor(person.userId)"
+            (click)="navigateToProfile(person.userName, $event)" title="Profili gör">
             {{ initial(person.fullName || person.userName) }}
           </span>
 
-          <div class="person-body">
+          <div class="person-body person-body--link" (click)="navigateToProfile(person.userName, $event)" title="Profili gör">
             <span class="person-name">{{ person.fullName || person.userName }}</span>
             <span class="person-handle" *ngIf="person.userName">&#64;{{ person.userName }}</span>
           </div>

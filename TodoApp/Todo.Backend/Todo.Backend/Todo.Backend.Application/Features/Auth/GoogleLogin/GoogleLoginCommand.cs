@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using Todo.Backend.Application.Features.Auth.Login;
 using Todo.Backend.Application.Services;
+using Todo.Backend.Domain.Constants;
 using Todo.Backend.Domain.Entities;
 using TS.Result;
 
@@ -74,6 +75,8 @@ internal sealed class GoogleLoginCommandHandler(
             if (!created.Succeeded)
                 return Result<LoginCommandResponse>.Failure(
                     string.Join(", ", created.Errors.Select(e => e.Description)));
+
+            await userManager.AddToRoleAsync(user, Roles.User);
         }
 
         if (!user.IsActive)

@@ -1,5 +1,6 @@
 using Todo.Backend.WebAPI.Hubs;
 using Todo.Backend.WebAPI.Json;
+using Todo.Backend.WebAPI.Services;
 using DefaultCorsPolicyNugetPackage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -56,6 +57,7 @@ builder.Services.AddControllers()
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserContext, UserContext>();
+builder.Services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(setup =>
 {
@@ -85,16 +87,38 @@ builder.Services.AddSwaggerGen(setup =>
 
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddFixedWindowLimiter("fixed", options =>
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Auth endpoints (login/register/forgot-password/reset-password) get a much
+    // tighter per-IP limit to slow down brute-force/credential-stuffing attempts.
+    options.AddPolicy("fixed", httpContext =>
     {
-        options.QueueLimit = 100;
-        options.PermitLimit = 100;
-        options.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        options.Window = TimeSpan.FromSeconds(1);
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        if (httpContext.Request.Path.StartsWithSegments("/api/Auth"))
+        {
+            return RateLimitPartition.GetFixedWindowLimiter($"auth:{ip}", _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter($"general:{ip}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 100,
+            Window = TimeSpan.FromSeconds(1),
+            QueueLimit = 100,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+        });
     });
 });
 
 var app = builder.Build();
+
+app.ApplyMigrations();
 
 if (app.Environment.IsDevelopment())
 {
@@ -105,11 +129,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseResponseCompression();
 
-// CORS must come before authentication so preflight OPTIONS requests
-// always get Access-Control-Allow-Origin regardless of auth status.
 app.UseCors();
 
-// Auth middleware — REQUIRED for [Authorize] attributes and RequireAuthorization()
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -123,8 +144,11 @@ app.MapControllers().RequireRateLimiting("fixed");
 // (browsers can't set Authorization header on WebSocket upgrades).
 // JwtTokenOptionsSetup.OnMessageReceived reads it from the query string.
 app.MapHub<BoardHub>("/hub/board").RequireAuthorization();
+app.MapHub<NotificationHub>("/hub/notifications").RequireAuthorization();
 
+ExtensionsMiddleware.SeedRoles(app);
 ExtensionsMiddleware.CreateFirstUser(app);
+ExtensionsMiddleware.BackfillUserRoles(app);
 
 app.MapHealthChecks("/health-check", new HealthCheckOptions
 {

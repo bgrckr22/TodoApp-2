@@ -107,10 +107,12 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 13px; font-weight: 700; color: #fff;
   &--pending { background: #374151 !important; }
+  &--link { cursor: pointer; transition: opacity 0.18s; &:hover { opacity: 0.7; } }
 }
 
 .mm-info {
   flex: 1; min-width: 0; display: flex; flex-direction: column;
+  &--link { cursor: pointer; transition: opacity 0.18s; &:hover { opacity: 0.7; } }
 }
 
 .mm-name { font-size: 14px; font-weight: 500; color: #e5e7eb; }

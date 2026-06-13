@@ -17,7 +17,14 @@
       "Bash(xargs cat)",
       "Read(//tmp/**)",
       "Bash(pkill -f \"ng serve\")",
-      "Bash(pkill -f \"ng_serve\")"
+      "Bash(pkill -f \"ng_serve\")",
+      "Bash(dotnet build *)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure",
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Domain\\Constants",
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Project\\Query\\Feed",
+      "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Application\\Features\\Auth\\ForgotPassword"
     ]
   }
 }

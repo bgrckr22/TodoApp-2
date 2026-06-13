@@ -25,6 +25,7 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<NodeFile> NodeFiles { get; set; }
     public DbSet<UserFollow> UserFollows { get; set; }
     public DbSet<ProjectStar> ProjectStars { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -34,7 +35,18 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
         builder.Ignore<IdentityUserLogin<Guid>>();
         builder.Ignore<IdentityRoleClaim<Guid>>();
         builder.Ignore<IdentityUserToken<Guid>>();
-        builder.Ignore<IdentityUserRole<Guid>>();
 
+        // User<->Role join table — required for UserManager.AddToRoleAsync/IsInRoleAsync/GetRolesAsync.
+        builder.Entity<IdentityUserRole<Guid>>(b =>
+        {
+            b.HasKey(ur => new { ur.UserId, ur.RoleId });
+            b.ToTable("UserRoles");
+        });
+
+        builder.Entity<AppUser>(b =>
+            b.HasMany<IdentityUserRole<Guid>>().WithOne().HasForeignKey(ur => ur.UserId).IsRequired());
+
+        builder.Entity<IdentityRole<Guid>>(b =>
+            b.HasMany<IdentityUserRole<Guid>>().WithOne().HasForeignKey(ur => ur.RoleId).IsRequired());
     }
 }

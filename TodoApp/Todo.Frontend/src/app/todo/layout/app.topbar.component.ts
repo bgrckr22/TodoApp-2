@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { LayoutService } from './service/app.layout.service';
 import { AuthService } from '../service/auth.service';
 import { ThemeService } from '../service/theme.service';
@@ -8,6 +9,8 @@ import { ProjectMemberService } from '../member/service/project-member.service';
 import { ProjectService } from '../board/service/project.service';
 import { DecodeService } from '../service/decode.service';
 import { InvitationStatus, ProjectRole } from '../member/model/project-member.model';
+import { NotificationService } from '../notification/service/notification.service';
+import { AppNotification } from '../notification/model/notification.model';
 
 @Component({
     selector: 'app-topbar',
@@ -26,6 +29,12 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
     pendingInviteCount  = 0;
     activeBoardProjectId: string | null = null;
     profileMenuOpen = false;
+    notificationsOpen = false;
+    notifications: AppNotification[] = [];
+    unreadCount = 0;
+    pageEyebrow = '';
+    pageTitle = '';
+    activeBoardName = '';
 
     private subs = new Subscription();
 
@@ -35,18 +44,32 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
         public themeService: ThemeService,
         public memberService: ProjectMemberService,
         private projectService: ProjectService,
+        public notificationService: NotificationService,
         private decodeService: DecodeService,
         private router: Router,
         private cdr: ChangeDetectorRef,
     ) {}
 
     ngOnInit(): void {
+        this.updatePageCtx(this.router.url);
+        this.subs.add(
+            this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe((e: any) => {
+                this.updatePageCtx(e.urlAfterRedirects);
+                this.cdr.markForCheck();
+            })
+        );
+
         this.subs.add(this.memberService.invitations$.subscribe(inv => {
             this.pendingInviteCount = inv.length;
             this.cdr.markForCheck();
         }));
 
         this.subs.add(this.projectService.activeBoard$.subscribe(active => {
+            this.activeBoardName = active?.boardName ?? '';
+            if (this.router.url.startsWith('/board')) {
+                this.pageTitle = this.activeBoardName || '';
+                this.cdr.markForCheck();
+            }
             // Clear stale members from previous board/user before loading fresh data
             this.memberService.clearMembers();
 
@@ -92,6 +115,18 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
         }));
 
         this.memberService.loadMyInvitations().subscribe();
+
+        this.subs.add(this.notificationService.notifications$.subscribe(notifications => {
+            this.notifications = notifications;
+            this.cdr.markForCheck();
+        }));
+
+        this.subs.add(this.notificationService.unreadCount$.subscribe(count => {
+            this.unreadCount = count;
+            this.cdr.markForCheck();
+        }));
+
+        this.notificationService.loadNotifications().subscribe();
     }
 
     ngOnDestroy(): void { this.subs.unsubscribe(); }
@@ -105,12 +140,55 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
     toggleProfileMenu(e: MouseEvent): void {
         e.stopPropagation();
         this.profileMenuOpen = !this.profileMenuOpen;
+        if (this.profileMenuOpen) this.notificationsOpen = false;
         this.cdr.markForCheck();
+    }
+
+    toggleNotifications(e: MouseEvent): void {
+        e.stopPropagation();
+        this.notificationsOpen = !this.notificationsOpen;
+        if (this.notificationsOpen) this.profileMenuOpen = false;
+        this.cdr.markForCheck();
+    }
+
+    onNotificationClick(n: AppNotification): void {
+        this.notificationsOpen = false;
+        if (!n.isRead) this.notificationService.markAsRead(n.id).subscribe();
+
+        if (n.type === 'NewFollower') {
+            this.router.navigate(['/u', n.actorUserName]);
+        } else if (n.type === 'ProjectInvite') {
+            this.openMembers.emit('invitations');
+        }
+        this.cdr.markForCheck();
+    }
+
+    markAllNotificationsRead(): void {
+        this.notificationService.markAllAsRead().subscribe();
+    }
+
+    getNotificationText(n: AppNotification): string {
+        const name = n.actorFullName?.trim() || n.actorUserName;
+        if (n.type === 'NewFollower') return `${name} started following you`;
+        if (n.type === 'ProjectInvite') return `${name} invited you to ${n.projectName ? '"' + n.projectName + '"' : 'a project'}`;
+        return '';
+    }
+
+    timeAgo(dateStr: string): string {
+        const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+        if (seconds < 60) return 'just now';
+        const minutes = Math.floor(seconds / 60);
+        if (minutes < 60) return `${minutes}m ago`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}h ago`;
+        const days = Math.floor(hours / 24);
+        return `${days}d ago`;
     }
 
     @HostListener('document:click')
     onDocumentClick(): void {
         if (this.profileMenuOpen) { this.profileMenuOpen = false; this.cdr.markForCheck(); }
+        if (this.notificationsOpen) { this.notificationsOpen = false; this.cdr.markForCheck(); }
     }
 
     goToProfile(): void {
@@ -124,7 +202,37 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
     logout(): void {
         this.memberService.resetAll();
         this.projectService.reset();
+        this.notificationService.resetAll();
         this.profileMenuOpen = false;
         this.authService.logout();
+    }
+
+    goToFeed(): void {
+        this.profileMenuOpen = false;
+        this.router.navigate(['/feed']);
+    }
+
+    get isOnFeed(): boolean {
+        return this.router.url.startsWith('/feed');
+    }
+
+    private updatePageCtx(url: string): void {
+        if (!url || url === '/' || url === '') {
+            this.pageEyebrow = 'PROJELERİNİZ';
+            this.pageTitle   = 'Mission Control';
+        } else if (url.startsWith('/feed')) {
+            this.pageEyebrow = 'KEŞFET';
+            this.pageTitle   = 'Discover';
+        } else if (url.startsWith('/u/')) {
+            const uname = url.split('/')[2]?.split('?')[0] ?? '';
+            this.pageEyebrow = 'PROFİL';
+            this.pageTitle   = '@' + uname;
+        } else if (url.startsWith('/board')) {
+            this.pageEyebrow = 'BOARD';
+            this.pageTitle   = this.activeBoardName || '';
+        } else {
+            this.pageEyebrow = '';
+            this.pageTitle   = '';
+        }
     }
 }

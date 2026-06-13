@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit } from '@angular/core
 import { Router } from '@angular/router';
 
 import { BoardService } from '../../board/service/board.service';
-import { ProjectService } from '../../board/service/project.service';
+import { ProjectService, ProjectVisibility } from '../../board/service/project.service';
 import { LayoutService } from '../../layout/service/app.layout.service';
 
 @Component({
@@ -19,16 +19,18 @@ export class ProjectModalComponent implements OnInit {
   confirmingDelete = false;
   deleting = false;
 
+  readonly ProjectVisibility = ProjectVisibility;
+
   form = {
     name: '',
     description: '',
-    isPublic: false,
+    visibility: ProjectVisibility.Private,
   };
 
   tagChips: string[] = [];
   tagInput = '';
 
-  private originalIsPublic = false;
+  private originalVisibility = ProjectVisibility.Private;
 
   constructor(
     public layoutService: LayoutService,
@@ -43,9 +45,9 @@ export class ProjectModalComponent implements OnInit {
 
       this.form.name = this.config.data.name;
       this.form.description = this.config.data.description || '';
-      this.form.isPublic = !!this.config.data.isPublic;
+      this.form.visibility = this.config.data.visibility ?? ProjectVisibility.Private;
       this.tagChips = [...(this.config.data.tags || [])];
-      this.originalIsPublic = this.form.isPublic;
+      this.originalVisibility = this.form.visibility;
     }
   }
 
@@ -91,8 +93,8 @@ export class ProjectModalComponent implements OnInit {
     this.tagChips.push(tag);
   }
 
-  toggleVisibility(): void {
-    this.form.isPublic = !this.form.isPublic;
+  setVisibility(visibility: ProjectVisibility): void {
+    this.form.visibility = visibility;
   }
 
   toggleDeleteConfirm(): void {
@@ -127,8 +129,8 @@ export class ProjectModalComponent implements OnInit {
         tags: this.tagsValue,
       }).subscribe(() => {
 
-        if (this.form.isPublic !== this.originalIsPublic) {
-          this.projectService.updateVisibility(this.config.projectId, this.form.isPublic).subscribe(() => {
+        if (this.form.visibility !== this.originalVisibility) {
+          this.projectService.updateVisibility(this.config.projectId, this.form.visibility).subscribe(() => {
             this.projectService.loadProjects().subscribe(() => this.close());
           });
           return;
@@ -219,6 +221,7 @@ export class ProjectModalComponent implements OnInit {
       name: this.form.name,
       description: this.form.description,
       coverImageUrl: null,
+      visibility: this.form.visibility,
       tags: this.tagsValue,
     }).subscribe(() => {
 

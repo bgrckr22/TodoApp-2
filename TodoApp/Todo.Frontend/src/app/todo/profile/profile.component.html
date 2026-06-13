@@ -1,282 +1,351 @@
-<div class="profile-root">
+<div class="pr-root">
 
-  <!-- Loading skeleton -->
-  <div class="profile-skeleton" *ngIf="loading">
+  <!-- ── Skeleton ── -->
+  <div class="pr-skeleton" *ngIf="loading">
     <div class="sk-cover"></div>
     <div class="sk-body">
       <div class="sk-avatar"></div>
       <div class="sk-lines">
-        <div class="sk-line sk-line--wide"></div>
-        <div class="sk-line sk-line--medium"></div>
-        <div class="sk-line sk-line--narrow"></div>
+        <div class="sk-line" style="width:55%"></div>
+        <div class="sk-line" style="width:30%"></div>
       </div>
+    </div>
+    <div class="sk-stats">
+      <div class="sk-stat" *ngFor="let _ of [0,1,2,3,4]"></div>
     </div>
   </div>
 
-  <!-- 404 -->
-  <div class="profile-not-found" *ngIf="!loading && !profile">
-    <div class="nf-icon">👤</div>
-    <div class="nf-title">Kullanıcı bulunamadı</div>
-    <div class="nf-sub">{{ '@' + username }} bu platformda kayıtlı değil.</div>
+  <!-- ── 404 ── -->
+  <div class="pr-404" *ngIf="!loading && !profile">
+    <span class="pr-404-icon">◈</span>
+    <div class="pr-404-title">Kullanıcı bulunamadı</div>
+    <div class="pr-404-sub">{{ '@' + username }} bu platformda kayıtlı değil.</div>
   </div>
 
-  <!-- ─────────────── MAIN PROFILE ─────────────── -->
+  <!-- ── CONTENT ── -->
   <ng-container *ngIf="!loading && profile">
-
-    <!-- OWN PROFILE LAYOUT -->
     <ng-container *ngIf="profile.isOwnProfile; else foreignLayout">
-      <div class="profile-own">
 
-        <!-- Cover + Avatar -->
-        <div class="own-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
-          <div class="own-cover-actions" *ngIf="!editMode">
-            <button class="btn-icon-glass" (click)="openEditMode()" title="Profili düzenle">
+      <!-- ─────────── OWN PROFILE ─────────── -->
+      <div class="pr-own">
+
+        <!-- Cover -->
+        <div class="pr-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
+          <div class="pr-cover-symbols" aria-hidden="true">
+            <span class="sym s1">◆</span>
+            <span class="sym s2">◈</span>
+            <span class="sym s3">⬡</span>
+            <span class="sym s4">◎</span>
+            <span class="sym s5">⬡</span>
+          </div>
+          <div class="pr-cover-actions" *ngIf="!editMode">
+            <button class="pr-glass-btn" (click)="openEditMode()" title="Profili düzenle">
               <svg viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>
+              düzenle
             </button>
           </div>
-          <div class="own-avatar-wrap">
-            <div class="own-avatar" [style.background-color]="avatarColor(profile.id)">
-              <img *ngIf="profile.avatarUrl" [src]="profile.avatarUrl" [alt]="profile.fullName">
-              <span *ngIf="!profile.avatarUrl">{{ initial(profile.fullName) }}</span>
+          <!-- Avatar + name anchored to cover bottom -->
+          <div class="pr-cover-identity">
+            <div class="pr-avatar-ring">
+              <div class="pr-avatar" [style.background-color]="avatarColor(profile.id)">
+                <img *ngIf="profile.avatarUrl" [src]="profile.avatarUrl" [alt]="profile.fullName">
+                <span *ngIf="!profile.avatarUrl">{{ initial(profile.fullName) }}</span>
+              </div>
+            </div>
+            <div class="pr-identity-text" *ngIf="!editMode">
+              <div class="pr-name">{{ profile.fullName }} <span class="pr-name-sep">/</span> <span class="pr-name-sub">{{ profile.userName }}</span></div>
+              <div class="pr-sub-line">
+                <span>{{ '@' + profile.userName }}</span>
+                <span *ngIf="profile.location"> · {{ profile.location }}</span>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Edit mode -->
-        <div class="own-edit-panel" *ngIf="editMode">
-          <div class="edit-field-group">
-            <label>Bio</label>
+        <!-- Edit panel -->
+        <div class="pr-edit-panel" *ngIf="editMode">
+          <div class="pr-edit-group">
+            <label>bio</label>
             <textarea [(ngModel)]="editBio" placeholder="Kendini anlat…" rows="3" maxlength="280"></textarea>
           </div>
-          <div class="edit-field-group">
-            <label>Konum</label>
-            <input [(ngModel)]="editLocation" placeholder="İstanbul, Türkiye" maxlength="80">
+          <div class="pr-edit-group">
+            <label>konum</label>
+            <input [(ngModel)]="editLocation" placeholder="İstanbul, TR" maxlength="80">
           </div>
-          <div class="edit-field-group">
-            <label>Etiketler</label>
-            <input [(ngModel)]="editTags" placeholder="tasarım, geliştirme, ux" maxlength="200">
+          <div class="pr-edit-group">
+            <label>etiketler <span class="pr-edit-hint">virgülle ayır</span></label>
+            <input [(ngModel)]="editTags" placeholder="scifi, space-opera, anime" maxlength="200">
           </div>
-          <div class="edit-actions">
-            <button class="btn-secondary" (click)="cancelEdit()">İptal</button>
-            <button class="btn-primary" [class.loading]="savingProfile" (click)="saveProfile()">
-              <span *ngIf="!savingProfile">Kaydet</span>
-              <span *ngIf="savingProfile">Kaydediliyor…</span>
+          <div class="pr-edit-actions">
+            <button class="pr-btn-cancel" (click)="cancelEdit()">iptal</button>
+            <button class="pr-btn-save" [disabled]="savingProfile" (click)="saveProfile()">
+              <span *ngIf="!savingProfile">kaydet</span>
+              <span *ngIf="savingProfile">kaydediliyor…</span>
             </button>
           </div>
         </div>
 
-        <div class="own-body" *ngIf="!editMode">
-          <!-- Identity -->
-          <div class="own-identity">
-            <div class="own-names">
-              <h1 class="own-fullname">{{ profile.fullName }}</h1>
-              <span class="own-username">{{ '@' + profile.userName }}</span>
+        <!-- Stats row -->
+        <div class="pr-stats">
+          <div class="pr-stat">
+            <div class="pr-stat-num">{{ profile.projectCount }}</div>
+            <div class="pr-stat-lbl">proje</div>
+          </div>
+          <div class="pr-stat">
+            <div class="pr-stat-num">{{ profile.boardCount }}</div>
+            <div class="pr-stat-lbl">board</div>
+          </div>
+          <div class="pr-stat">
+            <div class="pr-stat-num">{{ profile.totalStarsReceived }}</div>
+            <div class="pr-stat-lbl">yıldız</div>
+          </div>
+          <div class="pr-stat">
+            <div class="pr-stat-num">{{ profile.followerCount }}</div>
+            <div class="pr-stat-lbl">takipçi</div>
+          </div>
+          <div class="pr-stat">
+            <div class="pr-stat-num">{{ profile.followingCount }}</div>
+            <div class="pr-stat-lbl">takip</div>
+          </div>
+        </div>
+
+        <!-- Bio card -->
+        <div class="pr-bio-card" *ngIf="profile.bio || profile.tags.length">
+          <p class="pr-bio-text" *ngIf="profile.bio">{{ profile.bio }}</p>
+          <div class="pr-bio-tags" *ngIf="profile.tags.length">
+            <span class="pr-inline-tag" *ngFor="let tag of profile.tags">#{{ tag }}</span>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="pr-tabs">
+          <button [class.active]="activeTab === 'projects'" (click)="setTab('projects')">projeler</button>
+          <button [class.active]="activeTab === 'activity'" (click)="setTab('activity')">aktivite</button>
+          <button [class.active]="activeTab === 'starred'" (click)="setTab('starred')">yıldızladıkları</button>
+        </div>
+
+        <!-- Projects grid -->
+        <div class="pr-projects" *ngIf="activeTab === 'projects'">
+          <div class="pr-pcard" *ngFor="let p of projects; trackBy: trackProject; let i = index" (click)="openProject(p)">
+            <div class="pr-pcard-thumb" [style.background]="projectAccent(i)">
+              <span class="pr-pcard-sym">◆</span>
+              <span class="pr-pcard-sym">◈</span>
             </div>
-            <div class="own-stats">
-              <div class="stat-pill">
-                <span class="stat-num">{{ profile.projectCount }}</span>
-                <span class="stat-lbl">Proje</span>
+            <div class="pr-pcard-body">
+              <div class="pr-pcard-head">
+                <span class="pr-pcard-name">{{ p.name }}</span>
+                <span class="pr-pcard-badge" *ngIf="p.visibility === ProjectVisibility.Public">pub</span>
+                <span class="pr-pcard-badge pr-pcard-badge--frnd" *ngIf="p.visibility === ProjectVisibility.FriendsOnly">frnd</span>
+                <span class="pr-pcard-badge pr-pcard-badge--priv" *ngIf="p.visibility === ProjectVisibility.Private">prv</span>
+                <button class="pr-pcard-star" [class.starred]="p.isStarred" (click)="toggleStarProject(p, $event)">★</button>
               </div>
-              <div class="stat-pill">
-                <span class="stat-num">{{ profile.boardCount }}</span>
-                <span class="stat-lbl">Board</span>
-              </div>
-              <div class="stat-pill">
-                <span class="stat-num">{{ profile.totalStarsReceived }}</span>
-                <span class="stat-lbl">Yıldız</span>
-              </div>
-              <div class="stat-pill">
-                <span class="stat-num">{{ profile.followerCount }}</span>
-                <span class="stat-lbl">Takipçi</span>
-              </div>
-              <div class="stat-pill">
-                <span class="stat-num">{{ profile.followingCount }}</span>
-                <span class="stat-lbl">Takip</span>
+              <div class="pr-pcard-meta">
+                <span class="pr-inline-tag" *ngFor="let tag of (p.tags || [] | slice:0:2)">#{{ tag }}</span>
+                <span class="pr-pcard-stat">★ {{ p.starCount ?? 0 }}</span>
               </div>
             </div>
           </div>
+          <div class="pr-empty" *ngIf="!loadingProjects && projects.length === 0">henüz herkese açık proje yok.</div>
+        </div>
 
-          <!-- Bio + location + tags -->
-          <div class="own-meta" *ngIf="profile.bio || profile.location || profile.tags.length">
-            <p class="own-bio" *ngIf="profile.bio">{{ profile.bio }}</p>
-            <div class="own-location" *ngIf="profile.location">
-              <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
-              {{ profile.location }}
-            </div>
-            <div class="own-tags" *ngIf="profile.tags.length">
-              <span class="own-tag" *ngFor="let tag of profile.tags">#{{ tag }}</span>
-            </div>
-          </div>
-
-          <!-- Tabs -->
-          <div class="profile-tabs">
-            <button [class.active]="activeTab === 'projects'" (click)="activeTab = 'projects'">Projeler</button>
-            <button [class.active]="activeTab === 'activity'" (click)="activeTab = 'activity'">Aktivite</button>
-          </div>
-
-          <!-- Projects tab -->
-          <div class="profile-projects" *ngIf="activeTab === 'projects'">
-            <div class="project-card" *ngFor="let p of projects; trackBy: trackProject; let i = index" (click)="openProject(p)">
-              <div class="pc-accent" [style.background]="projectAccent(i)"></div>
-              <div class="pc-body">
-                <div class="pc-head">
-                  <span class="pc-name">{{ p.name }}</span>
-                  <button class="pc-star" [class.starred]="p.isStarred" (click)="toggleStarProject(p, $event)">
-                    <svg viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                  </button>
-                </div>
-                <p class="pc-desc" *ngIf="p.description">{{ p.description }}</p>
-                <div class="pc-foot">
-                  <span class="pc-boards">{{ p.boards?.length ?? 0 }} board</span>
-                </div>
-              </div>
-            </div>
-            <div class="empty-state" *ngIf="!loadingProjects && projects.length === 0">
-              Henüz herkese açık proje yok.
-            </div>
-          </div>
-
-          <!-- Activity tab -->
-          <div class="profile-activity" *ngIf="activeTab === 'activity'">
-            <h3 class="activity-title">Katkı Aktivitesi</h3>
-            <div class="heatmap-scroll">
-              <div class="heatmap-grid">
+        <!-- Activity heatmap -->
+        <div class="pr-heatmap-card" *ngIf="activeTab === 'activity'">
+          <div class="pr-section-label">katkı aktivitesi — son 6 ay</div>
+          <div class="pr-heatmap-scroll">
+            <div class="pr-heatmap">
+              <div class="pr-hm-week" *ngFor="let week of heatmapWeeks">
                 <div
-                  class="hm-cell"
-                  *ngFor="let day of activityGrid"
-                  [attr.data-level]="day.level"
+                  class="pr-hm-cell"
+                  *ngFor="let day of week"
+                  [style.opacity]="day.opacity"
                   [title]="day.date + ': ' + day.count + ' düğüm'"
                 ></div>
               </div>
             </div>
-            <div class="heatmap-legend">
-              <span>Az</span>
-              <span class="hm-legend-dot" data-level="0"></span>
-              <span class="hm-legend-dot" data-level="1"></span>
-              <span class="hm-legend-dot" data-level="2"></span>
-              <span class="hm-legend-dot" data-level="3"></span>
-              <span class="hm-legend-dot" data-level="4"></span>
-              <span>Çok</span>
-            </div>
           </div>
-        </div><!-- /own-body -->
-      </div><!-- /profile-own -->
+        </div>
+
+        <!-- Starred projects -->
+        <div class="pr-projects" *ngIf="activeTab === 'starred'">
+          <div class="pr-loading-row" *ngIf="loadingStarred">
+            <i class="pi pi-spin pi-spinner"></i> yükleniyor…
+          </div>
+          <ng-container *ngIf="!loadingStarred">
+            <div class="pr-pcard" *ngFor="let p of starredProjects; trackBy: trackStarred; let i = index" (click)="openProject(p)">
+              <div class="pr-pcard-thumb" [style.background]="projectAccent(i)">
+                <span class="pr-pcard-sym">◆</span>
+                <span class="pr-pcard-sym">◈</span>
+              </div>
+              <div class="pr-pcard-body">
+                <div class="pr-pcard-head">
+                  <span class="pr-pcard-name">{{ p.name }}</span>
+                  <span class="pr-pcard-badge" *ngIf="p.visibility === ProjectVisibility.Public">pub</span>
+                  <span class="pr-pcard-badge pr-pcard-badge--frnd" *ngIf="p.visibility === ProjectVisibility.FriendsOnly">frnd</span>
+                  <button class="pr-pcard-star starred" (click)="toggleStarProject(p, $event)">★</button>
+                </div>
+                <div class="pr-pcard-meta">
+                  <span class="pr-owner-tag" *ngIf="p.ownerName">{{ p.ownerName }}</span>
+                  <span class="pr-inline-tag" *ngFor="let tag of (p.tags || [] | slice:0:2)">#{{ tag }}</span>
+                  <span class="pr-pcard-stat">★ {{ p.starCount ?? 0 }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="pr-empty" *ngIf="starredProjects.length === 0">henüz yıldızlanan proje yok.</div>
+          </ng-container>
+        </div>
+
+      </div><!-- /pr-own -->
     </ng-container>
 
-    <!-- ─────────── FOREIGN PROFILE LAYOUT ─────────── -->
+    <!-- ─────────── FOREIGN PROFILE ─────────── -->
     <ng-template #foreignLayout>
-      <div class="profile-foreign">
+      <div class="pr-foreign">
 
-        <!-- Left sidebar -->
-        <aside class="foreign-sidebar">
-          <div class="fs-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
-            <div class="fs-avatar" [style.background-color]="avatarColor(profile.id)">
-              <img *ngIf="profile.avatarUrl" [src]="profile.avatarUrl" [alt]="profile.fullName">
-              <span *ngIf="!profile.avatarUrl">{{ initial(profile.fullName) }}</span>
-            </div>
+        <!-- Cover -->
+        <div class="pr-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
+          <div class="pr-cover-symbols" aria-hidden="true">
+            <span class="sym s1">◆</span>
+            <span class="sym s2">◈</span>
+            <span class="sym s3">⬡</span>
+            <span class="sym s4">◎</span>
+            <span class="sym s5">⬡</span>
           </div>
-
-          <div class="fs-identity">
-            <h2 class="fs-fullname">{{ profile.fullName }}</h2>
-            <span class="fs-username">{{ '@' + profile.userName }}</span>
-
-            <div class="fs-follow-row">
-              <button
-                class="follow-btn"
-                [class.following]="profile.isFollowedByMe"
-                (click)="toggleFollow()"
-              >
-                <span *ngIf="!profile.isFollowedByMe">Takip Et</span>
-                <span *ngIf="profile.isFollowedByMe">Takip Ediliyor</span>
-              </button>
-              <span class="follows-back" *ngIf="profile.isFollowingMe">seni takip ediyor</span>
-            </div>
-          </div>
-
-          <div class="fs-bio" *ngIf="profile.bio">{{ profile.bio }}</div>
-
-          <div class="fs-location" *ngIf="profile.location">
-            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
-            {{ profile.location }}
-          </div>
-
-          <div class="fs-tags" *ngIf="profile.tags.length">
-            <span class="fs-tag" *ngFor="let tag of profile.tags">#{{ tag }}</span>
-          </div>
-
-          <div class="fs-stats">
-            <div class="fs-stat">
-              <span class="fs-stat-num">{{ profile.followerCount }}</span>
-              <span class="fs-stat-lbl">Takipçi</span>
-            </div>
-            <div class="fs-stat-sep"></div>
-            <div class="fs-stat">
-              <span class="fs-stat-num">{{ profile.followingCount }}</span>
-              <span class="fs-stat-lbl">Takip</span>
-            </div>
-            <div class="fs-stat-sep"></div>
-            <div class="fs-stat">
-              <span class="fs-stat-num">{{ profile.totalStarsReceived }}</span>
-              <span class="fs-stat-lbl">Yıldız</span>
-            </div>
-          </div>
-        </aside>
-
-        <!-- Main content -->
-        <main class="foreign-main">
-          <div class="profile-tabs">
-            <button [class.active]="activeTab === 'projects'" (click)="activeTab = 'projects'">Projeler</button>
-            <button [class.active]="activeTab === 'activity'" (click)="activeTab = 'activity'">Aktivite</button>
-          </div>
-
-          <!-- Projects tab -->
-          <div class="profile-projects" *ngIf="activeTab === 'projects'">
-            <div class="project-card" *ngFor="let p of projects; trackBy: trackProject; let i = index" (click)="openProject(p)">
-              <div class="pc-accent" [style.background]="projectAccent(i)"></div>
-              <div class="pc-body">
-                <div class="pc-head">
-                  <span class="pc-name">{{ p.name }}</span>
-                  <button class="pc-star" [class.starred]="p.isStarred" (click)="toggleStarProject(p, $event)">
-                    <svg viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                  </button>
-                </div>
-                <p class="pc-desc" *ngIf="p.description">{{ p.description }}</p>
-                <div class="pc-foot">
-                  <span class="pc-boards">{{ p.boards?.length ?? 0 }} board</span>
-                </div>
+          <div class="pr-cover-identity">
+            <div class="pr-avatar-ring">
+              <div class="pr-avatar" [style.background-color]="avatarColor(profile.id)">
+                <img *ngIf="profile.avatarUrl" [src]="profile.avatarUrl" [alt]="profile.fullName">
+                <span *ngIf="!profile.avatarUrl">{{ initial(profile.fullName) }}</span>
               </div>
             </div>
-            <div class="empty-state" *ngIf="!loadingProjects && projects.length === 0">
-              Henüz herkese açık proje yok.
+            <div class="pr-identity-text">
+              <div class="pr-name">{{ profile.fullName }} <span class="pr-name-sep">/</span> <span class="pr-name-sub">{{ profile.userName }}</span></div>
+              <div class="pr-sub-line">
+                <span>{{ '@' + profile.userName }}</span>
+                <span *ngIf="profile.location"> · {{ profile.location }}</span>
+              </div>
             </div>
           </div>
+        </div>
 
-          <!-- Activity tab -->
-          <div class="profile-activity" *ngIf="activeTab === 'activity'">
-            <h3 class="activity-title">Katkı Aktivitesi</h3>
-            <div class="heatmap-scroll">
-              <div class="heatmap-grid">
+        <!-- Stats + follow row -->
+        <div class="pr-foreign-top">
+          <div class="pr-stats">
+            <div class="pr-stat">
+              <div class="pr-stat-num">{{ profile.projectCount }}</div>
+              <div class="pr-stat-lbl">proje</div>
+            </div>
+            <div class="pr-stat">
+              <div class="pr-stat-num">{{ profile.boardCount }}</div>
+              <div class="pr-stat-lbl">board</div>
+            </div>
+            <div class="pr-stat">
+              <div class="pr-stat-num">{{ profile.totalStarsReceived }}</div>
+              <div class="pr-stat-lbl">yıldız</div>
+            </div>
+            <div class="pr-stat">
+              <div class="pr-stat-num">{{ profile.followerCount }}</div>
+              <div class="pr-stat-lbl">takipçi</div>
+            </div>
+            <div class="pr-stat">
+              <div class="pr-stat-num">{{ profile.followingCount }}</div>
+              <div class="pr-stat-lbl">takip</div>
+            </div>
+          </div>
+          <div class="pr-follow-area">
+            <button class="pr-follow-btn" [class.following]="profile.isFollowedByMe" (click)="toggleFollow()">
+              <span *ngIf="!profile.isFollowedByMe">takip et</span>
+              <span *ngIf="profile.isFollowedByMe">✓ takiptesin</span>
+            </button>
+            <span class="pr-follows-back" *ngIf="profile.isFollowingMe">seni takip ediyor</span>
+          </div>
+        </div>
+
+        <!-- Bio -->
+        <div class="pr-bio-card" *ngIf="profile.bio || profile.tags.length">
+          <p class="pr-bio-text" *ngIf="profile.bio">{{ profile.bio }}</p>
+          <div class="pr-bio-tags" *ngIf="profile.tags.length">
+            <span class="pr-inline-tag" *ngFor="let tag of profile.tags">#{{ tag }}</span>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="pr-tabs">
+          <button [class.active]="activeTab === 'projects'" (click)="setTab('projects')">projeler</button>
+          <button [class.active]="activeTab === 'activity'" (click)="setTab('activity')">aktivite</button>
+          <button [class.active]="activeTab === 'starred'" (click)="setTab('starred')">yıldızladıkları</button>
+        </div>
+
+        <!-- Projects grid -->
+        <div class="pr-projects" *ngIf="activeTab === 'projects'">
+          <div class="pr-pcard" *ngFor="let p of projects; trackBy: trackProject; let i = index" (click)="openProject(p)">
+            <div class="pr-pcard-thumb" [style.background]="projectAccent(i)">
+              <span class="pr-pcard-sym">◆</span>
+              <span class="pr-pcard-sym">◈</span>
+            </div>
+            <div class="pr-pcard-body">
+              <div class="pr-pcard-head">
+                <span class="pr-pcard-name">{{ p.name }}</span>
+                <span class="pr-pcard-badge" *ngIf="p.visibility === ProjectVisibility.Public">pub</span>
+                <span class="pr-pcard-badge pr-pcard-badge--frnd" *ngIf="p.visibility === ProjectVisibility.FriendsOnly">frnd</span>
+                <button class="pr-pcard-star" [class.starred]="p.isStarred" (click)="toggleStarProject(p, $event)">★</button>
+              </div>
+              <div class="pr-pcard-meta">
+                <span class="pr-inline-tag" *ngFor="let tag of (p.tags || [] | slice:0:2)">#{{ tag }}</span>
+                <span class="pr-pcard-stat">★ {{ p.starCount ?? 0 }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="pr-empty" *ngIf="!loadingProjects && projects.length === 0">henüz herkese açık proje yok.</div>
+        </div>
+
+        <!-- Activity heatmap -->
+        <div class="pr-heatmap-card" *ngIf="activeTab === 'activity'">
+          <div class="pr-section-label">katkı aktivitesi — son 6 ay</div>
+          <div class="pr-heatmap-scroll">
+            <div class="pr-heatmap">
+              <div class="pr-hm-week" *ngFor="let week of heatmapWeeks">
                 <div
-                  class="hm-cell"
-                  *ngFor="let day of activityGrid"
-                  [attr.data-level]="day.level"
+                  class="pr-hm-cell"
+                  *ngFor="let day of week"
+                  [style.opacity]="day.opacity"
                   [title]="day.date + ': ' + day.count + ' düğüm'"
                 ></div>
               </div>
             </div>
-            <div class="heatmap-legend">
-              <span>Az</span>
-              <span class="hm-legend-dot" data-level="0"></span>
-              <span class="hm-legend-dot" data-level="1"></span>
-              <span class="hm-legend-dot" data-level="2"></span>
-              <span class="hm-legend-dot" data-level="3"></span>
-              <span class="hm-legend-dot" data-level="4"></span>
-              <span>Çok</span>
-            </div>
           </div>
-        </main>
-      </div><!-- /profile-foreign -->
+        </div>
+
+        <!-- Starred projects -->
+        <div class="pr-projects" *ngIf="activeTab === 'starred'">
+          <div class="pr-loading-row" *ngIf="loadingStarred">
+            <i class="pi pi-spin pi-spinner"></i> yükleniyor…
+          </div>
+          <ng-container *ngIf="!loadingStarred">
+            <div class="pr-pcard" *ngFor="let p of starredProjects; trackBy: trackStarred; let i = index" (click)="openProject(p)">
+              <div class="pr-pcard-thumb" [style.background]="projectAccent(i)">
+                <span class="pr-pcard-sym">◆</span>
+                <span class="pr-pcard-sym">◈</span>
+              </div>
+              <div class="pr-pcard-body">
+                <div class="pr-pcard-head">
+                  <span class="pr-pcard-name">{{ p.name }}</span>
+                  <span class="pr-pcard-badge" *ngIf="p.visibility === ProjectVisibility.Public">pub</span>
+                  <span class="pr-pcard-badge pr-pcard-badge--frnd" *ngIf="p.visibility === ProjectVisibility.FriendsOnly">frnd</span>
+                  <button class="pr-pcard-star starred" (click)="toggleStarProject(p, $event)">★</button>
+                </div>
+                <div class="pr-pcard-meta">
+                  <span class="pr-owner-tag" *ngIf="p.ownerName">{{ p.ownerName }}</span>
+                  <span class="pr-inline-tag" *ngFor="let tag of (p.tags || [] | slice:0:2)">#{{ tag }}</span>
+                  <span class="pr-pcard-stat">★ {{ p.starCount ?? 0 }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="pr-empty" *ngIf="starredProjects.length === 0">henüz yıldızlanan proje yok.</div>
+          </ng-container>
+        </div>
+
+      </div><!-- /pr-foreign -->
     </ng-template>
 
-  </ng-container><!-- /!loading && profile -->
+  </ng-container>
 </div>

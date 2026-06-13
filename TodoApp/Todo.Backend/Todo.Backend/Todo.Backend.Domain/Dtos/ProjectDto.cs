@@ -1,14 +1,17 @@
-﻿public class ProjectDto
+﻿using Todo.Backend.Domain.Enums;
+
+public class ProjectDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = default!;
     public string? Description { get; set; }
     public string? CoverImageUrl { get; set; }
-    public bool IsPublic { get; set; }
+    public ProjectVisibility Visibility { get; set; }
     public List<string> Tags { get; set; } = new();
 
     public Guid OwnerId { get; set; }
     public string OwnerName { get; set; } = default!;
+    public string OwnerUserName { get; set; } = default!;
 
     public DateTime CreatedDate { get; set; }
     public int BoardCount { get; set; }
@@ -24,7 +27,7 @@ public sealed class ProjectDetailDto
     public string Name { get; set; } = default!;
     public string? Description { get; set; }
     public string? CoverImageUrl { get; set; }
-    public bool IsPublic { get; set; }
+    public ProjectVisibility Visibility { get; set; }
 
     public AppUserDto Owner { get; set; } = default!;
     //public List<ProjectMembershipDto> Members { get; set; } = new();

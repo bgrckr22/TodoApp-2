@@ -136,6 +136,13 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   private _globalMouseUpHandler: (() => void) | null = null;
   private _globalMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
 
+  // ── Touch / mobile ────────────────────────────
+  private _touchPanStart: { x: number; y: number; stageX: number; stageY: number } | null = null;
+  private _lastPinchDistance: number | null = null;
+  private _touchStartHandler: ((e: TouchEvent) => void) | null = null;
+  private _touchMoveHandler: ((e: TouchEvent) => void) | null = null;
+  private _touchEndHandler: ((e: TouchEvent) => void) | null = null;
+
   // ── Minimap ───────────────────────────────────
   private minimapCanvas: HTMLCanvasElement | null = null;
   private minimapRaf: number | null = null;
@@ -448,6 +455,12 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     this.stage?.destroy();
     if (this._globalMouseUpHandler)   window.removeEventListener('mouseup',   this._globalMouseUpHandler);
     if (this._globalMouseMoveHandler) window.removeEventListener('mousemove', this._globalMouseMoveHandler);
+    const el = this.stage?.container();
+    if (el) {
+      if (this._touchStartHandler) el.removeEventListener('touchstart', this._touchStartHandler);
+      if (this._touchMoveHandler)  el.removeEventListener('touchmove',  this._touchMoveHandler);
+      if (this._touchEndHandler)   el.removeEventListener('touchend',   this._touchEndHandler);
+    }
   }
 
 
@@ -1712,6 +1725,91 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       this.viewportSave$.next();
       this.viewportChange$.next();
     });
+
+    // ── Touch support (mobile pan + pinch-zoom) ───────────────────────────
+    const container = this.stage.container();
+    container.style.touchAction = 'none'; // prevent browser scroll interference
+
+    const MIN_ZOOM = 0.2, MAX_ZOOM = 3;
+
+    this._touchStartHandler = (e: TouchEvent) => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        this._touchPanStart = { x: t.clientX, y: t.clientY, stageX: this.stage.x(), stageY: this.stage.y() };
+        this._lastPinchDistance = null;
+        this.layer.listening(false);
+        this.setShadowsEnabled(false);
+        this.showMinimap();
+      } else if (e.touches.length === 2) {
+        this._touchPanStart = null;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        this._lastPinchDistance = Math.hypot(dx, dy);
+        this.layer.listening(false);
+        this.setShadowsEnabled(false);
+        this.showMinimap();
+      }
+    };
+
+    this._touchMoveHandler = (e: TouchEvent) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && this._touchPanStart) {
+        const t = e.touches[0];
+        const dx = t.clientX - this._touchPanStart.x;
+        const dy = t.clientY - this._touchPanStart.y;
+        this.stage.position({ x: this._touchPanStart.stageX + dx, y: this._touchPanStart.stageY + dy });
+        this.clampViewport();
+        this.scheduleGridUpdate();
+        this.scheduleDraw();
+      } else if (e.touches.length === 2 && this._lastPinchDistance !== null) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const newDist = Math.hypot(dx, dy);
+        const ratio = newDist / this._lastPinchDistance;
+        this._lastPinchDistance = newDist;
+
+        const oldScale = this.stage.scaleX();
+        const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, oldScale * ratio));
+
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const containerRect = container.getBoundingClientRect();
+        const px = midX - containerRect.left;
+        const py = midY - containerRect.top;
+
+        const anchorX = (px - this.stage.x()) / oldScale;
+        const anchorY = (py - this.stage.y()) / oldScale;
+
+        this.stage.scale({ x: newScale, y: newScale });
+        this.stage.position({ x: px - anchorX * newScale, y: py - anchorY * newScale });
+        this.clampViewport();
+        this.scheduleGridUpdate();
+        this.scheduleDraw();
+        this.showZoomToast(Math.round(newScale * 100));
+      }
+    };
+
+    this._touchEndHandler = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        this._touchPanStart = null;
+        this._lastPinchDistance = null;
+        this.layer.listening(true);
+        this.setShadowsEnabled(true);
+        this.scheduleMinimapDraw();
+        this.viewportSave$.next();
+        this.viewportChange$.next();
+      } else if (e.touches.length === 1 && this._lastPinchDistance !== null) {
+        // Went from 2 fingers to 1 — switch to pan
+        const t = e.touches[0];
+        this._touchPanStart = { x: t.clientX, y: t.clientY, stageX: this.stage.x(), stageY: this.stage.y() };
+        this._lastPinchDistance = null;
+      }
+    };
+
+    container.addEventListener('touchstart', this._touchStartHandler, { passive: false });
+    container.addEventListener('touchmove',  this._touchMoveHandler,  { passive: false });
+    container.addEventListener('touchend',   this._touchEndHandler,   { passive: false });
   }
 
 

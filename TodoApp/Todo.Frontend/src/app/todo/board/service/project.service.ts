@@ -3,6 +3,12 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
+export enum ProjectVisibility {
+  Public = 0,
+  FriendsOnly = 1,
+  Private = 2,
+}
+
 export interface BoardListItem {
   id: string;
   name: string;
@@ -17,10 +23,11 @@ export interface Project {
   name: string;
   description?: string;
   coverImageUrl?: string;
-  isPublic?: boolean;
+  visibility?: ProjectVisibility;
   tags?: string[];
   ownerId?: string;
   ownerName?: string;
+  ownerUserName?: string;
   createdDate?: string;
   memberCount?: number;
   starCount?: number;
@@ -100,7 +107,7 @@ export class ProjectService {
     this._externalProject$.next(null);
     localStorage.removeItem('active_board_id');
   }
-  create(data: { name: string; description?: string | null; coverImageUrl?: string | null; tags?: string | null }) {
+  create(data: { name: string; description?: string | null; coverImageUrl?: string | null; visibility?: ProjectVisibility; tags?: string | null }) {
     return this.http.post(this.apiUrl + "Project/Create", data);
   }
   update(data: { id: string; name: string; description?: string | null; tags?: string | null }) {
@@ -109,12 +116,15 @@ export class ProjectService {
   delete(id: string): Observable<Project> {
     return this.http.post<Project>(this.apiUrl + "Project/Delete", { id: id });
   }
-  updateVisibility(projectId: string, isPublic: boolean) {
-    return this.http.post(this.apiUrl + "Project/UpdateVisibility", { projectId, isPublic });
+  updateVisibility(projectId: string, visibility: ProjectVisibility) {
+    return this.http.post(this.apiUrl + "Project/UpdateVisibility", { projectId, visibility });
   }
 
-  search(term: string) {
-    return this.http.get<any>(`${this.apiUrl}Project/Search`, { params: { search: term } });
+  /** Paginated, optionally tag-filtered search over public projects. */
+  search(term: string, page: number = 1, pageSize: number = 20, tag?: string) {
+    const params: Record<string, string | number> = { search: term, page, pageSize };
+    if (tag) params['tag'] = tag;
+    return this.http.get<any>(`${this.apiUrl}Project/Search`, { params });
   }
 
   getStarred() {

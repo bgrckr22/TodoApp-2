@@ -19,6 +19,11 @@ public sealed class JwtTokenOptionsSetup(
         options.TokenValidationParameters.IssuerSigningKey =
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Value.SecretKey));
 
+        // Roles are issued as a simple "Role" claim (matching the other custom claims:
+        // "Id", "Name", "Email", "UserName"). Tell the auth handler to treat that claim
+        // as the role claim so [Authorize(Roles = "...")] / User.IsInRole(...) work.
+        options.TokenValidationParameters.RoleClaimType = "Role";
+
         // SignalR WebSocket connections cannot set HTTP headers.
         // The client sends the JWT as ?access_token=... query parameter instead.
         options.Events = new JwtBearerEvents

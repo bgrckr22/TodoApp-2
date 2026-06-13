@@ -60,7 +60,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ProjectId");
 
-                    b.ToTable("Boards");
+                    b.ToTable("Boards", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -80,7 +80,22 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles");
+                    b.ToTable("Roles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("UserRoles", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.AppUser", b =>
@@ -165,7 +180,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
@@ -222,7 +237,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("BoardViewports");
+                    b.ToTable("BoardViewports", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Edge", b =>
@@ -299,7 +314,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TargetNodeId");
 
-                    b.ToTable("Edges");
+                    b.ToTable("Edges", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Node", b =>
@@ -383,7 +398,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Nodes");
+                    b.ToTable("Nodes", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.NodeFile", b =>
@@ -442,6 +457,57 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.ToTable("NodeFiles", (string)null);
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedEntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("RecipientUserId", "IsRead", "CreatedDate");
+
+                    b.ToTable("Notifications", (string)null);
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -469,9 +535,6 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsPublic")
-                        .HasColumnType("bit");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -488,9 +551,12 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("Visibility")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Projects");
+                    b.ToTable("Projects", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectMembership", b =>
@@ -625,7 +691,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tags");
+                    b.ToTable("Tags", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Todo", b =>
@@ -666,7 +732,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Todos");
+                    b.ToTable("Todos", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoItem", b =>
@@ -713,7 +779,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("NodeId");
 
-                    b.ToTable("TodoItems");
+                    b.ToTable("TodoItems", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoTag", b =>
@@ -746,7 +812,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TodoId");
 
-                    b.ToTable("TodoTags");
+                    b.ToTable("TodoTags", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.UserFollow", b =>
@@ -801,6 +867,21 @@ namespace Todo.Backend.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Todo.Backend.Domain.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
@@ -871,6 +952,25 @@ namespace Todo.Backend.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Node");
+                });
+
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("Todo.Backend.Domain.Entities.AppUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Todo.Backend.Domain.Entities.AppUser", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Recipient");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectMembership", b =>

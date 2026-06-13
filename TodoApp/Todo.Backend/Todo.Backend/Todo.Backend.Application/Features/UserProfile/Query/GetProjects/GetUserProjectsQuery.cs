@@ -6,6 +6,7 @@ using Todo.Backend.Application.Common.Helpers;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Dtos;
 using Todo.Backend.Domain.Entities;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -17,6 +18,7 @@ internal sealed class GetUserProjectsQueryHandler(
     UserManager<AppUser> userManager,
     IProjectRepository projectRepository,
     IProjectStarRepository starRepository,
+    IUserFollowRepository followRepository,
     IMapper mapper,
     IUserContext userContext
 ) : IRequestHandler<GetUserProjectsQuery, Result<List<ProjectDto>>>
@@ -31,10 +33,15 @@ internal sealed class GetUserProjectsQueryHandler(
         if (target is null)
             return Result<List<ProjectDto>>.Succeed(new List<ProjectDto>());
 
+        var isFriend = callerId != Guid.Empty && callerId != target.Id &&
+            await followRepository.AreMutualFollowersAsync(callerId, target.Id, cancellationToken);
+
         var projects = await projectRepository
             .GetAll()
             .Include(p => p.Boards!.Where(b => b.IsActive))
-            .Where(p => p.IsActive && p.OwnerId == target.Id && p.IsPublic)
+            .Where(p => p.IsActive && p.OwnerId == target.Id &&
+                (p.Visibility == ProjectVisibility.Public ||
+                 (p.Visibility == ProjectVisibility.FriendsOnly && isFriend)))
             .OrderByDescending(p => p.CreatedDate)
             .ToListAsync(cancellationToken);
 

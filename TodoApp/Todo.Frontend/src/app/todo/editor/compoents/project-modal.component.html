@@ -41,50 +41,73 @@
           [placeholder]="tagChips.length ? 'Etiket ekle…' : 'Etiketler — virgül veya enter ile ayırın (örn: tasarım, planlama)'" />
       </div>
 
-      <ng-container *ngIf="isSettingsMode">
+      <!-- Visibility — shown in both create and settings mode for projects -->
+      <ng-container *ngIf="!isBoardMode">
 
         <div class="visibility-row">
           <div class="visibility-info">
             <span class="visibility-label">Visibility</span>
             <span class="visibility-hint">
-              {{ form.isPublic ? 'Anyone can find and view this project.' : 'Only members can see this project.' }}
+              {{
+                form.visibility === ProjectVisibility.Public
+                  ? 'Anyone can find and view this project.'
+                  : (form.visibility === ProjectVisibility.FriendsOnly
+                    ? 'Only people you mutually follow can view this project.'
+                    : 'Only members can see this project.')
+              }}
             </span>
           </div>
 
-          <button class="visibility-toggle" [class.on]="form.isPublic" (click)="toggleVisibility()">
-            <span class="visibility-toggle-knob"></span>
-          </button>
+          <div class="visibility-options">
+            <button type="button" class="visibility-option" [class.active]="form.visibility === ProjectVisibility.Public" (click)="setVisibility(ProjectVisibility.Public)">
+              Public
+            </button>
+            <button type="button" class="visibility-option" [class.active]="form.visibility === ProjectVisibility.FriendsOnly" (click)="setVisibility(ProjectVisibility.FriendsOnly)">
+              Friends Only
+            </button>
+            <button type="button" class="visibility-option" [class.active]="form.visibility === ProjectVisibility.Private" (click)="setVisibility(ProjectVisibility.Private)">
+              Private
+            </button>
+          </div>
         </div>
-        <span class="visibility-state" [class.public]="form.isPublic">
-          {{ form.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+        <span class="visibility-state"
+          [class.public]="form.visibility === ProjectVisibility.Public"
+          [class.friends]="form.visibility === ProjectVisibility.FriendsOnly">
+          {{
+            form.visibility === ProjectVisibility.Public
+              ? 'PUBLIC'
+              : (form.visibility === ProjectVisibility.FriendsOnly ? 'FRIENDS' : 'PRIVATE')
+          }}
         </span>
 
-        <div class="danger-zone">
-          <div class="danger-info">
-            <span class="danger-label">Delete this project</span>
-            <span class="danger-hint">All boards, nodes and members will be permanently removed. This cannot be undone.</span>
-          </div>
-
-          <ng-container *ngIf="!confirmingDelete">
-            <button class="danger-btn" (click)="toggleDeleteConfirm()">
-              <i class="pi pi-trash"></i>
-              Delete Project
-            </button>
-          </ng-container>
-
-          <ng-container *ngIf="confirmingDelete">
-            <div class="danger-confirm">
-              <span>Are you sure? This is permanent.</span>
-              <div class="danger-confirm-actions">
-                <button class="cancel-btn" (click)="toggleDeleteConfirm()">Cancel</button>
-                <button class="danger-btn" [disabled]="deleting" (click)="deleteProject()">
-                  <i class="pi pi-trash"></i>
-                  {{ deleting ? 'Deleting…' : 'Yes, delete it' }}
-                </button>
-              </div>
+        <ng-container *ngIf="isSettingsMode">
+          <div class="danger-zone">
+            <div class="danger-info">
+              <span class="danger-label">Delete this project</span>
+              <span class="danger-hint">All boards, nodes and members will be permanently removed. This cannot be undone.</span>
             </div>
-          </ng-container>
-        </div>
+
+            <ng-container *ngIf="!confirmingDelete">
+              <button class="danger-btn" (click)="toggleDeleteConfirm()">
+                <i class="pi pi-trash"></i>
+                Delete Project
+              </button>
+            </ng-container>
+
+            <ng-container *ngIf="confirmingDelete">
+              <div class="danger-confirm">
+                <span>Are you sure? This is permanent.</span>
+                <div class="danger-confirm-actions">
+                  <button class="cancel-btn" (click)="toggleDeleteConfirm()">Cancel</button>
+                  <button class="danger-btn" [disabled]="deleting" (click)="deleteProject()">
+                    <i class="pi pi-trash"></i>
+                    {{ deleting ? 'Deleting…' : 'Yes, delete it' }}
+                  </button>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </ng-container>
 
       </ng-container>
 

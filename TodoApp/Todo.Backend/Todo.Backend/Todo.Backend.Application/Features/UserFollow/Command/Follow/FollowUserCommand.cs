@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Entities;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -12,6 +13,8 @@ public sealed record FollowUserCommand(Guid TargetUserId) : IRequest<Result<stri
 
 internal sealed class FollowUserCommandHandler(
     IUserFollowRepository followRepository,
+    INotificationRepository notificationRepository,
+    INotificationPusher notificationPusher,
     UserManager<AppUser> userManager,
     IUserContext userContext,
     IUnitOfWork unitOfWork
@@ -40,7 +43,29 @@ internal sealed class FollowUserCommandHandler(
         };
 
         await followRepository.AddAsync(follow, cancellationToken);
+
+        var caller = await userManager.FindByIdAsync(callerId.ToString());
+
+        var notification = new Domain.Entities.Notification
+        {
+            RecipientUserId = request.TargetUserId,
+            ActorUserId = callerId,
+            Type = NotificationType.NewFollower,
+            RelatedEntityId = null
+        };
+
+        await notificationRepository.AddAsync(notification, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await notificationPusher.PushAsync(request.TargetUserId, new NotificationDto(
+            notification.Id,
+            notification.Type.ToString(),
+            callerId,
+            caller?.UserName ?? string.Empty,
+            caller?.FullName ?? string.Empty,
+            notification.RelatedEntityId,
+            notification.CreatedDate
+        ), cancellationToken);
 
         return Result<string>.Succeed(follow.Id.ToString());
     }

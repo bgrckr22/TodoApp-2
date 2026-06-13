@@ -4,6 +4,15 @@
     <span>Story Board</span>
   </a>
 
+  <!-- Page context — centered -->
+  <div class="topbar-page-ctx" *ngIf="pageEyebrow">
+    <div class="topbar-page-eyebrow">
+      <span class="topbar-dot"></span>
+      {{ pageEyebrow }}
+    </div>
+    <div class="topbar-page-title">{{ pageTitle }}</div>
+  </div>
+
   <!-- Mobile toggle -->
   <button #topbarmenubutton class="p-link layout-topbar-menu-button layout-topbar-button"
     (click)="layoutService.showProfileSidebar()">
@@ -19,12 +28,65 @@
       (openModal)="openMemberModal()">
     </app-member-avatar-stack>
 
+    <!-- Keşfet nav -->
+    <button class="topbar-feed-btn" [class.active]="isOnFeed" (click)="goToFeed()" title="Keşfet">
+      <i class="pi pi-compass"></i>
+      <span>Keşfet</span>
+    </button>
+
     <!-- Theme toggle -->
     <button class="p-link layout-topbar-button theme-toggle"
       (click)="themeService.toggle()"
       [title]="themeService.isDark ? 'Switch to light' : 'Switch to dark'">
       <i [class]="themeService.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
     </button>
+
+    <!-- Notification bell with dropdown -->
+    <div class="notif-btn-wrapper" (click)="$event.stopPropagation()">
+      <button class="p-link layout-topbar-button notif-trigger invite-bell"
+        [class.active]="notificationsOpen"
+        (click)="toggleNotifications($event)"
+        title="Notifications">
+        <i class="pi pi-bell"></i>
+        <span class="invite-badge" *ngIf="unreadCount > 0">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
+      </button>
+
+      <div class="notif-dropdown" *ngIf="notificationsOpen">
+        <div class="notif-header">
+          <p class="pd-section-label">Notifications</p>
+          <button class="notif-mark-all" *ngIf="unreadCount > 0" (click)="markAllNotificationsRead()">Mark all read</button>
+        </div>
+
+        <div class="pd-divider"></div>
+
+        <div class="notif-list" *ngIf="notifications.length > 0; else noNotifs">
+          <button class="notif-item" *ngFor="let n of notifications"
+            [class.unread]="!n.isRead"
+            (click)="onNotificationClick(n)">
+            <div class="notif-avatar" *ngIf="n.actorAvatarUrl; else notifIcon">
+              <img [src]="n.actorAvatarUrl" alt="">
+            </div>
+            <ng-template #notifIcon>
+              <div class="notif-avatar notif-avatar--icon">
+                <i [class]="n.type === 'NewFollower' ? 'pi pi-user-plus' : 'pi pi-folder-open'"></i>
+              </div>
+            </ng-template>
+            <div class="notif-body">
+              <span class="notif-text">{{ getNotificationText(n) }}</span>
+              <span class="notif-time">{{ timeAgo(n.createdDate) }}</span>
+            </div>
+            <span class="notif-unread-dot" *ngIf="!n.isRead"></span>
+          </button>
+        </div>
+
+        <ng-template #noNotifs>
+          <div class="notif-empty">
+            <i class="pi pi-bell"></i>
+            <span>No notifications yet</span>
+          </div>
+        </ng-template>
+      </div>
+    </div>
 
     <!-- Profile button with dropdown -->
     <div class="profile-btn-wrapper" (click)="$event.stopPropagation()">

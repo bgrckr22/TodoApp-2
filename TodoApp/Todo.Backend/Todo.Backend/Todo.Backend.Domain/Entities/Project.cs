@@ -1,4 +1,5 @@
-﻿
+﻿using Todo.Backend.Domain.Enums;
+
 namespace Todo.Backend.Domain.Entities
 {
     public class Project : BaseEntity
@@ -6,7 +7,7 @@ namespace Todo.Backend.Domain.Entities
         public string Name { get; set; } = default!;
         public string? Description { get; set; }
         public string? CoverImageUrl { get; set; }
-        public bool IsPublic { get; set; }
+        public ProjectVisibility Visibility { get; set; }
 
         // Comma-separated hashtags (e.g. "tasarım,planlama") — kept as a flat string to avoid a junction table for a lightweight feature.
         public string? Tags { get; set; }

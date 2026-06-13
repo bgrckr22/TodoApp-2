@@ -28,6 +28,14 @@ export class DecodeService {
     getUserEmail(): string | null {
         return this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.Email || null;
     }
-    
-    
+
+    getRoles(): string[] {
+        const role = this.jwtHelperService.decodeToken(localStorage.getItem("sbToken") || '')?.Role;
+        if (!role) return [];
+        return Array.isArray(role) ? role : [role];
+    }
+
+    isAdmin(): boolean {
+        return this.getRoles().includes('Admin');
+    }
 }

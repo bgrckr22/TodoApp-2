@@ -78,61 +78,15 @@
   50%      { opacity: 0.95; }
 }
 
-// ── Slim header ───────────────────────────────────────────────────────────────
-.dash-topline {
+// ── Actions strip ─────────────────────────────────────────────────────────────
+.dash-actions-row {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 18px 28px;
-  background:
-    radial-gradient(ellipse 70% 160% at 85% 50%, rgba(99,102,241,0.10) 0%, transparent 65%),
-    linear-gradient(160deg, #0a0a1e 0%, #060612 100%);
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-}
-
-.topline-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #6366f1;
-  margin: 0 0 4px;
-}
-
-.eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #6366f1;
-  box-shadow: 0 0 8px #6366f1;
-  animation: dot-twinkle 2s ease-in-out infinite alternate;
-}
-
-@keyframes dot-twinkle {
-  from { opacity: 0.4; transform: scale(0.85); }
-  to   { opacity: 1;   transform: scale(1.2); }
-}
-
-.topline-title {
-  font-size: 21px;
-  font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.02em;
-  background: linear-gradient(120deg, #e0e7ff 0%, #a5b4fc 45%, #818cf8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  line-height: 1.1;
-}
-
-.topline-actions {
-  display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 18px;
+  padding: 7px 28px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
 }
 
 .btn-feed-link {
@@ -381,6 +335,12 @@
     color: #6ee7b7;
     border-color: rgba(52,211,153,0.3);
   }
+
+  &.friends {
+    background: rgba(168,85,247,0.14);
+    color: #c4b5fd;
+    border-color: rgba(168,85,247,0.3);
+  }
 }
 
 .row-meta {
@@ -590,6 +550,12 @@
     background: rgba(52,211,153,0.13);
     color: #6ee7b7;
     border-color: rgba(52,211,153,0.32);
+  }
+
+  &.friends {
+    background: rgba(168,85,247,0.15);
+    color: #c4b5fd;
+    border-color: rgba(168,85,247,0.32);
   }
 }
 
@@ -909,6 +875,23 @@
   gap: 10px;
 }
 
+.profile-link {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.18s;
+  padding: 3px 4px;
+  margin: -3px -4px;
+
+  &:hover {
+    background: rgba(99, 102, 241, 0.1);
+  }
+
+  &:not(.clickable) {
+    cursor: default;
+    &:hover { background: transparent; }
+  }
+}
+
 .owner-avatar {
   width: 30px;
   height: 30px;
@@ -1201,6 +1184,12 @@ html:not(.dark-mode) {
       color: #059669;
       border-color: rgba(16,185,129,0.28);
     }
+
+    &.friends {
+      background: rgba(168,85,247,0.10);
+      color: #7c3aed;
+      border-color: rgba(168,85,247,0.3);
+    }
   }
 
   .foreign-owner-badge {
@@ -1270,4 +1259,58 @@ html:not(.dark-mode) {
 
   .dash-empty-mini,
   .dash-detail-empty { color: #6b7280; i { color: #94a3b8; } }
+}
+
+// ── Mobile responsive ─────────────────────────────────────────────────────────
+// ≤ 900px: hide right info panel (project detail still visible)
+@media (max-width: 900px) {
+  .dash-info { display: none; }
+  .dash-detail { padding: 16px; }
+}
+
+// ≤ 700px: stack project list above detail, both scrollable
+@media (max-width: 700px) {
+  .dash-root { overflow-y: auto; }
+
+  .dash-shell {
+    flex-direction: column;
+    overflow: visible;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .dash-projects {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    max-height: 340px;
+    flex-shrink: 0;
+  }
+
+  .project-list {
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .dash-detail {
+    flex: none;
+    overflow-y: visible;
+    padding: 14px 14px 32px;
+  }
+
+  .board-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)) !important;
+  }
+
+  .detail-head { gap: 10px; }
+  .detail-title-row { flex-wrap: wrap; gap: 8px; }
+}
+
+// ≤ 480px: tighten further
+@media (max-width: 480px) {
+  .dash-projects { max-height: 260px; }
+  .panel-tabs button { font-size: 10px; padding: 7px 10px; }
+  .board-grid { grid-template-columns: 1fr 1fr !important; }
+  .board-space-tile { min-height: 100px; }
+  .detail-head h1 { font-size: 16px; }
 }

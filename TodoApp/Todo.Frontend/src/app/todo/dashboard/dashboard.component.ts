@@ -9,13 +9,14 @@ import {
 import { Router } from '@angular/router';
 import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
-import { ProjectService, Project, BoardListItem } from '../board/service/project.service';
+import { ProjectService, Project, BoardListItem, ProjectVisibility } from '../board/service/project.service';
 import { BoardService } from '../board/service/board.service';
 import { NodeService } from '../node/service/node.service';
 import { HyperspaceService } from '../shared/hyperspace.service';
 import { LayoutService } from '../layout/service/app.layout.service';
 import { ProjectMemberService } from '../member/service/project-member.service';
 import { InvitationStatus, ProjectMember, ProjectRole } from '../member/model/project-member.model';
+import { DecodeService } from '../service/decode.service';
 
 // ── Role → visual config (mirrors the viewer/editor distinction in the UI) ───
 const ROLE_META: Record<ProjectRole, { label: string; color: string }> = {
@@ -88,6 +89,8 @@ export interface ProjectCard {
 })
 export class DashboardComponent implements OnInit, OnDestroy {
 
+  readonly ProjectVisibility = ProjectVisibility;
+
   cards: ProjectCard[] = [];
   selected: ProjectCard | null = null;
   members: ProjectMember[] = [];
@@ -136,6 +139,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private router: Router,
     private hyperspace: HyperspaceService,
     private cdr: ChangeDetectorRef,
+    private decodeService: DecodeService,
   ) {}
 
   @HostListener('document:click')
@@ -483,6 +487,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   trackMember(_i: number, m: ProjectMember): string { return m.membershipId; }
+
+  navigateToProfile(userName: string | undefined): void {
+    if (!userName) return;
+    this.router.navigate(['/u', userName]);
+  }
+
+  get ownerUserName(): string | null {
+    return this.selected?.project.ownerUserName ?? null;
+  }
+
+  get isSelectedOwner(): boolean {
+    const myId = this.decodeService.getUserId();
+    return !!myId && this.selected?.project.ownerId === myId;
+  }
 
   trackCard(_i: number, c: ProjectCard): string { return c.project.id; }
   trackStarred(_i: number, p: Project): string { return p.id; }

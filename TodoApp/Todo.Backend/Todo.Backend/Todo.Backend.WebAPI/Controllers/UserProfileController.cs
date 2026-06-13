@@ -4,6 +4,7 @@ using Todo.Backend.Application.Features.UserProfile.Command.Update;
 using Todo.Backend.Application.Features.UserProfile.Query.GetActivity;
 using Todo.Backend.Application.Features.UserProfile.Query.GetProfile;
 using Todo.Backend.Application.Features.UserProfile.Query.GetProjects;
+using Todo.Backend.Application.Features.UserProfile.Query.GetStarredProjects;
 using Todo.Backend.WebAPI.Abstractions;
 
 namespace Todo.Backend.WebAPI.Controllers;
@@ -30,6 +31,13 @@ public class UserProfileController : ApiController
     public async Task<IActionResult> GetActivity([FromQuery] string username, CancellationToken ct)
     {
         var res = await _mediator.Send(new GetUserActivityQuery(username), ct);
+        return StatusCode(res.StatusCode, res);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStarredProjects([FromQuery] string username, CancellationToken ct)
+    {
+        var res = await _mediator.Send(new GetUserStarredProjectsQuery(username), ct);
         return StatusCode(res.StatusCode, res);
     }
 

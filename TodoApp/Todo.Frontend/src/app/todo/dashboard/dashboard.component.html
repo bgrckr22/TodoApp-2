@@ -1,26 +1,5 @@
 <div class="dash-root">
 
-  <!-- ── Slim header ──────────────────────────────────────────────────────── -->
-  <div class="dash-topline">
-    <div>
-      <p class="topline-eyebrow">
-        <span class="eyebrow-dot"></span>
-        Projeleriniz
-      </p>
-      <h1 class="topline-title">Mission Control</h1>
-    </div>
-    <div class="topline-actions">
-      <button class="btn-feed-link" (click)="goToFeed($event)">
-        <i class="pi pi-compass"></i>
-        Keşfet
-      </button>
-
-      <div class="topline-stat" *ngIf="cards.length">
-        <b>{{ cards.length }}</b> aktif proje
-      </div>
-    </div>
-  </div>
-
   <!-- ── 3-column shell ───────────────────────────────────────────────────── -->
   <div class="dash-shell">
 
@@ -69,8 +48,8 @@
           <div class="row-body">
             <div class="row-main">
               <span class="row-name">{{ card.project.name }}</span>
-              <span class="row-badge" [class.public]="card.project.isPublic">
-                {{ card.project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              <span class="row-badge" [class.public]="card.project.visibility === ProjectVisibility.Public" [class.friends]="card.project.visibility === ProjectVisibility.FriendsOnly">
+                {{ card.project.visibility === ProjectVisibility.Public ? 'PUBLIC' : (card.project.visibility === ProjectVisibility.FriendsOnly ? 'FRIENDS' : 'PRIVATE') }}
               </span>
             </div>
 
@@ -119,8 +98,8 @@
           <div class="row-body">
             <div class="row-main">
               <span class="row-name">{{ project.name }}</span>
-              <span class="row-badge" [class.public]="project.isPublic">
-                {{ project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              <span class="row-badge" [class.public]="project.visibility === ProjectVisibility.Public" [class.friends]="project.visibility === ProjectVisibility.FriendsOnly">
+                {{ project.visibility === ProjectVisibility.Public ? 'PUBLIC' : (project.visibility === ProjectVisibility.FriendsOnly ? 'FRIENDS' : 'PRIVATE') }}
               </span>
             </div>
 
@@ -175,8 +154,8 @@
           <div class="detail-title-row">
             <div class="detail-title-main">
               <h1>{{ card.project.name }}</h1>
-              <span class="visibility-badge" [class.public]="card.project.isPublic">
-                {{ card.project.isPublic ? 'PUBLIC' : 'PRIVATE' }}
+              <span class="visibility-badge" [class.public]="card.project.visibility === ProjectVisibility.Public" [class.friends]="card.project.visibility === ProjectVisibility.FriendsOnly">
+                {{ card.project.visibility === ProjectVisibility.Public ? 'PUBLIC' : (card.project.visibility === ProjectVisibility.FriendsOnly ? 'FRIENDS' : 'PRIVATE') }}
               </span>
             </div>
 
@@ -186,15 +165,17 @@
             </span>
 
             <ng-container *ngIf="!selectedIsForeign">
-              <button class="btn-icon-ghost" aria-label="Project settings"
-                (click)="$event.stopPropagation(); layoutService.openProjectSettingsModal(card.project)">
-                <i class="pi pi-cog"></i>
-              </button>
+              <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+                <button *ngIf="isSelectedOwner" class="btn-icon-ghost" aria-label="Project settings"
+                  (click)="$event.stopPropagation(); layoutService.openProjectSettingsModal(card.project)">
+                  <i class="pi pi-cog"></i>
+                </button>
 
-              <button class="btn-new-board" (click)="newBoard(card, $event)">
-                <i class="pi pi-plus"></i>
-                New Board
-              </button>
+                <button class="btn-new-board" (click)="newBoard(card, $event)">
+                  <i class="pi pi-plus"></i>
+                  New Board
+                </button>
+              </div>
             </ng-container>
           </div>
 
@@ -286,7 +267,8 @@
 
       <div class="info-section">
         <div class="section-label">Sahip</div>
-        <div class="owner-row">
+        <div class="owner-row profile-link" (click)="navigateToProfile(ownerUserName ?? undefined)"
+          [class.clickable]="!!ownerUserName" title="{{ ownerUserName ? 'Profili gör' : '' }}">
           <span class="owner-avatar">{{ initial(card.project.ownerName) }}</span>
           <span class="owner-name">{{ card.project.ownerName || 'Bilinmiyor' }}</span>
         </div>
@@ -298,7 +280,8 @@
           <button class="section-label-action" (click)="openMembersModal('members')">Yönet</button>
         </div>
         <div class="member-list">
-          <div class="member-row" *ngFor="let m of visibleMembers; trackBy: trackMember">
+          <div class="member-row profile-link" *ngFor="let m of visibleMembers; trackBy: trackMember"
+            (click)="navigateToProfile(m.userName)" title="Profili gör">
             <span class="member-avatar">{{ initial(m.fullName || m.userName) }}</span>
             <span class="member-name">{{ m.fullName || m.userName }}</span>
             <span class="member-role" [style.--role-clr]="roleColor(m.role)">{{ roleLabel(m.role) }}</span>

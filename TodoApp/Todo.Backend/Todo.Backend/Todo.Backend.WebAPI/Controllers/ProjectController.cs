@@ -62,16 +62,20 @@ namespace Todo.Backend.WebAPI.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetFeed(CancellationToken cancellationToken)
+        public async Task<IActionResult> GetFeed(
+            [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? tag = null,
+            CancellationToken cancellationToken = default)
         {
-            var response = await _mediator.Send(new GetProjectFeedQuery(), cancellationToken);
+            var response = await _mediator.Send(new GetProjectFeedQuery(page, pageSize, tag), cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
 
         [HttpGet]
-        public async Task<IActionResult> Search([FromQuery] string? search, CancellationToken cancellationToken)
+        public async Task<IActionResult> Search(
+            [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? tag = null,
+            CancellationToken cancellationToken = default)
         {
-            var response = await _mediator.Send(new SearchProjectsQuery(search), cancellationToken);
+            var response = await _mediator.Send(new SearchProjectsQuery(search, page, pageSize, tag), cancellationToken);
             return StatusCode(response.StatusCode, response);
         }
 

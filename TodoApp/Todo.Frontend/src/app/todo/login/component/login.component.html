@@ -11,7 +11,7 @@
     <div class="brand">
       <div class="brand-icon">🚀</div>
       <h1 class="brand-title">Story Board</h1>
-      <p class="brand-sub">Welcome back — sign in to continue</p>
+      <p class="brand-sub">Tekrar hoş geldin — devam etmek için giriş yap</p>
     </div>
 
     <!-- Google Sign-In — renders the official button if GIS loads, falls back to our styled button -->
@@ -60,13 +60,22 @@
       </div>
     </div>
 
+    <div class="field-forgot">
+      <a routerLink="/forgot-password">Şifremi unuttum</a>
+    </div>
+
+    <div class="server-error" *ngIf="errors['server']">
+      <i class="pi pi-exclamation-triangle"></i>
+      {{ errors['server'] }}
+    </div>
+
     <button class="btn-primary" (click)="login()" [disabled]="loading" style="margin-top:8px">
       <span class="spinner" *ngIf="loading"></span>
-      <span>{{ loading ? 'Signing in…' : 'Sign In' }}</span>
+      <span>{{ loading ? 'Giriş yapılıyor…' : 'Giriş Yap' }}</span>
     </button>
 
     <div class="auth-footer">
-      Don't have an account? <a routerLink="/register">Create one</a>
+      Hesabın yok mu? <a routerLink="/register">Kayıt ol</a>
     </div>
 
   </div>

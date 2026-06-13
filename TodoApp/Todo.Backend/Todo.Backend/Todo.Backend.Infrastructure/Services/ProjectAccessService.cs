@@ -8,7 +8,8 @@ internal sealed class ProjectAccessService(
     IProjectRepository projectRepository,
     IProjectMembershipRepository membershipRepository,
     IBoardRepository boardRepository,
-    INodeRepository nodeRepository
+    INodeRepository nodeRepository,
+    IUserFollowRepository followRepository
 ) : IProjectAccessService
 {
     public async Task<ProjectAccessLevel> GetAccessForProjectAsync(Guid projectId, Guid userId, CancellationToken cancellationToken)
@@ -36,7 +37,14 @@ internal sealed class ProjectAccessService(
                 : ProjectAccessLevel.Viewer;
         }
 
-        return project.IsPublic ? ProjectAccessLevel.Viewer : ProjectAccessLevel.None;
+        return project.Visibility switch
+        {
+            ProjectVisibility.Public => ProjectAccessLevel.Viewer,
+            ProjectVisibility.FriendsOnly =>
+                await followRepository.AreMutualFollowersAsync(userId, project.OwnerId, cancellationToken)
+                    ? ProjectAccessLevel.Viewer : ProjectAccessLevel.None,
+            _ => ProjectAccessLevel.None,
+        };
     }
 
     public async Task<ProjectAccessLevel> GetAccessForBoardAsync(Guid boardId, Guid userId, CancellationToken cancellationToken)

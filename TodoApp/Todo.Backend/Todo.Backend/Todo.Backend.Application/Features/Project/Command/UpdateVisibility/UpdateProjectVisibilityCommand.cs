@@ -1,6 +1,7 @@
 using GenericRepository;
 using MediatR;
 using Todo.Backend.Application.Common.Interfaces;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -8,7 +9,7 @@ namespace Todo.Backend.Application.Features.Project.Command.UpdateVisibility
 {
     public sealed record UpdateProjectVisibilityCommand(
         Guid ProjectId,
-        bool IsPublic
+        ProjectVisibility Visibility
     ) : IRequest<Result<string>>;
 
     internal sealed class UpdateProjectVisibilityCommandHandler(
@@ -28,11 +29,19 @@ namespace Todo.Backend.Application.Features.Project.Command.UpdateVisibility
             if (project.OwnerId != userContext.UserId)
                 return Result<string>.Failure("Only the project owner can change visibility.");
 
-            project.IsPublic = request.IsPublic;
+            project.Visibility = request.Visibility;
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return Result<string>.Succeed(project.IsPublic ? "Project is now public." : "Project is now private.");
+            var message = project.Visibility switch
+            {
+                ProjectVisibility.Public => "Project is now public.",
+                ProjectVisibility.FriendsOnly => "Project is now visible to friends only.",
+                ProjectVisibility.Private => "Project is now private.",
+                _ => "Visibility updated."
+            };
+
+            return Result<string>.Succeed(message);
         }
     }
 }

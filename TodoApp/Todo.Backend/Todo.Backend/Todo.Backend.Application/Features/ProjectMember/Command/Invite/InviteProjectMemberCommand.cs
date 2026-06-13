@@ -18,6 +18,8 @@ public sealed record InviteProjectMemberCommand(
 internal sealed class InviteProjectMemberCommandHandler(
     IProjectMembershipRepository membershipRepo,
     IProjectRepository projectRepo,
+    INotificationRepository notificationRepository,
+    INotificationPusher notificationPusher,
     IUserContext userContext,
     UserManager<AppUser> userManager,
     IUnitOfWork unitOfWork
@@ -57,6 +59,8 @@ internal sealed class InviteProjectMemberCommandHandler(
         if (invitedUser.Id == callerId)
             return Result<string>.Failure("You cannot invite yourself.");
 
+        var caller = await userManager.FindByIdAsync(callerId.ToString());
+
         // Check all existing memberships (active OR inactive) — the unique index covers every row
         var existing = await membershipRepo.FirstOrDefaultAsync(
             m => m.ProjectId == request.ProjectId && m.UserId == invitedUser.Id, cancellationToken);
@@ -75,7 +79,28 @@ internal sealed class InviteProjectMemberCommandHandler(
             existing.Role           = request.Role;
             existing.InvitedAt      = DateTime.UtcNow;
             existing.InvitedByUserId = callerId;
+
+            var reactivateNotification = new Domain.Entities.Notification
+            {
+                RecipientUserId = invitedUser.Id,
+                ActorUserId = callerId,
+                Type = NotificationType.ProjectInvite,
+                RelatedEntityId = request.ProjectId
+            };
+
+            await notificationRepository.AddAsync(reactivateNotification, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await notificationPusher.PushAsync(invitedUser.Id, new NotificationDto(
+                reactivateNotification.Id,
+                reactivateNotification.Type.ToString(),
+                callerId,
+                caller?.UserName ?? string.Empty,
+                caller?.FullName ?? string.Empty,
+                reactivateNotification.RelatedEntityId,
+                reactivateNotification.CreatedDate
+            ), cancellationToken);
+
             return Result<string>.Succeed(existing.Id.ToString());
         }
 
@@ -94,7 +119,27 @@ internal sealed class InviteProjectMemberCommandHandler(
             };
 
             await membershipRepo.AddAsync(membership, cancellationToken);
+
+            var notification = new Domain.Entities.Notification
+            {
+                RecipientUserId = invitedUser.Id,
+                ActorUserId = callerId,
+                Type = NotificationType.ProjectInvite,
+                RelatedEntityId = request.ProjectId
+            };
+
+            await notificationRepository.AddAsync(notification, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await notificationPusher.PushAsync(invitedUser.Id, new NotificationDto(
+                notification.Id,
+                notification.Type.ToString(),
+                callerId,
+                caller?.UserName ?? string.Empty,
+                caller?.FullName ?? string.Empty,
+                notification.RelatedEntityId,
+                notification.CreatedDate
+            ), cancellationToken);
 
             return Result<string>.Succeed(membership.Id.ToString());
         }

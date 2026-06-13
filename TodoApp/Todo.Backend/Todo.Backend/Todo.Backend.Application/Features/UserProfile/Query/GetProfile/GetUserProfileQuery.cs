@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Todo.Backend.Application.Common.Interfaces;
 using Todo.Backend.Domain.Dtos;
 using Todo.Backend.Domain.Entities;
+using Todo.Backend.Domain.Enums;
 using Todo.Backend.Domain.Repositories;
 using TS.Result;
 
@@ -29,10 +30,22 @@ internal sealed class GetUserProfileQueryHandler(
         if (target is null)
             return Result<UserProfileDto>.Failure("Kullanıcı bulunamadı.");
 
+        var isFollowedByMe = callerId != Guid.Empty && callerId != target.Id &&
+            await followRepository.AnyAsync(
+                f => f.FollowerId == callerId && f.FollowingId == target.Id && f.IsActive, cancellationToken);
+
+        var isFollowingMe = callerId != Guid.Empty && callerId != target.Id &&
+            await followRepository.AnyAsync(
+                f => f.FollowerId == target.Id && f.FollowingId == callerId && f.IsActive, cancellationToken);
+
+        var isFriend = isFollowedByMe && isFollowingMe;
+
         var projects = await projectRepository
             .GetAll()
             .Include(p => p.Boards!.Where(b => b.IsActive))
-            .Where(p => p.IsActive && p.OwnerId == target.Id && p.IsPublic)
+            .Where(p => p.IsActive && p.OwnerId == target.Id &&
+                (p.Visibility == ProjectVisibility.Public ||
+                 (p.Visibility == ProjectVisibility.FriendsOnly && isFriend)))
             .ToListAsync(cancellationToken);
 
         var boardCount = projects.Sum(p => p.Boards?.Count ?? 0);
@@ -46,14 +59,6 @@ internal sealed class GetUserProfileQueryHandler(
 
         var followingCount = await followRepository.GetAll()
             .CountAsync(f => f.FollowerId == target.Id && f.IsActive, cancellationToken);
-
-        var isFollowedByMe = callerId != Guid.Empty && callerId != target.Id &&
-            await followRepository.AnyAsync(
-                f => f.FollowerId == callerId && f.FollowingId == target.Id && f.IsActive, cancellationToken);
-
-        var isFollowingMe = callerId != Guid.Empty && callerId != target.Id &&
-            await followRepository.AnyAsync(
-                f => f.FollowerId == target.Id && f.FollowingId == callerId && f.IsActive, cancellationToken);
 
         var tags = string.IsNullOrWhiteSpace(target.ProfileTags)
             ? new List<string>()

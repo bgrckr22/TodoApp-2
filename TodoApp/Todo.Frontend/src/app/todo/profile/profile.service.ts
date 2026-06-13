@@ -46,6 +46,10 @@ export class ProfileService {
     return this.http.get<any>(`${this.apiUrl}UserProfile/GetActivity`, { params: { username } });
   }
 
+  getStarredProjects(username: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}UserProfile/GetStarredProjects`, { params: { username } });
+  }
+
   updateProfile(data: { bio?: string; location?: string; tags?: string; coverImageUrl?: string; avatarUrl?: string }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}UserProfile/Update`, data);
   }

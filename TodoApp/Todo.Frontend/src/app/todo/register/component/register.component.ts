@@ -14,8 +14,10 @@ import { Register } from '../model/register';
 export class RegisterComponent implements OnInit {
 
   register: Register = new Register();
+  confirmPassword = '';
   loading = false;
   showPw  = false;
+  showConfirmPw = false;
   errors: Record<string, string> = {};
 
   pwRules    = { length: false, upper: false, lower: false, digit: false, special: false };
@@ -90,13 +92,18 @@ export class RegisterComponent implements OnInit {
     });
     check('password', () => {
       const v = this.register.password ?? '';
-      if (!v)             return 'Password is required.';
-      if (v !== v.trim()) return 'Password cannot start or end with spaces.';
-      if (!this.pwRules.length)  return 'At least 8 characters required.';
-      if (!this.pwRules.upper)   return 'Add at least one uppercase letter (A–Z).';
-      if (!this.pwRules.lower)   return 'Add at least one lowercase letter (a–z).';
-      if (!this.pwRules.digit)   return 'Add at least one number (0–9).';
-      if (!this.pwRules.special) return 'Add at least one special character (!@#$%^&*).';
+      if (!v)             return 'Şifre gereklidir.';
+      if (v !== v.trim()) return 'Şifre boşlukla başlayamaz veya bitemez.';
+      if (!this.pwRules.length)  return 'En az 8 karakter gereklidir.';
+      if (!this.pwRules.upper)   return 'En az bir büyük harf (A–Z) ekleyin.';
+      if (!this.pwRules.lower)   return 'En az bir küçük harf (a–z) ekleyin.';
+      if (!this.pwRules.digit)   return 'En az bir rakam (0–9) ekleyin.';
+      if (!this.pwRules.special) return 'En az bir özel karakter (!@#$%^&*) ekleyin.';
+      return null;
+    });
+    check('confirmPassword', () => {
+      if (!this.confirmPassword) return 'Şifre tekrarı gereklidir.';
+      if (this.confirmPassword !== this.register.password) return 'Şifreler eşleşmiyor.';
       return null;
     });
 
@@ -113,15 +120,15 @@ export class RegisterComponent implements OnInit {
     if (!this.validateField()) return;
 
     this.loading = true;
+    delete this.errors['server'];
     try {
       await this.authService.register(this.register);
       const loginData = new Login();
       loginData.emailOrUserName = this.register.email;
       loginData.password        = this.register.password;
       await this.authService.login(loginData);
-      if (this.authService.isAuthenticate()) await this.router.navigate(['/home']);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      this.errors['server'] = typeof err === 'string' ? err : 'Kayıt başarısız. Lütfen tekrar deneyin.';
     } finally {
       this.loading = false;
     }
