@@ -28,7 +28,20 @@ public class LinkPreviewController : ControllerBase
                 "Mozilla/5.0 (compatible; StoryBoardBot/1.0)");
             client.Timeout = TimeSpan.FromSeconds(8);
 
-            var html = await client.GetStringAsync(url, ct);
+            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+
+            // The link points directly at an image (not an HTML page) — show it as-is
+            // instead of trying to scrape og:image meta tags from the (binary) body.
+            if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                var fileName = Uri.TryCreate(url, UriKind.Absolute, out var imgUri)
+                    ? System.IO.Path.GetFileName(imgUri.LocalPath)
+                    : string.Empty;
+                return Ok(new { title = string.IsNullOrEmpty(fileName) ? url : fileName, image = url, description = "", siteName = "", url });
+            }
+
+            var html = await response.Content.ReadAsStringAsync(ct);
 
             // Tries both attribute orderings that sites emit
             string GetMeta(string property)

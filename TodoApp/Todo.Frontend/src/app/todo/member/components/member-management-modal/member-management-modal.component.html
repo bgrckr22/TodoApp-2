@@ -46,8 +46,11 @@
       <!-- Accepted members list -->
       <div class="mm-list">
         <div class="mm-member" *ngFor="let m of acceptedMembers">
-          <div class="mm-avatar mm-avatar--link" [style.background]="avatarColor(m.userId)"
-            (click)="navigateToProfile(m.userName, $event)" title="Profili gör">{{ initials(m.fullName) }}</div>
+          <div class="mm-avatar mm-avatar--link" [style.background]="m.avatarUrl ? 'transparent' : avatarColor(m.userId)"
+            (click)="navigateToProfile(m.userName, $event)" title="Profili gör">
+            <img *ngIf="m.avatarUrl" [src]="m.avatarUrl" class="mm-avatar-img" [alt]="m.fullName" />
+            <ng-container *ngIf="!m.avatarUrl">{{ initials(m.fullName) }}</ng-container>
+          </div>
           <div class="mm-info mm-info--link" (click)="navigateToProfile(m.userName, $event)" title="Profili gör">
             <span class="mm-name">{{ m.fullName }}</span>
             <span class="mm-email">{{ m.userName ? '@' + m.userName : m.email }}</span>

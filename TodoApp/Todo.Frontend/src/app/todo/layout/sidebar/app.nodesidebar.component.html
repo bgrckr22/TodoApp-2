@@ -13,7 +13,7 @@
       <span class="t-icon t-todo"><i class="pi pi-check-square"></i></span>
       <span class="t-label">Todo</span>
     </div>
-    <div class="tool-item" (mousedown)="startDrag(nodeType.Column)">
+    <div class="tool-item" appCoachTarget="board-column-tool" (mousedown)="startDrag(nodeType.Column)">
       <span class="t-icon t-column"><i class="pi pi-table"></i></span>
       <span class="t-label">Column</span>
     </div>

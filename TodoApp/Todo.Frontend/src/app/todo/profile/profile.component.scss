@@ -145,6 +145,7 @@ $font-display: 'Syne', sans-serif;
 
 .pr-avatar-ring {
   flex-shrink: 0;
+  position: relative;
 }
 
 .pr-avatar {
@@ -156,6 +157,23 @@ $font-display: 'Syne', sans-serif;
   font-size: 26px; font-weight: 800; color: #fff;
   overflow: hidden;
   img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.pr-avatar-edit {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 50%;
+  color: rgba(255,255,255,0.85);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+  svg { width: 14px; height: 14px; }
+  &:hover { background: rgba(0,0,0,0.75); color: #fff; }
 }
 
 .pr-identity-text {
@@ -189,6 +207,12 @@ $font-display: 'Syne', sans-serif;
   border-radius: $radius;
   padding: 20px;
   display: flex; flex-direction: column; gap: 14px;
+}
+
+.pr-edit-row {
+  display: flex; gap: 12px;
+
+  .pr-edit-group { flex: 1; }
 }
 
 .pr-edit-group {
@@ -269,6 +293,12 @@ $font-display: 'Syne', sans-serif;
   border-radius: $radius-sm;
   padding: 12px 8px;
   text-align: center;
+
+  &--clickable {
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    &:hover { background: $surface2; border-color: $border2; }
+  }
 }
 
 .pr-stat-num {
@@ -559,6 +589,13 @@ $font-display: 'Syne', sans-serif;
   background: $lt-bg;
 
   .pr-avatar  { border-color: $lt-bg; }
+  // The default generated cover is a dark gradient (set inline) — flip it to a
+  // light banner so it doesn't sit as a dark slab on the light page. User-
+  // uploaded photos (`.pr-cover--photo`) keep their own background untouched.
+  .pr-cover:not(.pr-cover--photo) {
+    background: linear-gradient(135deg, $lt-bg3 0%, #d2deef 50%, $lt-bg 100%) !important;
+  }
+  .pr-cover-symbols .sym { color: rgba($lt-txt, 0.32); }
   .pr-name    { color: $lt-txt; .pr-name-sub { color: $lt-acc; } }
   .pr-sub-line { color: $lt-txt3; }
   .pr-stat    { background: $lt-srf; border-color: $lt-brd; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }

@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { ThemeService } from '../service/theme.service';
 
 export interface JumpOrigin {
   x: number; y: number; w: number; h: number;
@@ -14,7 +15,18 @@ export class HyperspaceService {
   readonly active$ = this._active$.asObservable();
   readonly origin$ = this._origin$.asObservable();
 
+  constructor(private theme: ThemeService) {}
+
   jump(origin: JumpOrigin, onNavigate: () => void): void {
+    // Cyberpunk → no reflective glass portal. We skip activating the overlay so
+    // the route's NavigationStart fires the datamosh GlitchTransition instead,
+    // keeping EVERY cyberpunk transition glitchy (board-open included).
+    if (this.theme.isCyberpunk) {
+      setTimeout(() => onNavigate(), 60);
+      return;
+    }
+
+    // Orion → the reflective glass portal expanding from the clicked card.
     this._origin$.next(origin);
     this._active$.next(true);
 

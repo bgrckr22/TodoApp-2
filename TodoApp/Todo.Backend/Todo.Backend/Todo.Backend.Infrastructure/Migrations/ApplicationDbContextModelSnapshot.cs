@@ -60,7 +60,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ProjectId");
 
-                    b.ToTable("Boards", (string)null);
+                    b.ToTable("Boards");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -80,7 +80,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles", (string)null);
+                    b.ToTable("Roles");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
@@ -163,6 +163,9 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<string>("ProfileTags")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ProjectOrder")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("RefreshToken")
                         .HasColumnType("nvarchar(max)");
 
@@ -170,6 +173,9 @@ namespace Todo.Backend.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("SecurityStamp")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StarredProjectOrder")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("TwoFactorEnabled")
@@ -180,7 +186,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.BoardViewport", b =>
@@ -237,7 +243,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("BoardViewports", (string)null);
+                    b.ToTable("BoardViewports");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Edge", b =>
@@ -314,7 +320,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TargetNodeId");
 
-                    b.ToTable("Edges", (string)null);
+                    b.ToTable("Edges");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Node", b =>
@@ -398,7 +404,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Nodes", (string)null);
+                    b.ToTable("Nodes");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.NodeFile", b =>
@@ -556,7 +562,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Projects", (string)null);
+                    b.ToTable("Projects");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectMembership", b =>
@@ -691,7 +697,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tags", (string)null);
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Todo", b =>
@@ -732,7 +738,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Todos", (string)null);
+                    b.ToTable("Todos");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoItem", b =>
@@ -779,7 +785,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("NodeId");
 
-                    b.ToTable("TodoItems", (string)null);
+                    b.ToTable("TodoItems");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.TodoTag", b =>
@@ -812,7 +818,7 @@ namespace Todo.Backend.Infrastructure.Migrations
 
                     b.HasIndex("TodoId");
 
-                    b.ToTable("TodoTags", (string)null);
+                    b.ToTable("TodoTags");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.UserFollow", b =>

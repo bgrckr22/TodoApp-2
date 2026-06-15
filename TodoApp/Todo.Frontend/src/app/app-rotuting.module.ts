@@ -1,6 +1,7 @@
 import { RouterModule, PreloadAllModules } from '@angular/router';
 import { NgModule } from '@angular/core';
 import { AuthGuard } from './todo/login/guard/auth.guard';
+import { RoleGuard } from './todo/login/guard/role.guard';
 import { AppLayoutComponent } from './todo/layout/app.layout.component';
 
 @NgModule({
@@ -58,6 +59,12 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                                 loadChildren: () => import('./todo/main/main.module').then(m => m.MainModule),
                             }
                         ],
+                    },
+                    {
+                        path: 'admin',
+                        canActivate: [AuthGuard, RoleGuard],
+                        data: { roles: ['Admin'] },
+                        loadChildren: () => import('./todo/admin/admin.module').then(m => m.AdminModule),
                     },
                 ],
             },

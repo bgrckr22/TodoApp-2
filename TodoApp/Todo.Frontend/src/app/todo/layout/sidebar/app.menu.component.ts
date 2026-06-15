@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { LayoutService } from '../service/app.layout.service';
 import { ProjectService } from '../../board/service/project.service';
 import { BoardService } from '../../board/service/board.service';
+import { DecodeService } from '../../service/decode.service';
 
 @Component({
     selector: 'app-menu',
@@ -32,6 +33,8 @@ export class AppMenuComponent implements OnInit, OnDestroy {
 
     activeBoardId: string | null = null;
 
+    isAdmin = false;
+
     @HostListener('document:click')
     closeMenu() {
         this.openedMenuId = null;
@@ -47,9 +50,12 @@ export class AppMenuComponent implements OnInit, OnDestroy {
         private boardService: BoardService,
         private router: Router,
         private cdr: ChangeDetectorRef,
+        private decodeService: DecodeService,
     ) { }
 
     ngOnInit(): void {
+        this.isAdmin = this.decodeService.isAdmin();
+
         this.subs.add(this.projectService.loadProjects().subscribe(() => {
             this.loading = false;
             this.cdr.markForCheck();

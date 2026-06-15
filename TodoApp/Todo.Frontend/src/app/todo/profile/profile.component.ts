@@ -11,6 +11,7 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { ProfileService, UserProfile, ActivityDay } from './profile.service';
 import { UserFollowService } from '../feed/service/user-follow.service';
 import { ProjectService, Project, ProjectVisibility } from '../board/service/project.service';
+import { ThemeService, ThemeId } from '../service/theme.service';
 
 export type ProfileTab = 'projects' | 'activity' | 'starred';
 
@@ -47,11 +48,20 @@ export class ProfileComponent implements OnInit, OnDestroy {
   loadingStarred = false;
   private starredLoadedFor: string | null = null;
 
+  showFollowModal = false;
+  followModalTab: 'followers' | 'following' = 'followers';
+
   // Edit form fields
   editBio = '';
   editLocation = '';
   editTags = '';
+  editFirstName = '';
+  editLastName = '';
   savingProfile = false;
+
+  // Photo crop modal
+  cropTarget: 'avatar' | 'cover' | null = null;
+  cropImageSrc: string | null = null;
 
   private subs = new Subscription();
 
@@ -61,8 +71,15 @@ export class ProfileComponent implements OnInit, OnDestroy {
     private profileService: ProfileService,
     private followService: UserFollowService,
     private projectService: ProjectService,
+    public themeService: ThemeService,
     private cdr: ChangeDetectorRef,
   ) {}
+
+  /** Live-apply the chosen theme and persist it (client-side preference). */
+  selectTheme(id: ThemeId): void {
+    this.themeService.setTheme(id);
+    this.cdr.markForCheck();
+  }
 
   ngOnInit(): void {
     this.subs.add(
@@ -135,6 +152,19 @@ export class ProfileComponent implements OnInit, OnDestroy {
     );
   }
 
+  // ── Follower / following modal ────────────────────────────────────────────
+
+  openFollowModal(tab: 'followers' | 'following'): void {
+    this.followModalTab = tab;
+    this.showFollowModal = true;
+    this.cdr.markForCheck();
+  }
+
+  closeFollowModal(): void {
+    this.showFollowModal = false;
+    this.cdr.markForCheck();
+  }
+
   // ── Edit (own profile) ───────────────────────────────────────────────────
 
   openEditMode(): void {
@@ -142,6 +172,8 @@ export class ProfileComponent implements OnInit, OnDestroy {
     this.editBio = this.profile.bio ?? '';
     this.editLocation = this.profile.location ?? '';
     this.editTags = this.profile.tags.join(', ');
+    this.editFirstName = this.profile.firstName ?? '';
+    this.editLastName = this.profile.lastName ?? '';
     this.editMode = true;
     this.cdr.markForCheck();
   }
@@ -156,12 +188,16 @@ export class ProfileComponent implements OnInit, OnDestroy {
     this.savingProfile = true;
 
     const tagsStr = this.editTags.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean).join(',');
+    const firstName = this.editFirstName.trim();
+    const lastName = this.editLastName.trim();
 
     this.subs.add(
       this.profileService.updateProfile({
         bio: this.editBio || undefined,
         location: this.editLocation || undefined,
         tags: tagsStr || undefined,
+        firstName: firstName || undefined,
+        lastName: lastName || undefined,
       }).subscribe({
         next: () => {
           if (!this.profile) return;
@@ -170,6 +206,9 @@ export class ProfileComponent implements OnInit, OnDestroy {
             bio: this.editBio || undefined,
             location: this.editLocation || undefined,
             tags: tagsStr ? tagsStr.split(',') : [],
+            firstName: firstName || this.profile.firstName,
+            lastName: lastName || this.profile.lastName,
+            fullName: `${firstName || this.profile.firstName} ${lastName || this.profile.lastName}`.trim(),
           };
           this.editMode = false;
           this.savingProfile = false;
@@ -177,6 +216,48 @@ export class ProfileComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.savingProfile = false;
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  // ── Avatar / cover photo upload ──────────────────────────────────────────
+
+  onPhotoFileSelected(event: Event, target: 'avatar' | 'cover'): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.cropTarget = target;
+      this.cropImageSrc = reader.result as string;
+      this.cdr.markForCheck();
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  onCropCancel(): void {
+    this.cropTarget = null;
+    this.cropImageSrc = null;
+    this.cdr.markForCheck();
+  }
+
+  onCropConfirm(dataUrl: string): void {
+    if (!this.profile) return;
+    const target = this.cropTarget;
+    this.cropTarget = null;
+    this.cropImageSrc = null;
+    this.cdr.markForCheck();
+
+    const update = target === 'avatar' ? { avatarUrl: dataUrl } : { coverImageUrl: dataUrl };
+    this.subs.add(
+      this.profileService.updateProfile(update).subscribe({
+        next: () => {
+          if (!this.profile) return;
+          this.profile = { ...this.profile, ...update };
           this.cdr.markForCheck();
         },
       })

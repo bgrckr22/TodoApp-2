@@ -42,7 +42,7 @@
     </button>
 
     <!-- Notification bell with dropdown -->
-    <div class="notif-btn-wrapper" (click)="$event.stopPropagation()">
+    <div class="notif-btn-wrapper" appCoachTarget="notif-bell" (click)="$event.stopPropagation()">
       <button class="p-link layout-topbar-button notif-trigger invite-bell"
         [class.active]="notificationsOpen"
         (click)="toggleNotifications($event)"

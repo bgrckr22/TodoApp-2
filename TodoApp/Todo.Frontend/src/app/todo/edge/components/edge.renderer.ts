@@ -667,7 +667,7 @@ export class EdgeRenderer {
   // ─── LABEL ───────────────────────────────────
 
   private buildLabel(edge: Edge): Konva.Group {
-    const grp = new Konva.Group({ name: 'edge-label', visible: false });
+    const grp = new Konva.Group({ name: 'edge-label', visible: false, listening: !NodeRenderer.isViewer });
     this.renderLabelContent(grp, edge);
 
     grp.on('mouseenter', () => {
@@ -720,6 +720,7 @@ export class EdgeRenderer {
   }
 
   private openLabelEditor(edge: Edge, grp: Konva.Group): void {
+    if (NodeRenderer.isViewer) return;
     const stage = this.cb.getLayer().getStage();
     if (!stage) return;
     const bg = grp.findOne<Konva.Rect>('.edge-label-bg');

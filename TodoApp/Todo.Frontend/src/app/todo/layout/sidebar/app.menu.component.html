@@ -4,6 +4,10 @@
       <i class="pi pi-home"></i>
       <span>Home</span>
     </div>
+    <div class="menu-home" routerLink="/admin" *ngIf="isAdmin">
+      <i class="pi pi-shield"></i>
+      <span>Admin</span>
+    </div>
   </div>
 
   <div class="project-section">

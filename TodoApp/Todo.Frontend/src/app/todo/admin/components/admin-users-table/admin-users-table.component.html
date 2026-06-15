@@ -1,0 +1,74 @@
+<div class="admin-table-card">
+    <div class="admin-filters">
+        <span class="p-input-icon-left filter-search">
+            <i class="pi pi-search"></i>
+            <input type="text" pInputText placeholder="Ad, kullanıcı adı veya e-posta ara..." [(ngModel)]="search"
+                (ngModelChange)="onSearchChange()" />
+        </span>
+        <p-dropdown [options]="roleOptions" [(ngModel)]="roleFilter" (onChange)="onFilterChange()" placeholder="Rol"
+            styleClass="filter-dropdown"></p-dropdown>
+        <p-dropdown [options]="activeOptions" [(ngModel)]="activeFilter" (onChange)="onFilterChange()"
+            placeholder="Durum" styleClass="filter-dropdown"></p-dropdown>
+    </div>
+
+    <p-table [value]="data" [lazy]="true" (onLazyLoad)="onLazyLoad($event)" [paginator]="true" [rows]="pageSize"
+        [totalRecords]="totalCount" [loading]="loading" [rowsPerPageOptions]="[10, 20, 50]" responsiveLayout="stack"
+        dataKey="id">
+        <ng-template pTemplate="header">
+            <tr>
+                <th>Ad Soyad</th>
+                <th>Kullanıcı Adı</th>
+                <th>E-posta</th>
+                <th>Roller</th>
+                <th>Durum</th>
+                <th style="width: 90px"></th>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-user>
+            <tr>
+                <td>{{ user.fullName }}</td>
+                <td>{{ user.userName }}</td>
+                <td>{{ user.email }}</td>
+                <td>
+                    <p-tag *ngFor="let role of user.roles" [value]="role"
+                        [severity]="role === 'Admin' ? 'danger' : 'info'" styleClass="role-tag"></p-tag>
+                </td>
+                <td>
+                    <p-tag [value]="user.isActive ? 'Aktif' : 'Pasif'"
+                        [severity]="user.isActive ? 'success' : 'warning'"></p-tag>
+                </td>
+                <td>
+                    <button pButton type="button" icon="pi pi-pencil" class="p-button-rounded p-button-text"
+                        (click)="openEdit(user)"></button>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td colspan="6" class="empty-row">Kayıt bulunamadı.</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog header="Kullanıcıyı Düzenle" [(visible)]="display" [modal]="true" [style]="{width: '420px'}"
+    [draggable]="false" [resizable]="false">
+    <div class="admin-form" *ngIf="editing">
+        <div class="field">
+            <label>Kullanıcı</label>
+            <div class="readonly-value">{{ editing.fullName }} ({{ editing.userName }})</div>
+        </div>
+        <div class="field">
+            <label>Rol</label>
+            <p-dropdown [options]="editRoleOptions" [(ngModel)]="editRole" styleClass="w-full"></p-dropdown>
+        </div>
+        <div class="field field-row">
+            <label>Aktif</label>
+            <p-inputSwitch [(ngModel)]="editIsActive"></p-inputSwitch>
+        </div>
+    </div>
+    <ng-template pTemplate="footer">
+        <button pButton type="button" label="Vazgeç" class="p-button-text" (click)="display = false"></button>
+        <button pButton type="button" label="Kaydet" icon="pi pi-check" (click)="save()"></button>
+    </ng-template>
+</p-dialog>

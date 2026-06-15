@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Todo.Backend.Application.Features.ProjectStar.Command.Star;
 using Todo.Backend.Application.Features.ProjectStar.Command.Unstar;
+using Todo.Backend.Application.Features.ProjectStar.Command.UpdateOrder;
 using Todo.Backend.Application.Features.ProjectStar.Query.GetStarred;
 using Todo.Backend.WebAPI.Abstractions;
 
@@ -29,6 +30,13 @@ public class ProjectStarController : ApiController
     public async Task<IActionResult> GetStarred(CancellationToken ct)
     {
         var res = await _mediator.Send(new GetStarredProjectsQuery(), ct);
+        return StatusCode(res.StatusCode, res);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateOrder(UpdateStarredProjectOrderCommand request, CancellationToken ct)
+    {
+        var res = await _mediator.Send(request, ct);
         return StatusCode(res.StatusCode, res);
     }
 }

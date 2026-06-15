@@ -11,6 +11,8 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? ProfileTags { get; set; }
     public string? CoverImageUrl { get; set; }
     public string? AvatarUrl { get; set; }
+    public string? ProjectOrder { get; set; }
+    public string? StarredProjectOrder { get; set; }
 
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpires { get; set; }

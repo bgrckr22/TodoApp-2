@@ -1,0 +1,79 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin panel — shared dark "space" theme, independent of the global light/dark
+// toggle (always dark, matches the dashboard's card aesthetic).
+// ─────────────────────────────────────────────────────────────────────────────
+
+.admin-table-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-search {
+  flex: 1;
+  min-width: 220px;
+
+  input {
+    width: 100%;
+  }
+}
+
+.filter-dropdown {
+  min-width: 160px;
+}
+
+.empty-row {
+  text-align: center;
+  color: #6b7280;
+  padding: 24px 0;
+}
+
+.role-tag {
+  margin-right: 4px;
+}
+
+// ── Edit modal form ──────────────────────────────────────────────────────────
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #9ca3af;
+    }
+  }
+
+  .field-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .readonly-value {
+    font-size: 13px;
+    color: #e5e7eb;
+  }
+
+  .w-full {
+    width: 100%;
+  }
+}

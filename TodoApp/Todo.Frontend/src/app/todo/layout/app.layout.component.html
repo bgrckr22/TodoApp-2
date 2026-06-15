@@ -1,4 +1,6 @@
 <app-hyperspace></app-hyperspace>
+<app-glitch-transition></app-glitch-transition>
+<app-coach-mark></app-coach-mark>
 <div class="app-container" [class.no-sidebar]="isDashboard">
 
   <app-topbar (openMembers)="openMembersModal($event)" [isDashboard]="isDashboard"></app-topbar>
@@ -17,7 +19,7 @@
         <i class="pi pi-plus" aria-hidden="true"></i>
         <span class="label">Nodes</span>
       </button>
-      <button aria-label="Draw arrow / edge" (mousedown)="startEdgeDrag()">
+      <button aria-label="Draw arrow / edge" appCoachTarget="board-edge-tool" (mousedown)="startEdgeDrag()">
         <span aria-hidden="true" style="font-size:18px;line-height:1">→</span>
         <span class="label">Arrow</span>
       </button>

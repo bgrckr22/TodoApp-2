@@ -16,6 +16,7 @@ export interface ProjectMember {
   fullName:     string;
   email:        string;
   userName:     string;
+  avatarUrl?:   string;
   role:         ProjectRole;
   status:       InvitationStatus;
   invitedAt:    string;

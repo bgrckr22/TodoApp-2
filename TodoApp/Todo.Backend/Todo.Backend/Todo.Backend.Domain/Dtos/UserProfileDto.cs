@@ -5,6 +5,8 @@ public sealed class UserProfileDto
     public Guid Id { get; set; }
     public string UserName { get; set; } = default!;
     public string FullName { get; set; } = default!;
+    public string FirstName { get; set; } = default!;
+    public string LastName { get; set; } = default!;
     public string? Bio { get; set; }
     public string? Location { get; set; }
     public List<string> Tags { get; set; } = new();

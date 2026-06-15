@@ -1,0 +1,20 @@
+<div class="admin-root">
+    <p-toast></p-toast>
+
+    <div class="admin-header">
+        <h1><i class="pi pi-shield"></i> Admin Paneli</h1>
+        <p>Kullanıcıları, projeleri ve panoları yönetin.</p>
+    </div>
+
+    <p-tabView styleClass="admin-tabs">
+        <p-tabPanel header="Kullanıcılar" leftIcon="pi pi-users">
+            <app-admin-users-table></app-admin-users-table>
+        </p-tabPanel>
+        <p-tabPanel header="Projeler" leftIcon="pi pi-folder">
+            <app-admin-projects-table></app-admin-projects-table>
+        </p-tabPanel>
+        <p-tabPanel header="Panolar" leftIcon="pi pi-table">
+            <app-admin-boards-table></app-admin-boards-table>
+        </p-tabPanel>
+    </p-tabView>
+</div>

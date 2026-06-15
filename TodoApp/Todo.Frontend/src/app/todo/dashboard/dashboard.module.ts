@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DashboardComponent } from './dashboard.component';
 import { MemberModule } from '../member/member.module';
+import { CoachTargetDirective } from '../shared/coach/coach-target.directive';
 
 @NgModule({
   declarations: [DashboardComponent],
@@ -10,6 +11,7 @@ import { MemberModule } from '../member/member.module';
     CommonModule,
     RouterModule.forChild([{ path: '', component: DashboardComponent }]),
     MemberModule,
+    CoachTargetDirective,
   ],
 })
 export class DashboardModule {}

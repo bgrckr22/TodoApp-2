@@ -11,7 +11,9 @@ public sealed record UpdateUserProfileCommand(
     string? Location,
     string? Tags,
     string? CoverImageUrl,
-    string? AvatarUrl
+    string? AvatarUrl,
+    string? FirstName,
+    string? LastName
 ) : IRequest<Result<string>>;
 
 internal sealed class UpdateUserProfileCommandHandler(
@@ -32,6 +34,8 @@ internal sealed class UpdateUserProfileCommandHandler(
         user.ProfileTags = request.Tags;
         if (request.CoverImageUrl is not null) user.CoverImageUrl = request.CoverImageUrl;
         if (request.AvatarUrl is not null) user.AvatarUrl = request.AvatarUrl;
+        if (!string.IsNullOrWhiteSpace(request.FirstName)) user.FirstName = request.FirstName.Trim();
+        if (!string.IsNullOrWhiteSpace(request.LastName)) user.LastName = request.LastName.Trim();
 
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)

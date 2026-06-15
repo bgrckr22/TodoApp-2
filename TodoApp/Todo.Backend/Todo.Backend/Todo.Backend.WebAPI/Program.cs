@@ -50,6 +50,7 @@ builder.Services.AddControllers()
     {
         opt.JsonSerializerOptions.Converters.Add(new UtcDateTimeConverter());
         opt.JsonSerializerOptions.Converters.Add(new UtcNullableDateTimeConverter());
+        opt.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     })
     .AddOData(action =>
 {

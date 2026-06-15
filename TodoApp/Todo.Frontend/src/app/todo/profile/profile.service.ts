@@ -6,6 +6,8 @@ export interface UserProfile {
   id: string;
   userName: string;
   fullName: string;
+  firstName: string;
+  lastName: string;
   bio?: string;
   location?: string;
   tags: string[];
@@ -50,7 +52,7 @@ export class ProfileService {
     return this.http.get<any>(`${this.apiUrl}UserProfile/GetStarredProjects`, { params: { username } });
   }
 
-  updateProfile(data: { bio?: string; location?: string; tags?: string; coverImageUrl?: string; avatarUrl?: string }): Observable<any> {
+  updateProfile(data: { bio?: string; location?: string; tags?: string; coverImageUrl?: string; avatarUrl?: string; firstName?: string; lastName?: string }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}UserProfile/Update`, data);
   }
 }

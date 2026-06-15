@@ -37,6 +37,9 @@ internal sealed class GetStarredProjectsQueryHandler(
 
         await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);
 
+        var user = await userManager.FindByIdAsync(callerId.ToString());
+        dtoList = ProjectOrderHelper.ApplyCustomOrder(dtoList, user?.StarredProjectOrder);
+
         return Result<List<ProjectDto>>.Succeed(dtoList);
     }
 }

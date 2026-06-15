@@ -209,6 +209,7 @@ export class NodeRenderer {
                   cornerRadius: [9, 9, 0, 0], name: 'upload-img', listening: false,
                 });
                 group.add(ki); ki.moveToBottom(); bg?.moveToBottom();
+                if (meta.mimeType === 'image/gif') this.startGifLoop(ki);
                 this.layer.batchDraw();
               };
               img.src = dataUrl;
@@ -323,7 +324,7 @@ export class NodeRenderer {
         const g = child._group as Konva.Group;
         if (!g) return;
         const bg = g.findOne('.node-bg') as Konva.Rect;
-        if (bg) { bg.width(newWidth - 20); child.width = newWidth - 20; }
+        if (bg) { bg.width(newWidth - 20); child.width = newWidth - 20; this.repositionResizeHandle(g, bg); }
         g.find('Text').forEach((t: any) => t.width?.(newWidth - 40));
         const trig = g.findOne('.edge-trigger') as Konva.Circle;
         if (trig) trig.x(newWidth - 20);
@@ -391,6 +392,47 @@ export class NodeRenderer {
       }).subscribe();
     });
     group.add(handle);
+  }
+
+  /**
+   * Re-anchors a node's resize handle to the bottom-right corner of its background.
+   * Needed whenever something OTHER than the handle's own drag changes the node's
+   * size (column resize reflowing child widths, todo items changing the card height,
+   * column reflow changing its own height) — otherwise the handle is left at its old
+   * x/y and visually "drifts" away from the corner.
+   */
+  private repositionResizeHandle(group: Konva.Group, bg: Konva.Rect): void {
+    const handle = group.findOne<Konva.Circle>('.resize-handle');
+    if (handle) handle.position({ x: bg.width(), y: bg.height() });
+
+    const handleX = group.findOne<Konva.Rect>('.resize-handle-x');
+    if (handleX) handleX.position({ x: bg.width() - 4, y: bg.height() / 2 - 20 });
+  }
+
+  /**
+   * Chrome only advances an animated GIF's frames while its <img> element is attached
+   * to the document — a detached `new Image()` stays frozen on frame 0 no matter how
+   * often it's drawn. Append it off-screen so the browser's GIF decoder keeps ticking,
+   * then keep redrawing the layer (via Konva.Animation) so the canvas picks up each
+   * new frame via drawImage.
+   */
+  private startGifLoop(image: Konva.Image): void {
+    const img = image.image() as HTMLImageElement | undefined;
+    if (img && !img.isConnected) {
+      Object.assign(img.style, {
+        position: 'fixed', left: '-9999px', top: '-9999px',
+        width: '1px', height: '1px', pointerEvents: 'none',
+      });
+      document.body.appendChild(img);
+    }
+
+    const anim = new Konva.Animation(() => {
+      if (!image.getStage()) {
+        anim.stop();
+        img?.remove();
+      }
+    }, this.layer);
+    anim.start();
   }
 
   // ─── Node creators ───────────────────────────
@@ -620,7 +662,8 @@ export class NodeRenderer {
     urlText: Konva.Text, loadText: Konva.Text,
     p: any, w: number,
   ): void {
-    const hasImg  = !!p.image;
+    const ytId   = this.extractYouTubeId(p.url || this.node.content || '');
+    const hasImg = !!p.image || !!ytId;
     const imgH    = hasImg ? 170 : 0;
     const footerH = 70;
     const totalH  = imgH + footerH;
@@ -633,7 +676,7 @@ export class NodeRenderer {
     const domain  = (() => { try { return new URL(p.url).hostname; } catch { return p.url; } })();
 
     urlText.y(domainY + 2);
-    urlText.text(domain);
+    urlText.text(ytId ? 'youtube.com' : domain);
     urlText.fontSize(11);
     urlText.fill('#9ca3af');
     urlText.x(10);
@@ -657,13 +700,130 @@ export class NodeRenderer {
         });
         group.add(ki);
         ki.moveToBottom(); bg.moveToBottom();
+        if (ytId) this.attachYouTubePlayer(group, ki, ytId);
         this.layer.batchDraw();
       };
-      img.src = p.image;
+      img.src = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : p.image;
     }
 
     this.node.height = totalH;
     this.layer.batchDraw();
+  }
+
+  /** Extracts the video id from a youtube.com / youtu.be / shorts / embed URL, or null. */
+  private extractYouTubeId(url: string): string | null {
+    if (!url) return null;
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
+      if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
+      if (host === 'youtube.com') {
+        if (u.pathname === '/watch') return u.searchParams.get('v');
+        const m = u.pathname.match(/^\/(shorts|embed|live)\/([^/]+)/);
+        if (m) return m[2];
+      }
+      return null;
+    } catch { return null; }
+  }
+
+  /** Draws a play button over the YouTube thumbnail; clicking it swaps in a mini iframe player. */
+  private attachYouTubePlayer(group: Konva.Group, thumbImg: Konva.Image, ytId: string): void {
+    const cx = thumbImg.x() + thumbImg.width() / 2;
+    const cy = thumbImg.y() + thumbImg.height() / 2;
+
+    const playBtn = new Konva.Group({ x: cx, y: cy, name: 'yt-play-btn' });
+    playBtn.add(new Konva.Circle({
+      radius: 26, fill: 'rgba(0,0,0,0.55)', stroke: '#fff', strokeWidth: 2,
+    }));
+    playBtn.add(new Konva.Shape({
+      sceneFunc: (ctx, shape) => {
+        ctx.beginPath();
+        ctx.moveTo(-8, -13);
+        ctx.lineTo(-8, 13);
+        ctx.lineTo(14, 0);
+        ctx.closePath();
+        ctx.fillStrokeShape(shape);
+      },
+      fill: '#fff', listening: false,
+    }));
+
+    playBtn.on('mouseenter', () => {
+      const stage = group.getStage();
+      if (stage) stage.container().style.cursor = 'pointer';
+    });
+    playBtn.on('mouseleave', () => {
+      const stage = group.getStage();
+      if (stage) stage.container().style.cursor = '';
+    });
+    playBtn.on('click', (e) => {
+      e.cancelBubble = true;
+      this.openYouTubeEmbed(group, thumbImg, playBtn, ytId);
+    });
+
+    group.add(playBtn);
+    playBtn.moveToTop();
+  }
+
+  /** Replaces the thumbnail with a small autoplaying YouTube iframe + stop button (DOM overlay). */
+  private openYouTubeEmbed(group: Konva.Group, thumbImg: Konva.Image, playBtn: Konva.Group, ytId: string): void {
+    const stage = group.getStage();
+    if (!stage) return;
+
+    thumbImg.hide(); playBtn.hide(); this.layer.batchDraw();
+
+    const ns = `.ytplayer-${this.node.id}`;
+
+    const container = document.createElement('div');
+    Object.assign(container.style, {
+      position: 'fixed', zIndex: '500', overflow: 'hidden',
+      borderRadius: '9px 9px 0 0', background: '#000',
+    });
+
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1`;
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('allowfullscreen', 'true');
+    Object.assign(iframe.style, { width: '100%', height: '100%', border: 'none' });
+    container.appendChild(iframe);
+
+    const stopBtn = document.createElement('button');
+    stopBtn.textContent = '⏹';
+    stopBtn.title = 'Stop';
+    Object.assign(stopBtn.style, {
+      position: 'absolute', top: '6px', right: '6px', zIndex: '501',
+      width: '26px', height: '26px', borderRadius: '50%', border: 'none',
+      background: 'rgba(0,0,0,0.6)', color: '#fff', cursor: 'pointer',
+      fontSize: '12px', lineHeight: '26px', textAlign: 'center', padding: '0',
+    });
+    container.appendChild(stopBtn);
+
+    document.body.appendChild(container);
+
+    const close = () => {
+      stage.off(ns);
+      group.off(ns);
+      container.remove();
+      thumbImg.show(); playBtn.show();
+      this.layer.batchDraw();
+    };
+
+    const reposition = () => {
+      if (!group.getStage()) { close(); return; }
+      const box = stage.container().getBoundingClientRect();
+      const sc  = stage.scaleX();
+      const pos = thumbImg.getAbsolutePosition();
+      container.style.left   = `${box.left + pos.x}px`;
+      container.style.top    = `${box.top  + pos.y}px`;
+      container.style.width  = `${thumbImg.width()  * sc}px`;
+      container.style.height = `${thumbImg.height() * sc}px`;
+    };
+    reposition();
+
+    stage.on(`xChange${ns} yChange${ns} scaleXChange${ns} scaleYChange${ns}`, reposition);
+    group.on(`dragmove${ns} xChange${ns} yChange${ns}`, reposition);
+
+    stopBtn.addEventListener('click', close);
   }
 
   private createUploadNode(): Konva.Group {
@@ -710,6 +870,7 @@ export class NodeRenderer {
             name: 'upload-img', listening: false,
           });
           group.add(ki); ki.moveToBottom(); bg.moveToBottom();
+          if (meta.mimeType === 'image/gif') this.startGifLoop(ki);
           this.layer.batchDraw();
         };
         img.src = dataUrl;
@@ -843,7 +1004,9 @@ export class NodeRenderer {
     // FIX: correct height formula
     const height = PADDING * 2 + items.length * ITEM_HEIGHT;
     this.node.height = height;
-    (group.findOne('.node-bg') as Konva.Rect)?.height(height);
+    const bg = group.findOne<Konva.Rect>('.node-bg');
+    bg?.height(height);
+    if (bg) this.repositionResizeHandle(group, bg);
     items.forEach((item, index) => this.buildTodoItem(group, item, index, PADDING + index * ITEM_HEIGHT, width));
   }
 
@@ -1056,9 +1219,11 @@ export class NodeRenderer {
       y += ch + 10;
     });
     const newHeight = Math.max(140, y + 10);
-    (colGroup.findOne('.node-bg')        as Konva.Rect)?.height(newHeight);
+    const colBg = colGroup.findOne<Konva.Rect>('.node-bg');
+    colBg?.height(newHeight);
     (colGroup.findOne('.column-content') as Konva.Rect)?.height(newHeight - 60);
     columnNode.height = newHeight;
+    if (colBg) this.repositionResizeHandle(colGroup, colBg);
     this.updateColumnCount(columnNode);
     this.layer.batchDraw();
   }

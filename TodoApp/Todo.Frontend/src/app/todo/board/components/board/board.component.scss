@@ -51,33 +51,50 @@
     radial-gradient(ellipse at center, transparent 35%, rgba(0, 0, 0, 0.6) 100%);
 }
 
+/* Drop-to-delete zone. Bottom-CENTRE so the left tool panel (`.sidebar-panel`,
+   z-index 999) can never occlude it, and a high z-index so it sits above the
+   canvas + activity feed inside the `.main-content` stacking context.
+   NOTE: every transform state must keep `translateX(-50%)` or the puck
+   un-centres when `.show` / `.active` / the bounce kick in. */
 .trash {
   position: fixed;
-  left: 60px;
-  bottom: 20px;
-  width: 70px;
-  height: 70px;
-  background: #2a2a2a;
+  left: 50%;
+  bottom: 28px;
+  width: 76px;
+  height: 76px;
+  background: rgba(26, 26, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 26px;
+  color: #e5e7eb;
   opacity: 0;
-  transform: scale(0.8);
-  transition: 0.2s;
+  transform: translateX(-50%) translateY(16px) scale(0.85);
+  transition: opacity 0.22s ease,
+              transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.18s ease,
+              box-shadow 0.18s ease,
+              border-color 0.18s ease;
   pointer-events: none;
+  z-index: 9999;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
 .trash.show {
   opacity: 1;
-  transform: scale(1);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .trash.active {
   background: #ef4444;
-  transform: scale(1.2);
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+  border-color: #ef4444;
+  color: #fff;
+  transform: translateX(-50%) translateY(0) scale(1.22);
+  box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.18), 0 0 26px rgba(239, 68, 68, 0.6);
 }
 
 /* 🔥 DELETE ANIMATION */
@@ -87,15 +104,15 @@
 
 @keyframes trashBounce {
   0% {
-    transform: scale(1);
+    transform: translateX(-50%) scale(1);
   }
 
   50% {
-    transform: scale(1.4);
+    transform: translateX(-50%) scale(1.4);
   }
 
   100% {
-    transform: scale(1);
+    transform: translateX(-50%) scale(1);
   }
 }
 

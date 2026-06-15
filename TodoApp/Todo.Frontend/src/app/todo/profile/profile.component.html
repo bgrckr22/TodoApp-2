@@ -30,7 +30,7 @@
       <div class="pr-own">
 
         <!-- Cover -->
-        <div class="pr-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
+        <div class="pr-cover" [class.pr-cover--photo]="profile.coverImageUrl" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
           <div class="pr-cover-symbols" aria-hidden="true">
             <span class="sym s1">◆</span>
             <span class="sym s2">◈</span>
@@ -44,6 +44,13 @@
               düzenle
             </button>
           </div>
+          <div class="pr-cover-actions" *ngIf="editMode">
+            <label class="pr-glass-btn" title="Kapak fotoğrafını değiştir">
+              <svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z"/></svg>
+              kapak fotoğrafı
+              <input type="file" accept="image/*" hidden (change)="onPhotoFileSelected($event, 'cover')">
+            </label>
+          </div>
           <!-- Avatar + name anchored to cover bottom -->
           <div class="pr-cover-identity">
             <div class="pr-avatar-ring">
@@ -51,6 +58,10 @@
                 <img *ngIf="profile.avatarUrl" [src]="profile.avatarUrl" [alt]="profile.fullName">
                 <span *ngIf="!profile.avatarUrl">{{ initial(profile.fullName) }}</span>
               </div>
+              <label class="pr-avatar-edit" *ngIf="editMode" title="Profil fotoğrafını değiştir">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z"/></svg>
+                <input type="file" accept="image/*" hidden (change)="onPhotoFileSelected($event, 'avatar')">
+              </label>
             </div>
             <div class="pr-identity-text" *ngIf="!editMode">
               <div class="pr-name">{{ profile.fullName }} <span class="pr-name-sep">/</span> <span class="pr-name-sub">{{ profile.userName }}</span></div>
@@ -64,6 +75,16 @@
 
         <!-- Edit panel -->
         <div class="pr-edit-panel" *ngIf="editMode">
+          <div class="pr-edit-row">
+            <div class="pr-edit-group">
+              <label>ad</label>
+              <input [(ngModel)]="editFirstName" placeholder="Ad" maxlength="50">
+            </div>
+            <div class="pr-edit-group">
+              <label>soyad</label>
+              <input [(ngModel)]="editLastName" placeholder="Soyad" maxlength="50">
+            </div>
+          </div>
           <div class="pr-edit-group">
             <label>bio</label>
             <textarea [(ngModel)]="editBio" placeholder="Kendini anlat…" rows="3" maxlength="280"></textarea>
@@ -76,6 +97,26 @@
             <label>etiketler <span class="pr-edit-hint">virgülle ayır</span></label>
             <input [(ngModel)]="editTags" placeholder="scifi, space-opera, anime" maxlength="200">
           </div>
+
+          <!-- Appearance / theme — a client-side preference, applied & saved instantly on click -->
+          <div class="pr-edit-divider"></div>
+          <div class="pr-edit-section-label">görünüm — tema <span class="pr-edit-hint">anında uygulanır</span></div>
+          <div class="pr-theme-picker">
+            <button type="button" class="pr-theme-card"
+              *ngFor="let t of themeService.themes"
+              [class.active]="themeService.themeId === t.id"
+              (click)="selectTheme(t.id)">
+              <div class="pr-theme-preview" [style.background]="t.swatch[2]">
+                <span class="pt-swatch" *ngFor="let c of t.swatch" [style.background]="c"></span>
+              </div>
+              <div class="pr-theme-meta">
+                <span class="pr-theme-name">{{ t.name }}</span>
+                <span class="pr-theme-tag">{{ t.tagline }}</span>
+              </div>
+              <span class="pr-theme-check" *ngIf="themeService.themeId === t.id"><i class="pi pi-check"></i></span>
+            </button>
+          </div>
+
           <div class="pr-edit-actions">
             <button class="pr-btn-cancel" (click)="cancelEdit()">iptal</button>
             <button class="pr-btn-save" [disabled]="savingProfile" (click)="saveProfile()">
@@ -99,11 +140,11 @@
             <div class="pr-stat-num">{{ profile.totalStarsReceived }}</div>
             <div class="pr-stat-lbl">yıldız</div>
           </div>
-          <div class="pr-stat">
+          <div class="pr-stat pr-stat--clickable" (click)="openFollowModal('followers')">
             <div class="pr-stat-num">{{ profile.followerCount }}</div>
             <div class="pr-stat-lbl">takipçi</div>
           </div>
-          <div class="pr-stat">
+          <div class="pr-stat pr-stat--clickable" (click)="openFollowModal('following')">
             <div class="pr-stat-num">{{ profile.followingCount }}</div>
             <div class="pr-stat-lbl">takip</div>
           </div>
@@ -202,7 +243,7 @@
       <div class="pr-foreign">
 
         <!-- Cover -->
-        <div class="pr-cover" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
+        <div class="pr-cover" [class.pr-cover--photo]="profile.coverImageUrl" [ngStyle]="getCoverStyle(profile.coverImageUrl, profile.userName)">
           <div class="pr-cover-symbols" aria-hidden="true">
             <span class="sym s1">◆</span>
             <span class="sym s2">◈</span>
@@ -242,11 +283,11 @@
               <div class="pr-stat-num">{{ profile.totalStarsReceived }}</div>
               <div class="pr-stat-lbl">yıldız</div>
             </div>
-            <div class="pr-stat">
+            <div class="pr-stat pr-stat--clickable" (click)="openFollowModal('followers')">
               <div class="pr-stat-num">{{ profile.followerCount }}</div>
               <div class="pr-stat-lbl">takipçi</div>
             </div>
-            <div class="pr-stat">
+            <div class="pr-stat pr-stat--clickable" (click)="openFollowModal('following')">
               <div class="pr-stat-num">{{ profile.followingCount }}</div>
               <div class="pr-stat-lbl">takip</div>
             </div>
@@ -348,4 +389,26 @@
     </ng-template>
 
   </ng-container>
+
+  <!-- Followers / following modal -->
+  <app-follow-list-modal
+    *ngIf="showFollowModal && profile"
+    [userId]="profile.id"
+    [initialTab]="followModalTab"
+    [followerCount]="profile.followerCount"
+    [followingCount]="profile.followingCount"
+    (close)="closeFollowModal()">
+  </app-follow-list-modal>
+
+  <!-- Avatar / cover photo crop modal -->
+  <app-photo-crop-modal
+    *ngIf="cropImageSrc"
+    [imageSrc]="cropImageSrc"
+    [shape]="cropTarget === 'avatar' ? 'circle' : 'rect'"
+    [aspectRatio]="cropTarget === 'avatar' ? 1 : 3"
+    [outputWidth]="cropTarget === 'avatar' ? 480 : 1200"
+    [title]="cropTarget === 'avatar' ? 'Profil fotoğrafını düzenle' : 'Kapak fotoğrafını düzenle'"
+    (confirm)="onCropConfirm($event)"
+    (cancel)="onCropCancel()">
+  </app-photo-crop-modal>
 </div>

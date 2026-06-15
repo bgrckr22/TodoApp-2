@@ -2,9 +2,10 @@
   <div
     class="avatar"
     *ngFor="let m of visibleMembers"
-    [style.background]="color(m.userId)"
+    [style.background]="m.avatarUrl ? 'transparent' : color(m.userId)"
     [title]="m.fullName + ' (' + m.email + ')'">
-    {{ initials(m.fullName) }}
+    <img *ngIf="m.avatarUrl" [src]="m.avatarUrl" class="avatar-img" [alt]="m.fullName" />
+    <ng-container *ngIf="!m.avatarUrl">{{ initials(m.fullName) }}</ng-container>
   </div>
   <div class="avatar avatar--extra" *ngIf="extraCount > 0">
     +{{ extraCount }}

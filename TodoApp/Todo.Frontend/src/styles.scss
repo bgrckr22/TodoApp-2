@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap');
 
 /*
   Global styles
@@ -544,3 +545,10 @@ html:not(.dark-mode) .link-btn--ghost  { background:#f3f4f6; color:#6b7280; }
 .node-sidebar, .tool-item {
   user-select:none; -webkit-user-select:none; -ms-user-select:none;
 }
+
+/* ================================================
+   CYBERPUNK THEME — html.theme-cyberpunk
+   Neon-on-black override layer + glitch effects.
+   Lives in its own partial to keep this file readable.
+   ================================================ */
+@import "cyberpunk-theme";

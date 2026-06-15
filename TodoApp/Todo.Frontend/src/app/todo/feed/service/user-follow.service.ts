@@ -36,6 +36,16 @@ export class UserFollowService {
     return this.http.get<any>(`${this.apiUrl}Project/GetFeed`, { params });
   }
 
+  /** List of users who follow `userId` */
+  getFollowers(userId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}UserFollow/GetFollowers`, { params: { userId } });
+  }
+
+  /** List of users that `userId` follows */
+  getFollowing(userId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}UserFollow/GetFollowing`, { params: { userId } });
+  }
+
   follow(targetUserId: string): Observable<any> {
     return this.http.post(`${this.apiUrl}UserFollow/Follow`, { targetUserId });
   }

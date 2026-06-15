@@ -1,0 +1,75 @@
+<div class="admin-table-card">
+    <div class="admin-filters">
+        <span class="p-input-icon-left filter-search">
+            <i class="pi pi-search"></i>
+            <input type="text" pInputText placeholder="Proje adı ara..." [(ngModel)]="search"
+                (ngModelChange)="onSearchChange()" />
+        </span>
+        <p-dropdown [options]="visibilityOptions" [(ngModel)]="visibilityFilter" (onChange)="onFilterChange()"
+            placeholder="Görünürlük" styleClass="filter-dropdown"></p-dropdown>
+        <p-dropdown [options]="activeOptions" [(ngModel)]="activeFilter" (onChange)="onFilterChange()"
+            placeholder="Durum" styleClass="filter-dropdown"></p-dropdown>
+    </div>
+
+    <p-table [value]="data" [lazy]="true" (onLazyLoad)="onLazyLoad($event)" [paginator]="true" [rows]="pageSize"
+        [totalRecords]="totalCount" [loading]="loading" [rowsPerPageOptions]="[10, 20, 50]" responsiveLayout="stack"
+        dataKey="id">
+        <ng-template pTemplate="header">
+            <tr>
+                <th>Proje Adı</th>
+                <th>Sahibi</th>
+                <th>Görünürlük</th>
+                <th>Pano Sayısı</th>
+                <th>Üye Sayısı</th>
+                <th>Durum</th>
+                <th style="width: 90px"></th>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-project>
+            <tr>
+                <td>{{ project.name }}</td>
+                <td>{{ project.ownerName }}</td>
+                <td>
+                    <p-tag [value]="visibilityLabel(project.visibility)" severity="info"></p-tag>
+                </td>
+                <td>{{ project.boardCount }}</td>
+                <td>{{ project.memberCount }}</td>
+                <td>
+                    <p-tag [value]="project.isActive ? 'Aktif' : 'Pasif'"
+                        [severity]="project.isActive ? 'success' : 'warning'"></p-tag>
+                </td>
+                <td>
+                    <button pButton type="button" icon="pi pi-pencil" class="p-button-rounded p-button-text"
+                        (click)="openEdit(project)"></button>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td colspan="7" class="empty-row">Kayıt bulunamadı.</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog header="Projeyi Düzenle" [(visible)]="display" [modal]="true" [style]="{width: '420px'}"
+    [draggable]="false" [resizable]="false">
+    <div class="admin-form" *ngIf="editing">
+        <div class="field">
+            <label>Proje Adı</label>
+            <input type="text" pInputText [(ngModel)]="editName" />
+        </div>
+        <div class="field">
+            <label>Görünürlük</label>
+            <p-dropdown [options]="editVisibilityOptions" [(ngModel)]="editVisibility" styleClass="w-full"></p-dropdown>
+        </div>
+        <div class="field field-row">
+            <label>Aktif</label>
+            <p-inputSwitch [(ngModel)]="editIsActive"></p-inputSwitch>
+        </div>
+    </div>
+    <ng-template pTemplate="footer">
+        <button pButton type="button" label="Vazgeç" class="p-button-text" (click)="display = false"></button>
+        <button pButton type="button" label="Kaydet" icon="pi pi-check" (click)="save()"></button>
+    </ng-template>
+</p-dialog>

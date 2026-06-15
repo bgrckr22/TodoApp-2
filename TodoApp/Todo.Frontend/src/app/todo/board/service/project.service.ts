@@ -120,6 +120,16 @@ export class ProjectService {
     return this.http.post(this.apiUrl + "Project/UpdateVisibility", { projectId, visibility });
   }
 
+  /** Persists the user's drag-and-drop order for their own projects ("Projelerin" list). */
+  reorderProjects(projectIds: string[]): Observable<any> {
+    return this.http.post(this.apiUrl + "Project/UpdateOrder", { projectIds });
+  }
+
+  /** Persists the user's drag-and-drop order for their starred projects ("Yıldızladıkların" list). */
+  reorderStarred(projectIds: string[]): Observable<any> {
+    return this.http.post(this.apiUrl + "ProjectStar/UpdateOrder", { projectIds });
+  }
+
   /** Paginated, optionally tag-filtered search over public projects. */
   search(term: string, page: number = 1, pageSize: number = 20, tag?: string) {
     const params: Record<string, string | number> = { search: term, page, pageSize };

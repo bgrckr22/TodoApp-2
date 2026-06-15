@@ -24,6 +24,7 @@ import { ProjectMemberService } from '../../../member/service/project-member.ser
 import { ProjectRole } from '../../../member/model/project-member.model';
 import { CollaborationService, NodeFocusInfo } from '../../service/collaboration.service';
 import { HistoryService } from '../../service/history.service';
+import { CoachTourService } from '../../../shared/coach/coach-tour.service';
 
 import type Konva from 'konva';
 import { NodeRenderer } from '../../../node/components/node.renderer';
@@ -187,7 +188,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     private history: HistoryService,
     @Inject('apiUrl') private apiUrl: string,
     private ngZone: NgZone,
-    public themeService: ThemeService
+    public themeService: ThemeService,
+    private coachTour: CoachTourService,
   ) { }
 
 
@@ -212,6 +214,8 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     });
 
     this.initWindowHelpers();
+
+    this.coachTour.registerCanvasRect(() => this.getFirstColumnScreenRect());
 
     this.subs.add(
       this.viewportSave$.pipe(debounceTime(100)).subscribe(() => this.saveViewport())
@@ -295,7 +299,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       })
     );
 
-    NodeRenderer.isDark   = this.themeService.isDark;
+    NodeRenderer.isDark   = this.themeService.effectiveDark;
     NodeRenderer.isViewer = this.memberService.isViewer;
 
     let _prevViewer: boolean | null = null;
@@ -452,6 +456,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this._minimapHideTimer);
     this.minimapCanvas?.remove();
     this.edgeRenderer?.destroy();
+    this.coachTour.unregisterCanvasRect();
     this.stage?.destroy();
     if (this._globalMouseUpHandler)   window.removeEventListener('mouseup',   this._globalMouseUpHandler);
     if (this._globalMouseMoveHandler) window.removeEventListener('mousemove', this._globalMouseMoveHandler);
@@ -786,6 +791,24 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
       h: (node.height || 280) * scale,
     };
     this.ngZone.run(() => { this.drawingNode = node; this.drawingScreenPos = pos; });
+  }
+
+  /** Screen-space bounding rect of the first Column node on this board, for the coach tour. */
+  getFirstColumnScreenRect(): DOMRect | null {
+    if (!this.stage) return null;
+    const col = this.nodes.find(n => n.type === NodeType.Column && n._group);
+    if (!col) return null;
+    const g = col._group as Konva.Group;
+    const scale = this.stage.scaleX();
+    const screenX = g.x() * scale + this.stage.x();
+    const screenY = g.y() * scale + this.stage.y();
+    const containerRect = (this.container.nativeElement as HTMLElement).getBoundingClientRect();
+    return new DOMRect(
+      containerRect.left + screenX,
+      containerRect.top + screenY,
+      (col.width || 280) * scale,
+      (col.height || 200) * scale,
+    );
   }
 
   onDrawingSave(evt: { id: string; content: string; width: number; height: number }): void {
@@ -2388,7 +2411,7 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
     const fade = Math.min(1, Math.max(0, (scale - 0.15) / 0.45));
     const f    = (v: number) => (v * fade).toFixed(3);
 
-    const img = this.themeService.isDark
+    const img = this.themeService.effectiveDark
       ? `radial-gradient(circle, rgba(255,255,255,${f(0.20)}) 1px, transparent 1px),` +
         `radial-gradient(circle, rgba(99,102,241,${f(0.09)}) 1.5px, transparent 1.5px)`
       : `radial-gradient(circle, rgba(0,0,0,${f(0.10)}) 1px, transparent 1px),` +

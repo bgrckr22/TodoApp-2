@@ -69,6 +69,9 @@ namespace Todo.Backend.Application.Features.Project.Query.List
 
             await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);
 
+            var user = await userManager.FindByIdAsync(userId.ToString());
+            dtoList = ProjectOrderHelper.ApplyCustomOrder(dtoList, user?.ProjectOrder);
+
             return Result<List<ProjectDto>>.Succeed(dtoList);
         }
     }

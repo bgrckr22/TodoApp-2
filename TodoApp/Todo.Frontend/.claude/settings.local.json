@@ -18,7 +18,10 @@
       "Read(//tmp/**)",
       "Bash(pkill -f \"ng serve\")",
       "Bash(pkill -f \"ng_serve\")",
-      "Bash(dotnet build *)"
+      "Bash(dotnet build *)",
+      "Bash(tasklist)",
+      "Bash(find ~/.nuget/packages -iname \"*genericrepository*\" -maxdepth 2 2>/dev/null)",
+      "Read(//c/Users/Emre/.nuget/packages/**)"
     ],
     "additionalDirectories": [
       "c:\\Users\\Emre\\Desktop\\FlyingDonkey\\FliingDonkey\\TodoApp\\Todo.Backend\\Todo.Backend\\Todo.Backend.Infrastructure",

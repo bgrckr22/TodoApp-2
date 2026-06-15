@@ -69,6 +69,8 @@ internal sealed class GetUserProfileQueryHandler(
             Id = target.Id,
             UserName = target.UserName ?? string.Empty,
             FullName = target.FullName,
+            FirstName = target.FirstName,
+            LastName = target.LastName,
             Bio = target.Bio,
             Location = target.Location,
             Tags = tags,

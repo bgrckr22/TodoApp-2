@@ -1,0 +1,65 @@
+<div class="admin-table-card">
+    <div class="admin-filters">
+        <span class="p-input-icon-left filter-search">
+            <i class="pi pi-search"></i>
+            <input type="text" pInputText placeholder="Pano adı ara..." [(ngModel)]="search"
+                (ngModelChange)="onSearchChange()" />
+        </span>
+        <p-dropdown [options]="projectOptions" [(ngModel)]="projectFilter" (onChange)="onFilterChange()"
+            placeholder="Proje" styleClass="filter-dropdown"></p-dropdown>
+        <p-dropdown [options]="activeOptions" [(ngModel)]="activeFilter" (onChange)="onFilterChange()"
+            placeholder="Durum" styleClass="filter-dropdown"></p-dropdown>
+    </div>
+
+    <p-table [value]="data" [lazy]="true" (onLazyLoad)="onLazyLoad($event)" [paginator]="true" [rows]="pageSize"
+        [totalRecords]="totalCount" [loading]="loading" [rowsPerPageOptions]="[10, 20, 50]" responsiveLayout="stack"
+        dataKey="id">
+        <ng-template pTemplate="header">
+            <tr>
+                <th>Pano Adı</th>
+                <th>Proje</th>
+                <th>Düğüm Sayısı</th>
+                <th>Durum</th>
+                <th style="width: 90px"></th>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-board>
+            <tr>
+                <td>{{ board.name }}</td>
+                <td>{{ board.projectName }}</td>
+                <td>{{ board.nodeCount }}</td>
+                <td>
+                    <p-tag [value]="board.isActive ? 'Aktif' : 'Pasif'"
+                        [severity]="board.isActive ? 'success' : 'warning'"></p-tag>
+                </td>
+                <td>
+                    <button pButton type="button" icon="pi pi-pencil" class="p-button-rounded p-button-text"
+                        (click)="openEdit(board)"></button>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td colspan="5" class="empty-row">Kayıt bulunamadı.</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog header="Panoyu Düzenle" [(visible)]="display" [modal]="true" [style]="{width: '420px'}"
+    [draggable]="false" [resizable]="false">
+    <div class="admin-form" *ngIf="editing">
+        <div class="field">
+            <label>Pano Adı</label>
+            <input type="text" pInputText [(ngModel)]="editName" />
+        </div>
+        <div class="field field-row">
+            <label>Aktif</label>
+            <p-inputSwitch [(ngModel)]="editIsActive"></p-inputSwitch>
+        </div>
+    </div>
+    <ng-template pTemplate="footer">
+        <button pButton type="button" label="Vazgeç" class="p-button-text" (click)="display = false"></button>
+        <button pButton type="button" label="Kaydet" icon="pi pi-check" (click)="save()"></button>
+    </ng-template>
+</p-dialog>

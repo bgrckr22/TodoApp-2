@@ -1,0 +1,158 @@
+// ── Design tokens (dark) ─────────────────────────────────────────────────────
+$bg2:       #0d1628;
+$surface:   rgba(255,255,255,0.04);
+$surface2:  rgba(255,255,255,0.07);
+$border:    rgba(255,255,255,0.08);
+$txt:       #e8edf5;
+$txt2:      #8898b0;
+$txt3:      #4d607a;
+$accent:    #3d82f6;
+$accent2:   #8b5cf6;
+$radius:    14px;
+$radius-sm: 9px;
+$font-mono:    'DM Mono', 'Courier New', monospace;
+$font-display: 'Syne', sans-serif;
+
+.fl-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100000;
+}
+
+.fl-modal {
+  width: 420px; max-width: 94vw; max-height: 80vh;
+  background: $bg2;
+  border: 1px solid $border;
+  border-radius: $radius;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  font-family: $font-mono;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+}
+
+/* Header */
+.fl-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 24px 0;
+  h2 { font-family: $font-display; font-size: 18px; font-weight: 800; color: $txt; margin: 0; }
+}
+
+.fl-close {
+  border: none; background: transparent;
+  color: $txt3; font-size: 18px; cursor: pointer;
+  &:hover { color: $txt; }
+}
+
+/* Tabs */
+.fl-tabs {
+  display: flex; gap: 4px;
+  padding: 12px 24px 0;
+  border-bottom: 1px solid $border;
+  button {
+    padding: 8px 16px; border: none; background: transparent;
+    color: $txt3; font-size: 12px; font-weight: 600;
+    border-bottom: 2px solid transparent; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: -1px;
+    font-family: $font-mono; letter-spacing: 0.04em;
+    transition: color 0.15s;
+    &.active { color: $accent; border-bottom-color: $accent; }
+    &:hover:not(.active) { color: $txt; }
+  }
+}
+
+.badge {
+  background: $surface2; color: $txt2;
+  font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 99px;
+}
+
+/* List */
+.fl-list {
+  flex: 1; overflow-y: auto; padding: 12px 24px 16px;
+  display: flex; flex-direction: column; gap: 4px;
+  min-height: 120px;
+}
+
+.fl-loading {
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px; color: $txt3; font-size: 18px;
+}
+
+.fl-user {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: $radius-sm;
+  transition: background 0.15s;
+  &:hover { background: $surface; }
+}
+
+.fl-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff;
+  &--link { cursor: pointer; transition: opacity 0.18s; &:hover { opacity: 0.7; } }
+}
+
+.fl-info {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  &--link { cursor: pointer; transition: opacity 0.18s; &:hover { opacity: 0.7; } }
+}
+
+.fl-name { font-size: 14px; font-weight: 600; color: $txt; }
+.fl-username { font-size: 12px; color: $txt3; }
+
+.fl-follow-btn {
+  background: linear-gradient(135deg, $accent, $accent2);
+  border: none;
+  border-radius: 20px;
+  padding: 6px 14px;
+  color: #fff;
+  font-family: $font-mono;
+  font-size: 10px; letter-spacing: 0.04em;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  transition: opacity 0.18s;
+  &:hover { opacity: 0.85; }
+
+  &.following {
+    background: rgba(52,211,153,0.12);
+    border: 1px solid rgba(52,211,153,0.3);
+    color: #6ee7b7;
+  }
+}
+
+.fl-empty {
+  padding: 40px; text-align: center;
+  color: $txt3; font-size: 13px;
+}
+
+/* Light theme */
+:host-context(html:not(.dark-mode)) {
+  $lt-bg2:  #ffffff;
+  $lt-srf:  rgba(0,0,0,0.03);
+  $lt-srf2: rgba(0,0,0,0.05);
+  $lt-brd:  rgba(0,0,0,0.08);
+  $lt-txt:  #16243a;
+  $lt-txt2: #4d607a;
+  $lt-txt3: #8898b0;
+  $lt-acc:  #2563eb;
+  $lt-acc2: #7c3aed;
+
+  .fl-modal { background: $lt-bg2; border-color: $lt-brd; box-shadow: 0 24px 64px rgba(0,0,0,0.18); }
+  .fl-header h2 { color: $lt-txt; }
+  .fl-close { color: $lt-txt3; &:hover { color: $lt-txt; } }
+  .fl-tabs {
+    border-bottom-color: $lt-brd;
+    button {
+      color: $lt-txt3;
+      &.active { color: $lt-acc; border-bottom-color: $lt-acc; }
+      &:hover:not(.active) { color: $lt-txt; }
+    }
+  }
+  .badge { background: $lt-srf2; color: $lt-txt2; }
+  .fl-user:hover { background: $lt-srf; }
+  .fl-name { color: $lt-txt; }
+  .fl-username { color: $lt-txt3; }
+  .fl-follow-btn { background: linear-gradient(135deg, $lt-acc, $lt-acc2); }
+  .fl-empty { color: $lt-txt3; }
+}

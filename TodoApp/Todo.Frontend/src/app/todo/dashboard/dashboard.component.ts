@@ -111,6 +111,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   activeTileBoard: BoardListItem | null = null;
   activeTileProjectId: string | null = null;
 
+  // ── Drag-and-drop reordering of the project lists ────────────────────────
+  draggedIndex: number | null = null;
+  dragOverIndex: number | null = null;
+
   // ── Member management modal (truncated team list → "view all" opens this)
   showMemberModal = false;
   memberModalTab: 'members' | 'sent' | 'invitations' = 'members';
@@ -358,6 +362,67 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       })
     );
+  }
+
+  // ── Drag-and-drop reordering ─────────────────────────────────────────────
+
+  onDragStart(event: DragEvent, index: number): void {
+    this.draggedIndex = index;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+
+  onDragOver(event: DragEvent, index: number): void {
+    event.preventDefault();
+    if (this.draggedIndex === null || this.draggedIndex === index) return;
+    if (this.dragOverIndex !== index) {
+      this.dragOverIndex = index;
+      this.cdr.markForCheck();
+    }
+  }
+
+  onDragLeave(index: number): void {
+    if (this.dragOverIndex === index) {
+      this.dragOverIndex = null;
+      this.cdr.markForCheck();
+    }
+  }
+
+  onDrop(event: DragEvent, index: number): void {
+    event.preventDefault();
+    const from = this.draggedIndex;
+    this.draggedIndex = null;
+    this.dragOverIndex = null;
+    if (from === null || from === index) { this.cdr.markForCheck(); return; }
+
+    if (this.projectListTab === 'mine') {
+      const [moved] = this.cards.splice(from, 1);
+      this.cards.splice(index, 0, moved);
+      this.persistProjectOrder();
+    } else {
+      const [moved] = this.starredProjects.splice(from, 1);
+      this.starredProjects.splice(index, 0, moved);
+      this.persistStarredOrder();
+    }
+    this.cdr.markForCheck();
+  }
+
+  onDragEnd(): void {
+    this.draggedIndex = null;
+    this.dragOverIndex = null;
+    this.cdr.markForCheck();
+  }
+
+  private persistProjectOrder(): void {
+    const ids = this.cards.map(c => c.project.id);
+    this.subs.add(this.projectService.reorderProjects(ids).subscribe());
+  }
+
+  private persistStarredOrder(): void {
+    const ids = this.starredProjects.map(p => p.id);
+    this.subs.add(this.projectService.reorderStarred(ids).subscribe());
   }
 
   // ── Selection ────────────────────────────────────────────────────────────

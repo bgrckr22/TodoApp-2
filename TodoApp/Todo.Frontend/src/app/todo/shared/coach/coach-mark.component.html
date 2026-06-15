@@ -1,0 +1,37 @@
+<div class="coach-overlay" *ngIf="active">
+  <div class="coach-spotlight" [ngStyle]="spotlightStyle"></div>
+
+  <div class="coach-ring" [ngStyle]="ringStyle" [class.coach-ring--arrows-below]="active.step.id === 'dash-projects'">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="ring-svg">
+      <ellipse cx="50" cy="50" rx="47" ry="46" class="ring-ellipse" />
+    </svg>
+
+    <svg viewBox="0 0 60 60" class="doodle-arrow doodle-arrow--tl">
+      <path d="M8 6 C 18 8, 38 26, 48 46 M48 46 L 49 33 M48 46 L 36 43" />
+    </svg>
+    <svg viewBox="0 0 60 60" class="doodle-arrow doodle-arrow--tr">
+      <path d="M8 6 C 18 8, 38 26, 48 46 M48 46 L 49 33 M48 46 L 36 43" />
+    </svg>
+    <svg viewBox="0 0 60 60" class="doodle-arrow doodle-arrow--bl">
+      <path d="M8 6 C 18 8, 38 26, 48 46 M48 46 L 49 33 M48 46 L 36 43" />
+    </svg>
+  </div>
+
+  <div class="coach-card" [ngStyle]="cardStyle">
+    <button class="coach-skip" (click)="skip()" type="button">
+      <span class="marker-text">Atla</span>
+      <i class="pi pi-times"></i>
+    </button>
+
+    <h3 class="coach-title">{{ active.step.title }}</h3>
+    <p class="coach-caption">{{ active.step.caption }}</p>
+
+    <div class="coach-actions">
+      <span class="coach-progress">{{ stepNumber }}/{{ totalSteps }}</span>
+      <button class="coach-next" (click)="next()" type="button">
+        {{ isLastStep ? 'Bitir' : 'Devam' }}
+        <i class="pi pi-arrow-right"></i>
+      </button>
+    </div>
+  </div>
+</div>

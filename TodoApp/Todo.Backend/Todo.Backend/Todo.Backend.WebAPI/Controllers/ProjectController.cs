@@ -5,6 +5,7 @@ using Todo.Backend.Application.Features.Node.Command.Delete;
 using Todo.Backend.Application.Features.Project.Command.Create;
 using Todo.Backend.Application.Features.Project.Command.Delete;
 using Todo.Backend.Application.Features.Project.Command.Update;
+using Todo.Backend.Application.Features.Project.Command.UpdateOrder;
 using Todo.Backend.Application.Features.Project.Command.UpdateVisibility;
 using Todo.Backend.Application.Features.Project.Query.Discover;
 using Todo.Backend.Application.Features.Project.Query.Feed;
@@ -49,6 +50,13 @@ namespace Todo.Backend.WebAPI.Controllers
 
         [HttpPost]
         public async Task<IActionResult> UpdateVisibility(UpdateProjectVisibilityCommand request, CancellationToken cancellationToken)
+        {
+            var response = await _mediator.Send(request, cancellationToken);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateOrder(UpdateProjectOrderCommand request, CancellationToken cancellationToken)
         {
             var response = await _mediator.Send(request, cancellationToken);
             return StatusCode(response.StatusCode, response);

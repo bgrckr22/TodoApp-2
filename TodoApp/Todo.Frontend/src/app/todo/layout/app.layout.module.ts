@@ -14,6 +14,9 @@ import { EditorModule } from '../editor/editor.module';
 import { MemberModule } from '../member/member.module';
 import { AppNodesidebarComponent } from './sidebar/app.nodesidebar.component';
 import { HyperspaceComponent } from '../shared/hyperspace.component';
+import { GlitchTransitionComponent } from '../shared/glitch-transition.component';
+import { CoachMarkComponent } from '../shared/coach/coach-mark.component';
+import { CoachTargetDirective } from '../shared/coach/coach-target.directive';
 
 @NgModule({
     declarations: [
@@ -25,6 +28,8 @@ import { HyperspaceComponent } from '../shared/hyperspace.component';
         AppLayoutComponent,
         AppNodesidebarComponent,
         HyperspaceComponent,
+        GlitchTransitionComponent,
+        CoachMarkComponent,
     ],
     imports: [
         CommonModule,
@@ -34,6 +39,7 @@ import { HyperspaceComponent } from '../shared/hyperspace.component';
         ToastModule,
         EditorModule,
         MemberModule,
+        CoachTargetDirective,
     ],
     exports: [AppLayoutComponent],
     schemas: [CUSTOM_ELEMENTS_SCHEMA]

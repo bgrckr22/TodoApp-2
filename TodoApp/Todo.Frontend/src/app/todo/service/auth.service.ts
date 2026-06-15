@@ -117,13 +117,16 @@ export class AuthService {
     this.messageService.add({ severity: 'info', summary: 'Bilgi', detail: "Logout is Succeed" });
   }
 
-  // hasRequiredRoles(requiredRoles: Array<string> | string): boolean {
-  //   if (!this.isAuthenticated) {
-  //     return false;
-  //   }
-  //   let match = requiredRoles.includes(this.decoder.getUserRole());
-  //   return match;
-  // }
+  hasRequiredRoles(requiredRoles?: string[]): boolean {
+    if (!this.isAuthenticated) {
+      return false;
+    }
+    if (!requiredRoles || requiredRoles.length === 0) {
+      return true;
+    }
+    const userRoles = this.decoder.getRoles();
+    return requiredRoles.some(role => userRoles.includes(role));
+  }
 
   identityCheck() {
     const token = localStorage.getItem("sbToken");

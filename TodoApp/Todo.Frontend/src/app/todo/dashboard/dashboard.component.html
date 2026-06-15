@@ -5,7 +5,7 @@
 
     <!-- LEFT: project list -->
     <aside class="dash-projects">
-      <div class="panel-head">
+      <div class="panel-head" appCoachTarget="dash-projects">
         <span><i class="pi pi-folder"></i>Projects</span>
         <span class="panel-head-actions">
           <span class="panel-count" *ngIf="projectListTab === 'mine' && cards.length">{{ cards.length }}</span>
@@ -38,9 +38,17 @@
       <!-- TAB: your own projects -->
       <div class="project-list" *ngIf="projectListTab === 'mine'">
         <div
-          *ngFor="let card of cards; trackBy: trackCard"
+          *ngFor="let card of cards; trackBy: trackCard; let i = index"
           class="project-row"
           [class.active]="selected?.project?.id === card.project.id"
+          [class.dragging]="draggedIndex === i"
+          [class.drag-over]="dragOverIndex === i"
+          draggable="true"
+          (dragstart)="onDragStart($event, i)"
+          (dragover)="onDragOver($event, i)"
+          (dragleave)="onDragLeave(i)"
+          (drop)="onDrop($event, i)"
+          (dragend)="onDragEnd()"
           (click)="selectProject(card)">
 
           <span class="row-avatar">{{ initial(card.project.name) }}</span>
@@ -88,9 +96,17 @@
       <!-- TAB: projects you starred — selecting one shows it in the same detail view as your own projects, in read-only "guest" mode -->
       <div class="project-list" *ngIf="projectListTab === 'starred'">
         <div
-          *ngFor="let project of starredProjects; trackBy: trackStarred"
+          *ngFor="let project of starredProjects; trackBy: trackStarred; let i = index"
           class="project-row project-row-starred"
           [class.active]="selectedIsForeign && selected?.project?.id === project.id"
+          [class.dragging]="draggedIndex === i"
+          [class.drag-over]="dragOverIndex === i"
+          draggable="true"
+          (dragstart)="onDragStart($event, i)"
+          (dragover)="onDragOver($event, i)"
+          (dragleave)="onDragLeave(i)"
+          (drop)="onDrop($event, i)"
+          (dragend)="onDragEnd()"
           (click)="selectStarredProject(project, $event)">
 
           <span class="row-avatar">{{ initial(project.name) }}</span>

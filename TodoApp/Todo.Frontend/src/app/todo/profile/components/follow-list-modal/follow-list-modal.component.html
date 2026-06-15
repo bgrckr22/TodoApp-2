@@ -1,0 +1,63 @@
+<div class="fl-overlay" (click)="close.emit()">
+  <div class="fl-modal" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="fl-header">
+      <h2>Takip</h2>
+      <button class="fl-close" (click)="close.emit()">✕</button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="fl-tabs">
+      <button [class.active]="activeTab === 'followers'" (click)="setTab('followers')">
+        Takipçiler <span class="badge">{{ followerCount }}</span>
+      </button>
+      <button [class.active]="activeTab === 'following'" (click)="setTab('following')">
+        Takip Edilen <span class="badge">{{ followingCount }}</span>
+      </button>
+    </div>
+
+    <!-- Followers -->
+    <div class="fl-list" *ngIf="activeTab === 'followers'">
+      <div class="fl-loading" *ngIf="loadingFollowers"><i class="pi pi-spin pi-spinner"></i></div>
+      <ng-container *ngIf="!loadingFollowers">
+        <div class="fl-user" *ngFor="let u of followers">
+          <div class="fl-avatar fl-avatar--link" [style.background]="avatarColor(u.userId)"
+            (click)="navigateToProfile(u.userName)" title="Profili gör">{{ initials(u.fullName) }}</div>
+          <div class="fl-info fl-info--link" (click)="navigateToProfile(u.userName)" title="Profili gör">
+            <span class="fl-name">{{ u.fullName }}</span>
+            <span class="fl-username">{{ '@' + u.userName }}</span>
+          </div>
+          <button class="fl-follow-btn" *ngIf="u.userId !== currentUserId"
+            [class.following]="u.isFollowedByMe" (click)="toggleFollow(u)">
+            <span *ngIf="!u.isFollowedByMe">takip et</span>
+            <span *ngIf="u.isFollowedByMe">takipten çık</span>
+          </button>
+        </div>
+        <div class="fl-empty" *ngIf="followers.length === 0">henüz takipçi yok.</div>
+      </ng-container>
+    </div>
+
+    <!-- Following -->
+    <div class="fl-list" *ngIf="activeTab === 'following'">
+      <div class="fl-loading" *ngIf="loadingFollowing"><i class="pi pi-spin pi-spinner"></i></div>
+      <ng-container *ngIf="!loadingFollowing">
+        <div class="fl-user" *ngFor="let u of following">
+          <div class="fl-avatar fl-avatar--link" [style.background]="avatarColor(u.userId)"
+            (click)="navigateToProfile(u.userName)" title="Profili gör">{{ initials(u.fullName) }}</div>
+          <div class="fl-info fl-info--link" (click)="navigateToProfile(u.userName)" title="Profili gör">
+            <span class="fl-name">{{ u.fullName }}</span>
+            <span class="fl-username">{{ '@' + u.userName }}</span>
+          </div>
+          <button class="fl-follow-btn" *ngIf="u.userId !== currentUserId"
+            [class.following]="u.isFollowedByMe" (click)="toggleFollow(u)">
+            <span *ngIf="!u.isFollowedByMe">takip et</span>
+            <span *ngIf="u.isFollowedByMe">takipten çık</span>
+          </button>
+        </div>
+        <div class="fl-empty" *ngIf="following.length === 0">henüz kimseyi takip etmiyor.</div>
+      </ng-container>
+    </div>
+
+  </div>
+</div>
