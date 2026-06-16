@@ -173,6 +173,22 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.AuthController",
+    "Method": "ConfirmEmail",
+    "RelativePath": "api/Auth/ConfirmEmail",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.Auth.ConfirmEmail.ConfirmEmailCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.AuthController",
     "Method": "ForgotPassword",
     "RelativePath": "api/Auth/ForgotPassword",
     "HttpMethod": "POST",
@@ -929,6 +945,70 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectCommentController",
+    "Method": "Create",
+    "RelativePath": "api/ProjectComment/Create",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectComment.Command.Create.CreateProjectCommentCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectCommentController",
+    "Method": "Delete",
+    "RelativePath": "api/ProjectComment/Delete",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectComment.Command.Delete.DeleteProjectCommentCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectCommentController",
+    "Method": "GetList",
+    "RelativePath": "api/ProjectComment/GetList",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "projectId",
+        "Type": "System.Guid",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectCommentController",
+    "Method": "Update",
+    "RelativePath": "api/ProjectComment/Update",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.ProjectComment.Command.Update.UpdateProjectCommentCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.ProjectMemberController",
     "Method": "Accept",
     "RelativePath": "api/ProjectMember/Accept",
@@ -1578,6 +1658,16 @@
   },
   {
     "ContainingType": "Todo.Backend.WebAPI.Controllers.UserProfileController",
+    "Method": "GetMyTheme",
+    "RelativePath": "api/UserProfile/GetMyTheme",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.UserProfileController",
     "Method": "GetProfile",
     "RelativePath": "api/UserProfile/GetProfile",
     "HttpMethod": "GET",
@@ -1635,6 +1725,22 @@
       {
         "Name": "request",
         "Type": "Todo.Backend.Application.Features.UserProfile.Command.Update.UpdateUserProfileCommand",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "Todo.Backend.WebAPI.Controllers.UserProfileController",
+    "Method": "UpdateTheme",
+    "RelativePath": "api/UserProfile/UpdateTheme",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Todo.Backend.Application.Features.UserProfile.Command.UpdateTheme.UpdateThemeCommand",
         "IsRequired": true
       }
     ],

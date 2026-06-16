@@ -708,4 +708,9 @@ C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\StoryBoard.Backend\Todo.
 C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\StoryBoard.Backend\Todo.Backend\Todo.Backend.WebAPI\obj\Debug\net8.0\ref\Todo.Backend.WebAPI.dll
 C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\Microsoft.Extensions.Primitives.dll
 C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\System.Diagnostics.DiagnosticSource.dll
+C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\BouncyCastle.Cryptography.dll
+C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\MailKit.dll
+C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\MimeKit.dll
+C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\System.Security.Cryptography.Pkcs.dll
+C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\bin\Debug\net8.0\runtimes\win\lib\net8.0\System.Security.Cryptography.Pkcs.dll
 C:\Users\Emre\Desktop\FlyingDonkey\FliingDonkey\TodoApp\Todo.Backend\Todo.Backend\Todo.Backend.WebAPI\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
