@@ -41,6 +41,7 @@
 .header h2 {
     font-size: 18px;
     font-weight: 700;
+    color: #1f2937;
 }
 
 .close-btn {
@@ -48,8 +49,13 @@
     background: transparent;
 
     font-size: 18px;
+    color: #6b7280;
 
     cursor: pointer;
+}
+
+.close-btn:hover {
+    color: #111827;
 }
 
 .body {
@@ -64,6 +70,9 @@
 .body textarea {
     width: 100%;
 
+    background: #f9fafb !important;
+    color: #1f2937;
+
     border: 1px solid #ddd !important;
 
     border-radius: 10px;
@@ -73,6 +82,11 @@
     font-size: 14px;
 
     pointer-events: auto;
+}
+
+.body input::placeholder,
+.body textarea::placeholder {
+    color: #9ca3af;
 }
 
 .body textarea {
@@ -88,6 +102,8 @@
     gap: 6px;
 
     width: 100%;
+
+    background: #f9fafb !important;
 
     border: 1px solid #ddd !important;
     border-radius: 10px;

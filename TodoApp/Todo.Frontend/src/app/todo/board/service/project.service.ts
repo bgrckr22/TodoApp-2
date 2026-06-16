@@ -31,6 +31,7 @@ export interface Project {
   createdDate?: string;
   memberCount?: number;
   starCount?: number;
+  commentCount?: number;
   isStarred?: boolean;
   boards: BoardListItem[];
 }
@@ -172,6 +173,17 @@ export class ProjectService {
 
   get activeBoardId(): string | null {
     return this._activeBoard$.value?.boardId ?? null;
+  }
+
+  /** Resolves which project a board belongs to (own projects first, then a guest-opened external one). */
+  projectForBoard(boardId: string | null): Project | null {
+    if (!boardId) return null;
+    for (const p of this._projects$.value) {
+      if ((p.boards ?? []).some(b => b.id === boardId)) return p;
+    }
+    const ext = this._externalProject$.value;
+    if (ext && (ext.boards ?? []).some(b => b.id === boardId)) return ext;
+    return null;
   }
 
   get projects(): Project[] {

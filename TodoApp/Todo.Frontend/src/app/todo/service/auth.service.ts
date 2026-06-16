@@ -8,6 +8,7 @@ import { JwtHelperService } from '@auth0/angular-jwt';
 import { DecodeService } from './decode.service';
 import { Register } from '../register/model/register';
 import { NotificationService } from '../notification/service/notification.service';
+import { ThemeService } from './theme.service';
 
 @Injectable({
   providedIn: 'root'
@@ -24,6 +25,7 @@ export class AuthService {
     private jwtHelper: JwtHelperService,
     private decoder: DecodeService,
     private notificationService: NotificationService,
+    private themeService: ThemeService,
   ) { }
 
   isAuthenticate() {
@@ -44,6 +46,8 @@ export class AuthService {
           }
           this.adminToken = res.data;
           localStorage.setItem("sbToken", token);
+          // Load THIS user's saved theme (themes are per-account, not per-device).
+          this.themeService.loadFromServer();
           const hubUrl = this.apiUrl.replace('/api/', '') + '/hub/notifications';
           this.notificationService.connect(hubUrl);
           this.notificationService.loadUnreadCount().subscribe();
@@ -94,6 +98,21 @@ export class AuthService {
     });
   }
 
+  confirmEmail(email: string, token: string): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      this.httpClient.post<any>(this.apiUrl + "Auth/ConfirmEmail", { email, token }).subscribe({
+        next: (res) => {
+          if (!res?.isSuccessful) { reject(res?.errorMessages?.[0] ?? 'Doğrulama başarısız.'); return; }
+          resolve(res?.data ?? 'Hesabın doğrulandı. Artık giriş yapabilirsin.');
+        },
+        error: (err) => {
+          const msg = err?.error?.errorMessages?.[0] ?? 'Doğrulama başarısız.';
+          reject(typeof msg === 'string' ? msg : 'Doğrulama başarısız.');
+        },
+      });
+    });
+  }
+
   resetPassword(email: string, token: string, newPassword: string): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       this.httpClient.post<any>(this.apiUrl + "Auth/ResetPassword", { email, token, newPassword }).subscribe({
@@ -111,6 +130,8 @@ export class AuthService {
 
   logout() {
     localStorage.removeItem("sbToken");
+    // Forget this device's theme so the next user starts from their own preference.
+    this.themeService.resetToDefault();
     setTimeout(() => {
       this.router.navigate(["/login"]);
     }, 750);

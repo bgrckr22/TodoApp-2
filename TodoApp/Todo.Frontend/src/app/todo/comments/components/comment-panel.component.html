@@ -1,0 +1,44 @@
+<div class="cp" [class.cp-overlay]="variant === 'overlay'" [class.cp-embedded]="variant === 'embedded'">
+
+  <header class="cp-head">
+    <div class="cp-title">
+      <i class="pi pi-comments"></i>
+      <span>Tartışma</span>
+      <span class="cp-count">{{ count }} yorum</span>
+    </div>
+    <div class="cp-head-right">
+      <select class="cp-sort" [ngModel]="sort" (ngModelChange)="setSort($event)">
+        <option value="newest">En yeni</option>
+        <option value="oldest">En eski</option>
+        <option value="mostReplies">En çok yanıt</option>
+      </select>
+      <button class="cp-close" *ngIf="variant === 'overlay'" (click)="close.emit()" aria-label="Kapat">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="cp-list">
+    <div class="cp-state" *ngIf="loading">Yükleniyor…</div>
+
+    <div class="cp-empty" *ngIf="!loading && tree.length === 0">
+      <i class="pi pi-comments"></i>
+      <p>Henüz yorum yok.</p>
+      <span>İlk yorumu sen yaz!</span>
+    </div>
+
+    <app-comment-thread *ngFor="let node of tree; trackBy: trackRoot"
+      [node]="node" [currentUserId]="currentUserId" [canModerate]="canModerate"
+      (reply)="onReply($event)" (edit)="onEdit($event)" (remove)="onRemove($event)">
+    </app-comment-thread>
+  </div>
+
+  <footer class="cp-composer">
+    <textarea [(ngModel)]="newComment" rows="1" placeholder="Bir yorum yaz…"
+      (keydown.enter)="$event.preventDefault(); submitNew()"></textarea>
+    <button class="cp-send" (click)="submitNew()" [disabled]="!newComment.trim()" aria-label="Gönder">
+      <i class="pi pi-send"></i>
+    </button>
+  </footer>
+
+</div>

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 	  <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <UserSecretsId>todo-backend-9f1c4e7a-2b6d-4a3e-bf21-storyboard</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

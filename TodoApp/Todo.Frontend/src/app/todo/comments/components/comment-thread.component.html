@@ -1,0 +1,63 @@
+<div class="ct-row" [class.own]="isOwn && !node.isDeleted" [class.deleted]="node.isDeleted">
+
+  <div class="ct-avatar ct-avatar-tomb" *ngIf="node.isDeleted"><i class="pi pi-trash"></i></div>
+  <div class="ct-avatar" *ngIf="!node.isDeleted" [class.own-avatar]="isOwn"
+       [style.background-image]="node.authorAvatarUrl ? 'url(' + node.authorAvatarUrl + ')' : null">
+    <span *ngIf="!node.authorAvatarUrl">{{ initial() }}</span>
+  </div>
+
+  <div class="ct-body">
+
+    <ng-container *ngIf="!node.isDeleted; else tombstone">
+      <div class="ct-head">
+        <span class="ct-name" [class.own-name]="isOwn">{{ isOwn ? 'Sen' : node.authorName }}</span>
+        <span class="ct-role" [ngClass]="'role-' + node.authorRole.toLowerCase()">
+          <i class="pi" [ngClass]="{ 'pi-crown': node.authorRole === 'Owner', 'pi-pencil': node.authorRole === 'Editor', 'pi-eye': node.authorRole === 'Viewer' }"></i>
+          {{ node.authorRole === 'Owner' ? 'SAHİP' : (node.authorRole === 'Editor' ? 'EDİTÖR' : 'İZLEYİCİ') }}
+        </span>
+        <span class="ct-time">{{ timeAgo() }}</span>
+        <span class="ct-edited" *ngIf="node.isEdited">· düzenlendi</span>
+      </div>
+
+      <div class="ct-content" *ngIf="!editing">{{ node.content }}</div>
+
+      <div class="ct-compose" *ngIf="editing">
+        <textarea [(ngModel)]="editText" rows="2" (keydown.escape)="cancel()"></textarea>
+        <div class="ct-compose-actions">
+          <button class="ct-btn ghost" (click)="cancel()">İptal</button>
+          <button class="ct-btn primary" (click)="submitEdit()">Kaydet</button>
+        </div>
+      </div>
+
+      <div class="ct-actions" *ngIf="!editing">
+        <button class="ct-act" (click)="startReply()"><i class="pi pi-reply"></i> Yanıtla</button>
+        <button class="ct-act" *ngIf="isOwn" (click)="startEdit()"><i class="pi pi-pencil"></i> Düzenle</button>
+        <button class="ct-act danger" *ngIf="canDelete" (click)="confirmDelete()"><i class="pi pi-trash"></i> Sil</button>
+        <button class="ct-act collapse" *ngIf="node.children.length" (click)="collapsed = !collapsed">
+          <i class="pi" [ngClass]="collapsed ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
+          {{ node.children.length }} yanıt
+        </button>
+      </div>
+    </ng-container>
+
+    <ng-template #tombstone>
+      <div class="ct-tomb"><i class="pi pi-ban"></i> Bu yorum silindi</div>
+    </ng-template>
+
+    <div class="ct-compose ct-reply" *ngIf="replying">
+      <textarea [(ngModel)]="replyText" rows="2" placeholder="Yanıtını yaz…" (keydown.escape)="cancel()"></textarea>
+      <div class="ct-compose-actions">
+        <button class="ct-btn ghost" (click)="cancel()">İptal</button>
+        <button class="ct-btn primary" (click)="submitReply()">Yanıtla</button>
+      </div>
+    </div>
+
+    <div class="ct-children" *ngIf="node.children.length && !collapsed" [class.capped]="node.depth >= maxIndent">
+      <app-comment-thread *ngFor="let child of node.children; trackBy: trackChild"
+        [node]="child" [currentUserId]="currentUserId" [canModerate]="canModerate" [maxIndent]="maxIndent"
+        (reply)="reply.emit($event)" (edit)="edit.emit($event)" (remove)="remove.emit($event)">
+      </app-comment-thread>
+    </div>
+
+  </div>
+</div>

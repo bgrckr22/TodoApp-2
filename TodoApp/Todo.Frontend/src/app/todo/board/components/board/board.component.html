@@ -2,6 +2,19 @@
 
 <app-activity-feed></app-activity-feed>
 
+<!-- Project discussion: floating toggle + slide-in panel -->
+<ng-container *ngIf="currentProject as proj">
+  <button class="comments-fab" *ngIf="!showComments" (click)="toggleComments()" aria-label="Tartışma">
+    <i class="pi pi-comments"></i>
+    <span class="comments-fab-badge" *ngIf="proj.commentCount">{{ proj.commentCount }}</span>
+  </button>
+
+  <app-comment-panel *ngIf="showComments"
+    [projectId]="proj.id" variant="overlay" [ownerId]="proj.ownerId ?? null"
+    (close)="showComments = false">
+  </app-comment-panel>
+</ng-container>
+
 <div #trashEl class="trash" [class.show]="showTrash" [class.active]="isOverTrash">
   🗑
 </div>

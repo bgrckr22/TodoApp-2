@@ -395,7 +395,7 @@ html:not(.theme-cyberpunk) .page-tx .tx-bars,
 html:not(.theme-cyberpunk) .page-tx .tx-tag { display: none; }
 html:not(.theme-cyberpunk) .page-tx.tx-active { animation: tx-life 0.84s ease-out forwards; }
 
-html:not(.theme-cyberpunk) .page-tx .tx-flash {
+html.theme-default .page-tx .tx-flash {
   background:
     radial-gradient(ellipse 72% 60% at 38% 34%, rgba(99, 102, 241, 0.17), transparent 62%),
     radial-gradient(ellipse 54% 46% at 73% 71%, rgba(6, 182, 212, 0.12), transparent 58%),
@@ -404,22 +404,22 @@ html:not(.theme-cyberpunk) .page-tx .tx-flash {
   -webkit-backdrop-filter: blur(11px) saturate(0.92) brightness(0.93);
 }
 // Soft accent ring hugging the frame, fades out with the glass
-html:not(.theme-cyberpunk) .page-tx .tx-flash::before {
+html.theme-default .page-tx .tx-flash::before {
   content: ''; position: absolute; inset: 0;
   border: 2px solid rgba(124, 132, 255, 0.45);
   box-shadow: inset 0 0 60px rgba(99, 102, 241, 0.12);
   pointer-events: none;
 }
 // Frosted grain — same texture as the board-open portal
-html:not(.theme-cyberpunk) .page-tx .tx-flash::after {
+html.theme-default .page-tx .tx-flash::after {
   content: ''; position: absolute; inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
   background-size: 220px 220px;
   opacity: 0.05; mix-blend-mode: overlay; pointer-events: none;
 }
-html:not(.theme-cyberpunk) .page-tx.tx-active .tx-flash { animation: tx-glass-fade 0.84s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+html.theme-default .page-tx.tx-active .tx-flash { animation: tx-glass-fade 0.84s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 
-html:not(.theme-cyberpunk) .page-tx .tx-scan {
+html.theme-default .page-tx .tx-scan {
   display: block; inset: -25%;
   background: linear-gradient(108deg,
     transparent 34%,
@@ -431,7 +431,7 @@ html:not(.theme-cyberpunk) .page-tx .tx-scan {
     transparent 66%);
   transform: rotate(-7deg) translateX(-60%); will-change: transform;
 }
-html:not(.theme-cyberpunk) .page-tx.tx-active .tx-scan { animation: tx-shimmer 0.86s cubic-bezier(0.33, 0, 0.2, 1) forwards; }
+html.theme-default .page-tx.tx-active .tx-scan { animation: tx-shimmer 0.86s cubic-bezier(0.33, 0, 0.2, 1) forwards; }
 
 @keyframes tx-life { 0%, 82% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes tx-flash-cy {

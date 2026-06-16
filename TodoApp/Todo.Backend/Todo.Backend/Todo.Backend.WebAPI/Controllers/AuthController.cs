@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Todo.Backend.Application.Features.Auth.ConfirmEmail;
 using Todo.Backend.Application.Features.Auth.Create;
 using Todo.Backend.Application.Features.Auth.ForgotPassword;
 using Todo.Backend.Application.Features.Auth.GoogleLogin;
@@ -38,6 +39,13 @@ public sealed class AuthController : ApiController
 
     [HttpPost]
     public async Task<IActionResult> ResetPassword(ResetPasswordCommand request, CancellationToken cancellationToken)
+    {
+        var response = await _mediator.Send(request, cancellationToken);
+        return StatusCode(response.StatusCode, response);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailCommand request, CancellationToken cancellationToken)
     {
         var response = await _mediator.Send(request, cancellationToken);
         return StatusCode(response.StatusCode, response);

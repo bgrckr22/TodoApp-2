@@ -26,6 +26,7 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<UserFollow> UserFollows { get; set; }
     public DbSet<ProjectStar> ProjectStars { get; set; }
     public DbSet<Notification> Notifications { get; set; }
+    public DbSet<ProjectComment> ProjectComments { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder builder)

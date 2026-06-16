@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { AuthService } from '../../service/auth.service';
 import { GoogleAuthService } from '../../service/google-auth.service';
+import { ThemeService } from '../../service/theme.service';
 import { Login } from '../model/login';
 
 @Component({
@@ -22,6 +23,7 @@ export class LoginComponent implements OnInit {
     private router: Router,
     private msg: MessageService,
     private googleAuth: GoogleAuthService,
+    private themeService: ThemeService,
   ) {}
 
   ngOnInit(): void {
@@ -87,6 +89,7 @@ export class LoginComponent implements OnInit {
         return;
       }
       localStorage.setItem('sbToken', token);
+      this.themeService.loadFromServer();
       await this.router.navigate(['/home']);
     } catch {
       this.msg.add({ severity: 'error', summary: 'Error',

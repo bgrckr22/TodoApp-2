@@ -7,6 +7,8 @@
 
   <div class="auth-card">
 
+    <ng-container *ngIf="!registered">
+
     <div class="brand">
       <div class="brand-icon">🚀</div>
       <h1 class="brand-title">Create account</h1>
@@ -155,6 +157,23 @@
       <span class="spinner" *ngIf="loading"></span>
       <span>{{ loading ? 'Hesap oluşturuluyor…' : 'Hesap Oluştur' }}</span>
     </button>
+
+    </ng-container>
+
+    <!-- Verify-email state (shown after a successful sign-up) -->
+    <ng-container *ngIf="registered">
+      <div class="brand">
+        <div class="brand-icon" style="font-size:26px">📬</div>
+        <h1 class="brand-title">E-postanı Doğrula</h1>
+        <p class="brand-sub">
+          <b>{{ registeredEmail }}</b> adresine bir aktivasyon bağlantısı gönderdik.
+          Hesabını etkinleştirmek için e-postandaki bağlantıya tıkla, sonra giriş yap.
+        </p>
+      </div>
+      <a class="btn-primary" routerLink="/login" style="text-decoration:none">
+        <i class="pi pi-arrow-right"></i> Giriş sayfasına git
+      </a>
+    </ng-container>
 
     <div class="auth-footer">
       Zaten hesabın var mı? <a routerLink="/login">Giriş yap</a>

@@ -219,8 +219,17 @@
 
         <!-- Board tiles — each one a miniature "uzay" viewport, as many as there are boards. This replaces the single large aggregate space view: per Emre's request, the center shows N small space-views (one per board) instead of one big one. -->
         <div class="detail-boards">
-          <div class="section-label"><i class="pi pi-table"></i>Boards</div>
-          <div class="board-grid">
+          <div class="detail-tabs">
+            <button class="detail-tab" [class.active]="detailTab === 'boards'" (click)="detailTab = 'boards'">
+              <i class="pi pi-table"></i> Boards
+            </button>
+            <button class="detail-tab" [class.active]="detailTab === 'discussion'" (click)="detailTab = 'discussion'">
+              <i class="pi pi-comments"></i> Tartışma
+              <span class="detail-tab-count" *ngIf="card.project.commentCount">{{ card.project.commentCount }}</span>
+            </button>
+          </div>
+
+          <div class="board-grid" *ngIf="detailTab === 'boards'">
             <div
               *ngFor="let board of card.project.boards; trackBy: trackBoard; let bi = index"
               class="board-space-tile"
@@ -265,6 +274,11 @@
               <i class="pi pi-plus"></i>
               <span>New board</span>
             </div>
+          </div>
+
+          <div class="detail-discussion" *ngIf="detailTab === 'discussion'">
+            <app-comment-panel [projectId]="card.project.id" variant="embedded"
+              [ownerId]="card.project.ownerId ?? null"></app-comment-panel>
           </div>
         </div>
 
@@ -336,6 +350,10 @@
         <div class="stat-row" *ngIf="card.project.starCount !== undefined">
           <span>Yıldızlar</span>
           <span>{{ card.project.starCount }}</span>
+        </div>
+        <div class="stat-row" *ngIf="card.project.commentCount !== undefined">
+          <span>İnceleme</span>
+          <span>{{ card.project.commentCount }}</span>
         </div>
       </div>
 

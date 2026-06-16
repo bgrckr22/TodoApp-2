@@ -91,6 +91,7 @@
             <div class="feed-meta">
               <span><i class="pi pi-th-large"></i>{{ project.boards.length || 0 }} board</span>
               <span *ngIf="project.starCount !== undefined"><i class="pi pi-star-fill"></i>{{ project.starCount }}</span>
+              <span *ngIf="project.commentCount"><i class="pi pi-comments"></i>{{ project.commentCount }}</span>
               <span *ngIf="project.memberCount"><i class="pi pi-users"></i>{{ project.memberCount }}</span>
               <span *ngIf="project.createdDate"><i class="pi pi-calendar"></i>{{ timeAgo(project.createdDate) }}</span>
             </div>

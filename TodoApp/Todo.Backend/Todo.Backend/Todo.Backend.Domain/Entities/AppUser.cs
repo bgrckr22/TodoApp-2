@@ -14,6 +14,11 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? ProjectOrder { get; set; }
     public string? StarredProjectOrder { get; set; }
 
+    /// <summary>Per-user UI theme preference (e.g. "default" / "cyberpunk"). Null → client default.</summary>
+    public string? ThemeId { get; set; }
+    /// <summary>Per-user light/dark choice. Null → client default.</summary>
+    public bool? IsDarkTheme { get; set; }
+
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpires { get; set; }
     public bool IsActive { get; set; } = true;

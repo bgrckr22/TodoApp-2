@@ -85,6 +85,10 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                 loadChildren: () => import('./todo/reset-password/reset-password.module').then(m => m.ResetPasswordModule),
             },
             {
+                path: 'confirm-email',
+                loadChildren: () => import('./todo/confirm-email/confirm-email.module').then(m => m.ConfirmEmailModule),
+            },
+            {
                 path: '**',
                 redirectTo: '',
             }
