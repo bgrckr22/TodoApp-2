@@ -38,6 +38,11 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                         ],
                     },
                     {
+                        path: 'storyboard',
+                        canActivate: [AuthGuard],
+                        loadChildren: () => import('./todo/storyboard/storyboard.module').then(m => m.StoryboardModule),
+                    },
+                    {
                         path: 'u',
                         canActivate: [AuthGuard],
                         loadChildren: () => import('./todo/profile/profile.module').then(m => m.ProfileModule),
