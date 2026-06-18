@@ -1,0 +1,275 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  SAKURA THEME  ·  Kiraz Çiçeği
+//  A classic, romantic, novel-reader skin. Light = "Bahar" (spring blush),
+//  dark = "Gece / Yozakura" (cherry blossoms at night). Page transitions drift
+//  cherry-blossom petals instead of Orion's glass portal / cyberpunk datamosh.
+//  Scoped under `html.theme-sakura` ( + `.dark-mode` for the night variant ).
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Tokens ───────────────────────────────────────────────────────────────────
+html.theme-sakura {
+  --sk-bg-1: #fdf5f2;
+  --sk-bg-2: #f9e4ec;
+  --sk-surface: #ffffff;
+  --sk-surface-2: #fdf5f2;
+  --sk-border: #f0d2db;
+  --sk-accent: #d35d83;
+  --sk-accent-strong: #c14a72;
+  --sk-accent-soft: #fbe1ea;
+  --sk-accent-text: #b04b6e;
+  --sk-leaf: #9bbf8a;
+  --sk-text: #4a2e3a;
+  --sk-text-dim: #9a7986;
+  --sk-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+
+html.theme-sakura.dark-mode {
+  --sk-bg-1: #1d1019;
+  --sk-bg-2: #271526;
+  --sk-surface: #2b1a26;
+  --sk-surface-2: #241522;
+  --sk-border: rgba(244, 166, 192, 0.16);
+  --sk-accent: #f4a6c0;
+  --sk-accent-strong: #f7bccf;
+  --sk-accent-soft: rgba(244, 166, 192, 0.14);
+  --sk-accent-text: #f4a6c0;
+  --sk-leaf: #a9cf96;
+  --sk-text: #f3e3e8;
+  --sk-text-dim: #b193a0;
+}
+
+// ── Page transition: drifting cherry-blossom petals ──────────────────────────
+// Petals live in `.tx-petals` (rendered by GlitchTransitionComponent). Hidden for
+// every other theme; shown + animated only here. A soft blush wash replaces the
+// frosted-glass flash, with no datamosh bars / tag.
+.page-tx .tx-petals { display: none; position: absolute; inset: 0; pointer-events: none; }
+
+html.theme-sakura .page-tx.tx-active { animation: tx-life 2.6s ease-out forwards; }
+
+// Soft blush veil that appears briefly then clears, so petals drift over the
+// already-loaded page instead of a held-up overlay.
+html.theme-sakura .page-tx .tx-flash {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 26%, rgba(244, 166, 192, 0.15), transparent 62%),
+    rgba(255, 245, 247, 0.26);
+}
+html.theme-sakura.dark-mode .page-tx .tx-flash {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 26%, rgba(244, 166, 192, 0.16), transparent 60%),
+    rgba(20, 12, 18, 0.30);
+}
+html.theme-sakura .page-tx.tx-active .tx-flash { animation: sakura-veil 2.6s ease-out forwards; }
+
+html.theme-sakura .page-tx .tx-petals { display: block; }
+html.theme-sakura .page-tx .tx-petal {
+  position: absolute;
+  left: 0;
+  border-radius: 150% 0 150% 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+html.theme-sakura.dark-mode .page-tx .tx-petal { box-shadow: 0 0 7px rgba(244, 166, 192, 0.35); }
+html.theme-sakura .page-tx.tx-active .tx-petal {
+  animation-name: sakura-wind;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+}
+
+@keyframes sakura-veil {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  42%  { opacity: 0.7; }
+  68%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+// Blown from the left, the petal traces ONE clear, round, face-on loop (a Starry
+// Night-style swirl) centred at --lc vw with radius --loop px — 8 waypoints so it
+// reads as a circle, not a diamond — then the wind carries it off to the right.
+// Radius is in px on both axes, so the loop is round (not horizontally squashed).
+@keyframes sakura-wind {
+  0%   { transform: translate(-14vw, 0) rotate(0deg); opacity: 0; }
+  8%   { opacity: var(--op, 0.85); }
+  30%  { transform: translate(16vw, calc(var(--amp) * 0.6px)) rotate(40deg); }
+  46%  { transform: translate(calc(var(--lc) * 1vw - var(--loop) * 1px), 0) rotate(90deg); }
+  51%  { transform: translate(calc(var(--lc) * 1vw - var(--loop) * 0.71px), calc(var(--loop) * -0.71px)) rotate(130deg); }
+  56%  { transform: translate(calc(var(--lc) * 1vw), calc(var(--loop) * -1px)) rotate(170deg); }
+  61%  { transform: translate(calc(var(--lc) * 1vw + var(--loop) * 0.71px), calc(var(--loop) * -0.71px)) rotate(210deg); }
+  66%  { transform: translate(calc(var(--lc) * 1vw + var(--loop) * 1px), 0) rotate(250deg); }
+  71%  { transform: translate(calc(var(--lc) * 1vw + var(--loop) * 0.71px), calc(var(--loop) * 0.71px)) rotate(290deg); }
+  76%  { transform: translate(calc(var(--lc) * 1vw), calc(var(--loop) * 1px)) rotate(330deg); }
+  81%  { transform: translate(calc(var(--lc) * 1vw - var(--loop) * 0.71px), calc(var(--loop) * 0.71px)) rotate(360deg); }
+  86%  { transform: translate(calc(var(--lc) * 1vw - var(--loop) * 1px), 0) rotate(395deg); opacity: var(--op, 0.85); }
+  100% { transform: translate(122vw, calc(var(--amp) * 0.3px)) rotate(var(--rotEnd, 420deg)); opacity: 0; }
+}
+
+// ── App shell + topbar ───────────────────────────────────────────────────────
+html.theme-sakura .app-container,
+html.theme-sakura body { background: linear-gradient(165deg, var(--sk-bg-1), var(--sk-bg-2)) !important; }
+
+html.theme-sakura .layout-topbar {
+  background: color-mix(in srgb, var(--sk-surface) 86%, transparent) !important;
+  border-bottom: 1px solid var(--sk-border) !important;
+  backdrop-filter: blur(8px);
+}
+html.theme-sakura .layout-topbar-logo span,
+html.theme-sakura .topbar-page-title {
+  font-family: var(--sk-serif) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  color: var(--sk-text) !important;
+  text-shadow: none !important;
+}
+html.theme-sakura .topbar-page-eyebrow { color: var(--sk-accent-text) !important; letter-spacing: 0.18em; }
+html.theme-sakura .topbar-dot { background: var(--sk-accent) !important; box-shadow: 0 0 8px var(--sk-accent); }
+html.theme-sakura .layout-topbar .layout-topbar-button { color: var(--sk-text-dim) !important; }
+html.theme-sakura .layout-topbar .layout-topbar-button:hover { color: var(--sk-accent) !important; }
+html.theme-sakura .topbar-feed-btn {
+  color: #fff !important;
+  background: var(--sk-accent) !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(211, 93, 131, 0.3);
+}
+
+// ── Dashboard ────────────────────────────────────────────────────────────────
+html.theme-sakura app-dashboard,
+html.theme-sakura .dash-root { background: linear-gradient(165deg, var(--sk-bg-1), var(--sk-bg-2)) !important; }
+html.theme-sakura .dash-root::before {
+  background:
+    radial-gradient(closest-side, rgba(244, 166, 192, 0.18), transparent),
+    radial-gradient(closest-side, rgba(155, 191, 138, 0.10), transparent) !important;
+}
+// Stars are Orion's signature — Sakura has none.
+html.theme-sakura .dash-root::after { background: none !important; animation: none !important; opacity: 0 !important; }
+
+// ── Discover / feed page ─────────────────────────────────────────────────────
+html.theme-sakura app-feed,
+html.theme-sakura .feed-root { background: linear-gradient(165deg, var(--sk-bg-1), var(--sk-bg-2)) !important; color: var(--sk-text) !important; }
+html.theme-sakura .feed-root::before {
+  background:
+    radial-gradient(closest-side, rgba(244, 166, 192, 0.18), transparent),
+    radial-gradient(closest-side, rgba(155, 191, 138, 0.10), transparent) !important;
+}
+html.theme-sakura .feed-root::after { background: none !important; animation: none !important; opacity: 0 !important; }
+
+html.theme-sakura .dash-projects,
+html.theme-sakura .dash-info {
+  background: color-mix(in srgb, var(--sk-surface) 70%, transparent) !important;
+  border-color: var(--sk-border) !important;
+}
+html.theme-sakura .section-label,
+html.theme-sakura .panel-head span { color: var(--sk-accent-text) !important; font-family: var(--sk-serif) !important; font-size: 15px; letter-spacing: 0.02em; }
+
+html.theme-sakura .btn-new-project,
+html.theme-sakura .btn-new-board {
+  background: var(--sk-accent) !important;
+  color: #fff !important;
+  border: none !important;
+  box-shadow: 0 3px 12px rgba(211, 93, 131, 0.28);
+}
+html.theme-sakura .btn-icon-ghost { border: 1px solid var(--sk-border) !important; color: var(--sk-accent) !important; }
+
+html.theme-sakura .panel-tabs button { color: var(--sk-text-dim) !important; }
+html.theme-sakura .panel-tabs button.active { color: var(--sk-accent-text) !important; background: var(--sk-accent-soft) !important; }
+
+html.theme-sakura .project-row { background: var(--sk-surface) !important; border: 1px solid var(--sk-border) !important; }
+html.theme-sakura .project-row:hover { border-color: color-mix(in srgb, var(--sk-accent) 45%, transparent) !important; }
+html.theme-sakura .project-row.active {
+  border-color: var(--sk-accent) !important;
+  box-shadow: 0 0 0 1px var(--sk-accent), 0 8px 22px rgba(211, 93, 131, 0.16);
+}
+html.theme-sakura .row-avatar { background: var(--sk-accent-soft) !important; color: var(--sk-accent-text) !important; }
+html.theme-sakura .row-name { color: var(--sk-text) !important; }
+html.theme-sakura .row-pill,
+html.theme-sakura .visibility-badge,
+html.theme-sakura .row-badge {
+  background: var(--sk-accent-soft) !important;
+  color: var(--sk-accent-text) !important;
+  border-color: transparent !important;
+}
+
+html.theme-sakura .detail-title-main h1 {
+  font-family: var(--sk-serif) !important;
+  font-weight: 600 !important;
+  color: var(--sk-text) !important;
+  text-shadow: none !important;
+}
+html.theme-sakura .detail-desc,
+html.theme-sakura .detail-meta { color: var(--sk-text-dim) !important; }
+html.theme-sakura .detail-meta i { color: var(--sk-accent) !important; }
+
+// Board tiles: not a mini space-view here. Soft "garden card" — clean surface,
+// a faint blush glow, node-type marks de-glowed, serif caption on a surface fade.
+html.theme-sakura .board-space-tile {
+  background: var(--sk-surface) !important;
+  border: 1px solid var(--sk-border) !important;
+  box-shadow: 0 4px 18px rgba(180, 110, 140, 0.10) !important;
+}
+html.theme-sakura.dark-mode .board-space-tile { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important; }
+html.theme-sakura .board-space-tile:hover {
+  border-color: color-mix(in srgb, var(--sk-accent) 50%, transparent) !important;
+  box-shadow: 0 10px 26px rgba(211, 93, 131, 0.18) !important;
+}
+
+html.theme-sakura .tile-stars { display: none !important; }
+html.theme-sakura .tile-nebula {
+  background: radial-gradient(circle, rgba(244, 166, 192, 0.45), transparent 70%) !important;
+  opacity: 0.5 !important;
+  filter: blur(30px) !important;
+}
+
+html.theme-sakura .mini-symbol { filter: drop-shadow(0 1px 3px rgba(74, 46, 58, 0.20)) !important; }
+html.theme-sakura.dark-mode .mini-symbol { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)) !important; }
+html.theme-sakura .mini-count {
+  background: rgba(255, 255, 255, 0.72) !important;
+  color: var(--sk-text-dim) !important;
+}
+html.theme-sakura.dark-mode .mini-count { background: rgba(20, 12, 18, 0.5) !important; }
+
+html.theme-sakura .tile-caption {
+  background: linear-gradient(to top, var(--sk-surface) 58%, transparent) !important;
+}
+html.theme-sakura .tile-name { color: var(--sk-text) !important; font-family: var(--sk-serif) !important; font-weight: 600 !important; font-size: 13px; }
+html.theme-sakura .tile-sub { color: var(--sk-text-dim) !important; }
+
+html.theme-sakura .board-tile-add {
+  background: color-mix(in srgb, var(--sk-surface) 55%, transparent) !important;
+  border: 1px dashed var(--sk-border) !important;
+  color: var(--sk-text-dim) !important;
+}
+html.theme-sakura .board-tile-add:hover { border-color: var(--sk-accent) !important; color: var(--sk-accent) !important; }
+
+html.theme-sakura .owner-name,
+html.theme-sakura .member-name { color: var(--sk-text) !important; }
+html.theme-sakura .owner-avatar,
+html.theme-sakura .member-avatar { background: var(--sk-accent-soft) !important; color: var(--sk-accent-text) !important; }
+html.theme-sakura .stat-row span:last-child { color: var(--sk-text) !important; }
+html.theme-sakura .stat-row span:first-child { color: var(--sk-text-dim) !important; }
+
+// Discussion tab + board comment fab (from the comments feature)
+html.theme-sakura .detail-tab.active { background: var(--sk-accent-soft) !important; color: var(--sk-accent-text) !important; }
+html.theme-sakura .detail-tab-count,
+html.theme-sakura .comments-fab-badge { background: var(--sk-accent) !important; }
+html.theme-sakura .detail-discussion { border-color: var(--sk-border) !important; background: color-mix(in srgb, var(--sk-surface) 55%, transparent) !important; }
+html.theme-sakura .comments-fab {
+  background: var(--sk-surface) !important;
+  border-color: color-mix(in srgb, var(--sk-accent) 40%, transparent) !important;
+  color: var(--sk-accent) !important;
+}
+
+// ── Comment panel retint (token-driven component) ────────────────────────────
+html.theme-sakura app-comment-panel,
+html.theme-sakura app-comment-thread {
+  --cp-accent: var(--sk-accent);
+  --cp-bg: var(--sk-surface);
+  --cp-bg-soft: var(--sk-surface-2);
+  --cp-border: var(--sk-border);
+  --cp-text: var(--sk-text);
+  --cp-text-dim: var(--sk-text-dim);
+  --ct-accent: var(--sk-accent);
+  --ct-text: var(--sk-text);
+  --ct-text-dim: var(--sk-text-dim);
+  --ct-time: var(--sk-text-dim);
+  --ct-bubble: var(--sk-accent-soft);
+  --ct-line: var(--sk-border);
+}

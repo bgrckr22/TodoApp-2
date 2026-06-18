@@ -1323,3 +1323,62 @@ html:not(.dark-mode) {
   .board-space-tile { min-height: 100px; }
   .detail-head h1 { font-size: 16px; }
 }
+
+// ── Project discussion tab (Boards | Tartışma) ────────────────────────────────
+.detail-tabs {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+
+.detail-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #8b93a8;
+  padding: 6px 14px;
+  border-radius: 7px;
+  transition: background 0.15s, color 0.15s;
+
+  i { font-size: 13px; }
+  &:hover { color: #cdd3e0; }
+  &.active { background: rgba(124, 108, 240, 0.18); color: #eef0f6; }
+}
+
+.detail-tab-count {
+  background: #6a5cf0;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  min-width: 16px;
+  text-align: center;
+}
+
+.detail-discussion {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(10, 14, 26, 0.35);
+  overflow: hidden;
+}
+
+html:not(.dark-mode) {
+  .detail-tabs { background: rgba(0, 0, 0, 0.03); border-color: rgba(0, 0, 0, 0.08); }
+  .detail-tab {
+    color: #6b7280;
+    &:hover { color: #374151; }
+    &.active { background: rgba(124, 108, 240, 0.12); color: #4c1d95; }
+  }
+  .detail-discussion { background: #ffffff; border-color: rgba(0, 0, 0, 0.08); }
+}

@@ -1,6 +1,8 @@
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Todo.Backend.Application.Services;
 using Todo.Backend.Domain.Entities;
 using TS.Result;
 
@@ -10,6 +12,8 @@ public sealed record ForgotPasswordCommand(string Email) : IRequest<Result<strin
 
 internal sealed class ForgotPasswordCommandHandler(
     UserManager<AppUser> userManager,
+    IEmailSender emailSender,
+    IConfiguration configuration,
     IHostEnvironment environment)
     : IRequestHandler<ForgotPasswordCommand, Result<string>>
 {
@@ -21,12 +25,27 @@ internal sealed class ForgotPasswordCommandHandler(
 
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
 
-        // SECURITY: the reset token must never be handed back over the API in production —
-        // anyone who knows a victim's email could use it to take over the account.
-        // TODO: send `token` via email once SMTP/SendGrid is wired up.
-        if (!environment.IsDevelopment())
-            return Result<string>.Succeed(string.Empty);
+        var clientUrl = (configuration["App:ClientUrl"] ?? string.Empty).TrimEnd('/');
+        var resetLink = $"{clientUrl}/reset-password" +
+            $"?email={Uri.EscapeDataString(user.Email!)}" +
+            $"&token={Uri.EscapeDataString(token)}";
 
-        return Result<string>.Succeed(token);
+        try
+        {
+            await emailSender.SendAsync(
+                user.Email!,
+                "Story Board — Şifre sıfırlama",
+                EmailTemplates.ResetPassword(user.FirstName ?? string.Empty, resetLink),
+                ct);
+        }
+        catch when (environment.IsDevelopment())
+        {
+            // Dev convenience: if SMTP isn't configured yet, hand the token back so
+            // the reset flow can still be exercised locally. NEVER do this in prod.
+            return Result<string>.Succeed(token);
+        }
+
+        // SECURITY: the token is delivered only via e-mail; never returned over the API.
+        return Result<string>.Succeed(string.Empty);
     }
 }

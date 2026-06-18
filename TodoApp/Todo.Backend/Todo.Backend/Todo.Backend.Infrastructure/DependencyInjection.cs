@@ -40,6 +40,7 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        services.Configure<EmailOptions>(configuration.GetSection("Email"));
         services.ConfigureOptions<JwtTokenOptionsSetup>();
         services.AddAuthentication()
             .AddJwtBearer();

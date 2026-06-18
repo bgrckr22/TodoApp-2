@@ -132,6 +132,9 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool?>("IsDarkTheme")
+                        .HasColumnType("bit");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasColumnType("varchar(50)");
@@ -176,6 +179,9 @@ namespace Todo.Backend.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("StarredProjectOrder")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ThemeId")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("TwoFactorEnabled")
@@ -563,6 +569,58 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Projects");
+                });
+
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ParentCommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("ParentCommentId");
+
+                    b.HasIndex("ProjectId", "ParentCommentId", "CreatedDate");
+
+                    b.ToTable("ProjectComments", (string)null);
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectMembership", b =>
@@ -979,6 +1037,32 @@ namespace Todo.Backend.Infrastructure.Migrations
                     b.Navigation("Recipient");
                 });
 
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectComment", b =>
+                {
+                    b.HasOne("Todo.Backend.Domain.Entities.AppUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Todo.Backend.Domain.Entities.ProjectComment", "Parent")
+                        .WithMany("Replies")
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Todo.Backend.Domain.Entities.Project", "Project")
+                        .WithMany("Comments")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectMembership", b =>
                 {
                     b.HasOne("Todo.Backend.Domain.Entities.Project", "Project")
@@ -1088,9 +1172,16 @@ namespace Todo.Backend.Infrastructure.Migrations
                 {
                     b.Navigation("Boards");
 
+                    b.Navigation("Comments");
+
                     b.Navigation("Members");
 
                     b.Navigation("Stars");
+                });
+
+            modelBuilder.Entity("Todo.Backend.Domain.Entities.ProjectComment", b =>
+                {
+                    b.Navigation("Replies");
                 });
 
             modelBuilder.Entity("Todo.Backend.Domain.Entities.Todo", b =>

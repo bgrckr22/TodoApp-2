@@ -16,6 +16,11 @@ interface TxBar {
   color: string; delay: number; dur: number;
 }
 
+interface PetalSpec {
+  top: number; size: number; delay: number; dur: number; color: string;
+  amp: number; loop: number; lc: number; rotEnd: number; op: number;
+}
+
 /**
  * Full-screen page-transition overlay played on every route change.
  *  - Cyberpunk theme  → horizontal "datamosh" neon streaks (the reference look).
@@ -44,6 +49,21 @@ interface TxBar {
           [style.animation-duration.ms]="b.dur"></span>
       </div>
       <div class="tx-tag" data-text="// RE-ROUTING">// RE-ROUTING</div>
+      <div class="tx-petals">
+        <span class="tx-petal"
+          *ngFor="let p of petals"
+          [style.top.vh]="p.top"
+          [style.width.px]="p.size"
+          [style.height.px]="p.size"
+          [style.background]="p.color"
+          [style.animation-delay.ms]="p.delay"
+          [style.animation-duration.ms]="p.dur"
+          [style.--amp]="p.amp"
+          [style.--loop]="p.loop"
+          [style.--lc]="p.lc"
+          [style.--rotEnd]="p.rotEnd + 'deg'"
+          [style.--op]="p.op"></span>
+      </div>
     </div>
   `,
 })
@@ -72,6 +92,32 @@ export class GlitchTransitionComponent implements OnInit, OnDestroy {
       dur: Math.round(220 + rnd() * 300),
     }));
   })();
+
+  // Sakura: cherry-blossom petals blown left→right by a wind that curls into a
+  // small loop near the middle. Shown only under html.theme-sakura (CSS-gated).
+  // Regenerated on every transition (makePetals, Math.random) so no two gusts are
+  // identical — but bounded, so it never feels chaotic.
+  private static readonly PETAL_COLORS = ['#f4a6c0', '#e98bb0', '#f7c5d6', '#fbd3df'];
+
+  petals: PetalSpec[] = [];
+
+  private makePetals(): PetalSpec[] {
+    const R = (a: number, b: number) => a + Math.random() * (b - a);
+    const colors = GlitchTransitionComponent.PETAL_COLORS;
+    const n = 9 + Math.floor(Math.random() * 4); // 9–12 petals (each draws a clear loop)
+    return Array.from({ length: n }, (): PetalSpec => ({
+      top: +R(8, 72).toFixed(1),       // starting vertical band (vh)
+      size: Math.round(R(9, 17)),
+      delay: Math.round(R(0, 300)),
+      dur: Math.round(R(1700, 2300)),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      amp: Math.round(R(14, 52)),      // vertical bob amplitude (px)
+      loop: Math.round(R(48, 92)),     // swirl radius (px) — a clearly round, face-on loop
+      lc: +R(40, 68).toFixed(1),       // swirl centre across the screen (vw)
+      rotEnd: Math.round(R(320, 480)), // final spin (deg)
+      op: +R(0.62, 0.9).toFixed(2),
+    }));
+  }
 
   private sub = new Subscription();
   private hideTimer?: ReturnType<typeof setTimeout>;
@@ -103,13 +149,16 @@ export class GlitchTransitionComponent implements OnInit, OnDestroy {
     clearTimeout(this.hideTimer);
     clearTimeout(this.restartTimer);
 
+    // Fresh petals each time so the gust is never identical (sakura only).
+    if (this.theme.isSakura) this.petals = this.makePetals();
+
     // Force the CSS animations to restart by dropping the class for one frame.
     this.active = false;
     this.cdr.markForCheck();
 
     // Orion's reflective glass dissolve breathes a little longer than the snappy
-    // cyberpunk datamosh — keep these in sync with the CSS animation durations.
-    const lifeMs = this.theme.isCyberpunk ? 660 : 860;
+    // cyberpunk datamosh; sakura's petals drift longest. Keep in sync with the CSS.
+    const lifeMs = this.theme.isCyberpunk ? 660 : this.theme.isSakura ? 2600 : 860;
 
     this.zone.runOutsideAngular(() => {
       this.restartTimer = setTimeout(() => this.zone.run(() => {

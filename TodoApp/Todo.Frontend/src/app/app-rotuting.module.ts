@@ -38,6 +38,11 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                         ],
                     },
                     {
+                        path: 'storyboard',
+                        canActivate: [AuthGuard],
+                        loadChildren: () => import('./todo/storyboard/storyboard.module').then(m => m.StoryboardModule),
+                    },
+                    {
                         path: 'u',
                         canActivate: [AuthGuard],
                         loadChildren: () => import('./todo/profile/profile.module').then(m => m.ProfileModule),
@@ -83,6 +88,10 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
             {
                 path: 'reset-password',
                 loadChildren: () => import('./todo/reset-password/reset-password.module').then(m => m.ResetPasswordModule),
+            },
+            {
+                path: 'confirm-email',
+                loadChildren: () => import('./todo/confirm-email/confirm-email.module').then(m => m.ConfirmEmailModule),
             },
             {
                 path: '**',

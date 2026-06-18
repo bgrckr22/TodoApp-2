@@ -18,6 +18,7 @@ namespace Todo.Backend.Application.Features.Project.Query.List
         IProjectRepository projectRepository,
         IProjectMembershipRepository membershipRepository,
         IProjectStarRepository starRepository,
+        IProjectCommentRepository commentRepository,
         UserManager<AppUser> userManager,
         IMapper mapper,
         IUserContext userContext)
@@ -59,12 +60,21 @@ namespace Todo.Backend.Application.Features.Project.Query.List
                 .ToListAsync(cancellationToken))
                 .ToHashSet();
 
+            var projectIds = projects.Select(p => p.Id).ToList();
+            var commentCounts = await commentRepository
+                .GetAll()
+                .Where(c => c.IsActive && projectIds.Contains(c.ProjectId))
+                .GroupBy(c => c.ProjectId)
+                .Select(g => new { ProjectId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.ProjectId, x => x.Count, cancellationToken);
+
             var dtoList = mapper.Map<List<ProjectDto>>(projects);
             foreach (var dto in dtoList)
             {
                 dto.IsStarred = starredProjectIds.Contains(dto.Id);
                 dto.MemberCount = projects.First(p => p.Id == dto.Id).Members?
                     .Count(m => m.Status == Domain.Enums.InvitationStatus.Accepted && m.IsActive) ?? 0;
+                dto.CommentCount = commentCounts.TryGetValue(dto.Id, out var cc) ? cc : 0;
             }
 
             await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);

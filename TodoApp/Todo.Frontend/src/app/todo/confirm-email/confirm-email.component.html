@@ -1,0 +1,46 @@
+<div class="space-page">
+  <div class="stars-layer"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="auth-card">
+
+    <!-- Verifying -->
+    <ng-container *ngIf="state === 'loading'">
+      <div class="brand">
+        <div class="brand-icon"><span class="spinner"></span></div>
+        <h1 class="brand-title">Doğrulanıyor…</h1>
+        <p class="brand-sub">Hesabın etkinleştiriliyor, lütfen bekle.</p>
+      </div>
+    </ng-container>
+
+    <!-- Success -->
+    <ng-container *ngIf="state === 'success'">
+      <div class="brand">
+        <div class="brand-icon" style="font-size:26px">✅</div>
+        <h1 class="brand-title">Hesabın Doğrulandı</h1>
+        <p class="brand-sub">{{ message }}</p>
+      </div>
+      <a class="btn-primary" routerLink="/login">
+        <i class="pi pi-arrow-right"></i> Giriş yap
+      </a>
+    </ng-container>
+
+    <!-- Error -->
+    <ng-container *ngIf="state === 'error'">
+      <div class="brand">
+        <div class="brand-icon brand-icon--err" style="font-size:26px">⚠️</div>
+        <h1 class="brand-title">Doğrulama Başarısız</h1>
+        <p class="brand-sub">{{ message }}</p>
+      </div>
+      <a class="btn-primary" routerLink="/login">
+        <i class="pi pi-arrow-right"></i> Giriş sayfasına dön
+      </a>
+    </ng-container>
+
+    <div class="auth-footer">
+      <a routerLink="/register">Yeni hesap oluştur</a>
+    </div>
+
+  </div>
+</div>

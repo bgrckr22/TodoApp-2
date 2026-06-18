@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { AuthService } from '../../service/auth.service';
 import { GoogleAuthService } from '../../service/google-auth.service';
-import { Login } from '../../login/model/login';
+import { ThemeService } from '../../service/theme.service';
 import { Register } from '../model/register';
 
 @Component({
@@ -20,6 +20,10 @@ export class RegisterComponent implements OnInit {
   showConfirmPw = false;
   errors: Record<string, string> = {};
 
+  /** After a successful sign-up we switch the card to a "verify your e-mail" state. */
+  registered = false;
+  registeredEmail = '';
+
   pwRules    = { length: false, upper: false, lower: false, digit: false, special: false };
   pwStrength = 0;
   pwColor    = '#334155';
@@ -29,6 +33,7 @@ export class RegisterComponent implements OnInit {
     private router: Router,
     private msg: MessageService,
     private googleAuth: GoogleAuthService,
+    private themeService: ThemeService,
   ) {}
 
   ngOnInit(): void {
@@ -123,10 +128,11 @@ export class RegisterComponent implements OnInit {
     delete this.errors['server'];
     try {
       await this.authService.register(this.register);
-      const loginData = new Login();
-      loginData.emailOrUserName = this.register.email;
-      loginData.password        = this.register.password;
-      await this.authService.login(loginData);
+      // Account starts unconfirmed — sign-in is blocked until the user clicks the
+      // activation link we e-mailed. Show the "check your inbox" state instead of
+      // auto-logging in.
+      this.registeredEmail = this.register.email;
+      this.registered = true;
     } catch (err: any) {
       this.errors['server'] = typeof err === 'string' ? err : 'Kayıt başarısız. Lütfen tekrar deneyin.';
     } finally {
@@ -149,6 +155,7 @@ export class RegisterComponent implements OnInit {
         return;
       }
       localStorage.setItem('sbToken', token);
+      this.themeService.loadFromServer();
       await this.router.navigate(['/home']);
     } catch {
       this.msg.add({ severity: 'error', summary: 'Error',

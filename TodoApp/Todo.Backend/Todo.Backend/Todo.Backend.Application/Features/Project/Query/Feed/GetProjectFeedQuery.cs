@@ -19,6 +19,7 @@ internal sealed class GetProjectFeedQueryHandler(
     IProjectRepository projectRepository,
     IUserFollowRepository followRepository,
     IProjectStarRepository starRepository,
+    IProjectCommentRepository commentRepository,
     UserManager<AppUser> userManager,
     IMapper mapper,
     IUserContext userContext
@@ -67,18 +68,34 @@ internal sealed class GetProjectFeedQueryHandler(
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        // Ranked + paged: newest projects from followed people surface first,
-        // backfilled with other recent public projects so the feed never feels empty.
+        // Ranked + paged: projects from followed people first, then the most-discussed
+        // (active comment count drives "öne çıkma"), then newest — so a lively
+        // discussion lifts a project up the feed. The count is a correlated subquery,
+        // so comments are never materialized here.
         var projects = await query
             .OrderByDescending(p => followingIds.Contains(p.OwnerId))
+            .ThenByDescending(p => p.Comments!.Count(c => c.IsActive))
             .ThenByDescending(p => p.CreatedDate)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
         var dtoList = mapper.Map<List<ProjectDto>>(projects);
+
+        // Active comment counts for just this page (small IN-list, one round trip).
+        var pageProjectIds = dtoList.Select(d => d.Id).ToList();
+        var commentCounts = await commentRepository
+            .GetAll()
+            .Where(c => c.IsActive && pageProjectIds.Contains(c.ProjectId))
+            .GroupBy(c => c.ProjectId)
+            .Select(g => new { ProjectId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ProjectId, x => x.Count, cancellationToken);
+
         foreach (var dto in dtoList)
+        {
             dto.IsStarred = starredProjectIds.Contains(dto.Id);
+            dto.CommentCount = commentCounts.TryGetValue(dto.Id, out var cc) ? cc : 0;
+        }
 
         await ProjectOwnerHelper.AssignOwnerNamesAsync(userManager, dtoList, cancellationToken);
 

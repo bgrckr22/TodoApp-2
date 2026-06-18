@@ -59,6 +59,7 @@ builder.Services.AddControllers()
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserContext, UserContext>();
 builder.Services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
+builder.Services.AddScoped<ICommentBroadcaster, SignalRCommentBroadcaster>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(setup =>
 {
@@ -146,6 +147,7 @@ app.MapControllers().RequireRateLimiting("fixed");
 // JwtTokenOptionsSetup.OnMessageReceived reads it from the query string.
 app.MapHub<BoardHub>("/hub/board").RequireAuthorization();
 app.MapHub<NotificationHub>("/hub/notifications").RequireAuthorization();
+app.MapHub<CommentHub>("/hub/comments").RequireAuthorization();
 
 ExtensionsMiddleware.SeedRoles(app);
 ExtensionsMiddleware.CreateFirstUser(app);

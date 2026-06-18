@@ -1,0 +1,87 @@
+<div class="sb-shell">
+  <div class="sb-toolbar">
+    <input class="sb-name" [(ngModel)]="name" placeholder="Storyboard adı" />
+
+    <div class="sb-toolbar-actions">
+      <button type="button" (click)="addMannequin()">+ Manken</button>
+
+      <label class="sb-file-btn">
+        Karakter yükle (VRM/GLB)
+        <input type="file" accept=".vrm,.glb,.gltf" hidden (change)="onModelSelected($event)" />
+      </label>
+
+      <label class="sb-file-btn">
+        + Obje (GLB)
+        <input type="file" accept=".glb,.gltf" hidden (change)="onObjectSelected($event)" />
+      </label>
+
+      <span class="sb-sep"></span>
+
+      <button type="button" (click)="save()">Kaydet</button>
+      <button type="button" (click)="exportJson()">JSON indir</button>
+      <button type="button" (click)="exportPng()">PNG indir</button>
+
+      <span class="sb-sep"></span>
+
+      <button type="button" (click)="togglePanel()">{{ panelOpen ? 'Paneli gizle' : 'Paneli göster' }}</button>
+    </div>
+  </div>
+
+  <div class="sb-body">
+    <div #viewport class="sb-viewport">
+      <canvas #canvas (pointerdown)="onPointerDown($event)"></canvas>
+      <div class="sb-hint">Boş alanı sürükle: kamerayı döndür · Tekerlek: yakınlaş · Bir uzva tıkla: seç → çıkan halkaları fareyle çevirerek pozla</div>
+    </div>
+
+    <aside class="sb-panel" [class.collapsed]="!panelOpen">
+      <section>
+        <h3>Karakter</h3>
+        <select [ngModel]="selectedCharacterId" (ngModelChange)="onCharacterChange($event)">
+          <option *ngFor="let c of characters" [value]="c.id">{{ c.name }} ({{ c.source }})</option>
+        </select>
+      </section>
+
+      <section>
+        <h3>Hazır pozlar</h3>
+        <div class="sb-presets">
+          <button type="button" *ngFor="let key of presetKeys" (click)="applyPreset(key)">
+            {{ presetLabels[key] || key }}
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Eklem</h3>
+        <select [ngModel]="selectedJoint" (ngModelChange)="onJointChange($event)">
+          <option *ngFor="let j of jointNames" [value]="j">{{ jointLabels[j] || j }}</option>
+        </select>
+
+        <div class="sb-slider">
+          <label>X</label>
+          <input type="range" min="-180" max="180" step="1" [value]="sliders.x"
+                 (input)="onSlider(0, +$any($event.target).value)" />
+          <span>{{ sliders.x }}°</span>
+        </div>
+        <div class="sb-slider">
+          <label>Y</label>
+          <input type="range" min="-180" max="180" step="1" [value]="sliders.y"
+                 (input)="onSlider(1, +$any($event.target).value)" />
+          <span>{{ sliders.y }}°</span>
+        </div>
+        <div class="sb-slider">
+          <label>Z</label>
+          <input type="range" min="-180" max="180" step="1" [value]="sliders.z"
+                 (input)="onSlider(2, +$any($event.target).value)" />
+          <span>{{ sliders.z }}°</span>
+        </div>
+      </section>
+
+      <section>
+        <h3>Poz verisi (kaydedilen)</h3>
+        <pre class="sb-json">{{ poseJson }}</pre>
+      </section>
+
+      <p class="sb-status" *ngIf="statusMsg">{{ statusMsg }}</p>
+    </aside>
+  </div>
+</div>

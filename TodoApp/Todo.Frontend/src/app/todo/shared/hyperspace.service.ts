@@ -18,10 +18,11 @@ export class HyperspaceService {
   constructor(private theme: ThemeService) {}
 
   jump(origin: JumpOrigin, onNavigate: () => void): void {
-    // Cyberpunk → no reflective glass portal. We skip activating the overlay so
-    // the route's NavigationStart fires the datamosh GlitchTransition instead,
-    // keeping EVERY cyberpunk transition glitchy (board-open included).
-    if (this.theme.isCyberpunk) {
+    // Cyberpunk & Sakura → no reflective glass portal. We skip activating the
+    // overlay so the route's NavigationStart fires the themed page transition
+    // instead (datamosh for cyberpunk, drifting petals for sakura) — keeping
+    // EVERY transition on-theme, board-open included.
+    if (this.theme.isCyberpunk || this.theme.isSakura) {
       setTimeout(() => onNavigate(), 60);
       return;
     }

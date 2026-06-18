@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Todo.Backend.Application.Features.UserProfile.Command.Update;
+using Todo.Backend.Application.Features.UserProfile.Command.UpdateTheme;
 using Todo.Backend.Application.Features.UserProfile.Query.GetActivity;
+using Todo.Backend.Application.Features.UserProfile.Query.GetMyTheme;
 using Todo.Backend.Application.Features.UserProfile.Query.GetProfile;
 using Todo.Backend.Application.Features.UserProfile.Query.GetProjects;
 using Todo.Backend.Application.Features.UserProfile.Query.GetStarredProjects;
@@ -43,6 +45,20 @@ public class UserProfileController : ApiController
 
     [HttpPost]
     public async Task<IActionResult> Update(UpdateUserProfileCommand request, CancellationToken ct)
+    {
+        var res = await _mediator.Send(request, ct);
+        return StatusCode(res.StatusCode, res);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetMyTheme(CancellationToken ct)
+    {
+        var res = await _mediator.Send(new GetMyThemeQuery(), ct);
+        return StatusCode(res.StatusCode, res);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateTheme(UpdateThemeCommand request, CancellationToken ct)
     {
         var res = await _mediator.Send(request, ct);
         return StatusCode(res.StatusCode, res);

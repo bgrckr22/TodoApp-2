@@ -99,6 +99,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // people, so the detail view hides owner-only actions (new board, settings, manage team).
   selectedIsForeign = false;
 
+  // ── Center detail tabs: boards grid vs. project discussion ───────────────
+  detailTab: 'boards' | 'discussion' = 'boards';
+
   // ── Left panel tabs: "your projects" vs. "starred by you" ────────────────
   projectListTab: 'mine' | 'starred' = 'mine';
   starredProjects: Project[] = [];
@@ -316,6 +319,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
 
     this.selected = card;
+    this.detailTab = 'boards';
     this.selectedIsForeign = true;
     this.members = [];
     this.lastLoadedMembersFor = null;
@@ -430,6 +434,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   selectProject(card: ProjectCard): void {
     if (!this.selectedIsForeign && this.selected?.project.id === card.project.id) return;
     this.selected = card;
+    this.detailTab = 'boards';
     this.selectedIsForeign = false;
     this.lastLoadedMembersFor = null;
     this.projectService.setExternalProject(null);

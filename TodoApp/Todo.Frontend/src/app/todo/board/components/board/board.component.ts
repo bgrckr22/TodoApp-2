@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  HostListener,
   Inject,
   ViewChild,
   AfterViewInit,
@@ -16,7 +17,7 @@ import { MenuItemService } from '../../../layout/service/app.menuitem.service';
 import { SelectionService } from '../../../node/service/selection.service';
 import { SidebarService } from '../../../layout/service/app.sidebar.service';
 import { LayoutService } from '../../../layout/service/app.layout.service';
-import { ProjectService } from '../../service/project.service';
+import { ProjectService, Project } from '../../service/project.service';
 import { EdgeService } from '../../../edge/services/edge.service';
 import { EdgeSelectionService } from '../../../edge/services/edge-selection.service';
 import { ThemeService } from '../../../service/theme.service';
@@ -46,6 +47,25 @@ export class BoardComponent implements AfterViewInit, OnDestroy {
   showTrash = false;
   isOverTrash = false;
   isLoading = true;
+
+  // ── Comments panel ────────────────────────────
+  showComments = false;
+
+  /** The project this board belongs to (own or a guest-opened external one). */
+  get currentProject(): Project | null {
+    return this.projectService.projectForBoard(this.collab.currentBoardId ?? this.boardId);
+  }
+
+  toggleComments(): void { this.showComments = !this.showComments; }
+
+  /** Close the slide-in discussion panel when clicking the canvas / anywhere outside it. */
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.showComments) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('app-comment-panel') || target.closest('.comments-fab')) return;
+    this.showComments = false;
+  }
 
   zoomToastEl: HTMLDivElement | null = null;
   zoomToastTimeout: any = null;

@@ -17,5 +17,6 @@ namespace Todo.Backend.Domain.Entities
         public ICollection<Board>? Boards { get; set; }
         public ICollection<ProjectMembership>? Members { get; set; }
         public ICollection<ProjectStar>? Stars { get; set; }
+        public ICollection<ProjectComment>? Comments { get; set; }
     }
 }

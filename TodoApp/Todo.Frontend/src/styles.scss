@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap');
 
 /*
   Global styles
@@ -552,3 +553,4 @@ html:not(.dark-mode) .link-btn--ghost  { background:#f3f4f6; color:#6b7280; }
    Lives in its own partial to keep this file readable.
    ================================================ */
 @import "cyberpunk-theme";
+@import "sakura-theme";
