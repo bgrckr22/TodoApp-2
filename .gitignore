@@ -1,7 +1,17 @@
-﻿################################################################################
-# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
 ################################################################################
+# Visual Studio / .NET
+################################################################################
+**/[Bb]in/
+**/[Oo]bj/
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
 
-/TodoApp/Todo.Backend/.vs/Todo.Backend
-/TodoApp/Todo.Backend/Todo.Backend/Todo.Backend.Infrastructure/obj/Debug/net8.0
-/TodoApp/Todo.Backend/Todo.Backend/Todo.Backend.WebAPI/obj/Debug/net8.0
+################################################################################
+# Node / Angular / Frontend
+################################################################################
+node_modules/
+dist/
+.angular/
+.vscode/

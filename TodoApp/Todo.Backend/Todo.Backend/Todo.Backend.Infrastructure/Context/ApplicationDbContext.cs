@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Todo.Backend.Infrastructure.Context;
-internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>, IUnitOfWork
+public sealed class ApplicationDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>, IUnitOfWork
 {
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
     {
@@ -15,6 +15,7 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<Domain.Entities.Todo> Todos{ get; set; }
     public DbSet<Tag> Tags{ get; set; }
     public DbSet<TodoTag> TodoTags{ get; set; }
+<<<<<<< Updated upstream
     public DbSet<Board> Boards { get; set; }
     public DbSet<BoardViewport> BoardViewports { get; set; }
     public DbSet<Edge> Edges{ get; set; }
@@ -27,11 +28,20 @@ internal sealed class ApplicationDbContext : IdentityDbContext<AppUser, Identity
     public DbSet<ProjectStar> ProjectStars { get; set; }
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<ProjectComment> ProjectComments { get; set; }
+=======
+    public DbSet<Pet> Pets { get; set; }
+    public DbSet<TrackerDevice> TrackerDevices { get; set; }
+    public DbSet<ActivityRecord> ActivityRecords { get; set; }
+    public DbSet<Vaccination> Vaccinations { get; set; }
+    public DbSet<VeterinaryAppointment> VeterinaryAppointments { get; set; }
+    public DbSet<Alert> Alerts { get; set; }
+>>>>>>> Stashed changes
 
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.ApplyConfigurationsFromAssembly(typeof(DependencyInjection).Assembly);
+        builder.Entity<ActivityRecord>().Property(p => p.TemperatureCelsius).HasPrecision(4, 1);
         builder.Ignore<IdentityUserClaim<Guid>>();
         builder.Ignore<IdentityUserLogin<Guid>>();
         builder.Ignore<IdentityRoleClaim<Guid>>();

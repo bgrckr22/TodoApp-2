@@ -18,6 +18,11 @@ import { AppLayoutComponent } from './todo/layout/app.layout.component';
                         canActivate: [AuthGuard],
                     },
                     {
+                        path: 'pettrack',
+                        loadChildren: () => import('./pettrack/pettrack.module').then(m => m.PetTrackModule),
+                        canActivate: [AuthGuard],
+                    },
+                    {
                         path: 'board',
                         canActivate: [AuthGuard],
                         children: [

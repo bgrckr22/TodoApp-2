@@ -121,6 +121,20 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 app.ApplyMigrations();
+using (var scope = app.Services.CreateScope())
+{
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
+    try
+    {
+        var database = scope.ServiceProvider.GetRequiredService<Todo.Backend.Infrastructure.Context.ApplicationDbContext>();
+        database.Database.EnsureCreated();
+        logger.LogInformation("PetTrack database is ready.");
+    }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "PetTrack database could not be initialized. Check the SqlServer connection string.");
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {

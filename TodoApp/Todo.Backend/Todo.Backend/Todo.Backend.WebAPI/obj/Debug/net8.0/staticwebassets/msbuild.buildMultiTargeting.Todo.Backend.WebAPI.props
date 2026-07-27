@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\build\Todo.Backend.WebAPI.props" />
-</Project>

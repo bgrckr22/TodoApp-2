@@ -1,4 +1,4 @@
-﻿using Todo.Backend.Domain.Constants;
+using Todo.Backend.Domain.Constants;
 using Todo.Backend.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 
@@ -55,5 +55,7 @@ public static class ExtensionsMiddleware
             if (roles.Count == 0)
                 userManager.AddToRoleAsync(user, Roles.User).Wait();
         }
+        }
     }
 }
+

@@ -1,0 +1,29 @@
+<main class="p-4">
+  <section class="card mb-4">
+    <h1>PetTrack</h1>
+    <p>Evcil hayvanların aktivite, sağlık ve randevu takibi.</p>
+    <button type="button" (click)="loadDemoData()">Örnek verileri yükle</button>
+  </section>
+  <p *ngIf="error" class="text-red-500">{{ error }}</p>
+  <section class="card mb-4">
+    <h2>Yeni evcil hayvan</h2>
+    <div class="grid p-fluid">
+      <div class="col-12 md:col-3"><input [(ngModel)]="pet.name" placeholder="Adı" /></div>
+      <div class="col-12 md:col-3"><input [(ngModel)]="pet.species" placeholder="Türü (kedi, köpek...)" /></div>
+      <div class="col-12 md:col-3"><input [(ngModel)]="pet.breed" placeholder="Irkı" /></div>
+      <div class="col-12 md:col-2"><input type="date" [(ngModel)]="pet.birthDate" /></div>
+      <div class="col-12 md:col-1"><button type="button" (click)="addPet()">Ekle</button></div>
+    </div>
+  </section>
+  <section class="card mb-4">
+    <h2>Evcil hayvanlar</h2>
+    <p *ngIf="loading">Yükleniyor…</p>
+    <p *ngIf="!loading && pets.length === 0">Henüz kayıtlı evcil hayvan yok.</p>
+    <ul><li *ngFor="let item of pets"><strong>{{ item.name }}</strong> — {{ item.species }} · {{ item.vaccinationCount }} aşı kaydı</li></ul>
+  </section>
+  <section class="card">
+    <h2>Aktif uyarılar</h2>
+    <p *ngIf="alerts.length === 0">Aktif uyarı yok.</p>
+    <ul><li *ngFor="let alert of alerts"><strong>{{ alert.severity }}</strong> — {{ alert.message }}</li></ul>
+  </section>
+</main>
